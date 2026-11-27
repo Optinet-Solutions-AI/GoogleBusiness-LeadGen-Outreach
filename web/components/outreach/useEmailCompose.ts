@@ -12,6 +12,7 @@
  */
 "use client";
 
+import { startMailbox, usableCount } from "@/lib/email/mailbox-pick";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
@@ -48,7 +49,8 @@ export interface ComposeContext {
   /** Their own-site contact page (or website): Send to "Contact page" / "Both" is offered when set (25 Nov 2026). */
   contactPage?: string | null;
 }
-export type Mailbox = { email: string; from_name: string | null };
+/** paused = listed greyed out, can't be picked (GET /api/email-accounts?paused=1, 27 Nov 2026). */
+export type Mailbox = { email: string; from_name: string | null; paused?: boolean };
 /** A saved template (Templates page, migration 064). */
 export type SavedTemplate = {
   id: string;
@@ -272,7 +274,7 @@ ${preview.slice(0, 900)}`)) return;
     let alive = true;
     Promise.all([
       fetchJson<ComposeContext>(`/api/leads/${leadId}/send-email`),
-      fetchJson<{ mailboxes: Mailbox[] }>("/api/email-accounts"),
+      fetchJson<{ mailboxes: Mailbox[] }>("/api/email-accounts?paused=1"),
       fetchJson<{ templates: SavedTemplate[] }>("/api/email-templates"),
     ]).then(([c, m, tpl]) => {
       if (!alive) return;
@@ -281,8 +283,8 @@ ${preview.slice(0, 900)}`)) return;
       const list = m.success ? m.data.mailboxes : [];
       setMailboxes(list);
       // Reputation leads start on an OptiRate mailbox (Ethan / Lily); everything else on the first one.
-      const preferred = c.success && c.data.preferredSender ? list.find((x) => x.email === c.data.preferredSender) : undefined;
-      const start = preferred ?? list[0];
+      // Never a paused mailbox (lib/email/mailbox-pick.ts).
+      const start = startMailbox(list, c.success ? c.data.preferredSender : null);
       setFrom(start?.email ?? "");
       if (!c.success) {
         setLoadError(c.error);
@@ -310,6 +312,7 @@ ${preview.slice(0, 900)}`)) return;
   }
 
   function pickMailbox(email: string) {
+    if ((mailboxes ?? []).find((m) => m.email === email)?.paused) return;
     setFrom(email);
     // Re-sign the ready-made text with the new sender's name, unless the operator already changed it.
     if (ctx && !edited) refill(ctx, (mailboxes ?? []).find((m) => m.email === email)?.from_name ?? null, includeLink);
@@ -364,7 +367,7 @@ ${preview.slice(0, 900)}`)) return;
   };
 
   const spam = useMemo(() => (subject.trim() && body.trim() ? spamCheck(subject, textToHtml(body)) : null), [subject, body]);
-  const noMailbox = mailboxes !== null && mailboxes.length === 0;
+  const noMailbox = mailboxes !== null && usableCount(mailboxes) === 0;
   const chosenFollowUps = followUps.slice(0, followCount);
   const followUpsFilled = chosenFollowUps.every((f) => f.body.trim() !== "");
   // A {{placeholder}} still in the text (a typo, or one this lead has no value for) is never sent.

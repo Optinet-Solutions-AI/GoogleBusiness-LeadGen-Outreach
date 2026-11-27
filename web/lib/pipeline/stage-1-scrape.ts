@@ -46,7 +46,7 @@ import { robotCapUsd } from "../pricing";
 import { PLATFORM_LABEL } from "../review-sites";
 import { chunk, splitRefound } from "./refound";
 import { BatchSettingsSchema, batchAiCap, batchCap, batchTimeBudgetMs, stopsNewRowsAtBudget } from "../batch-settings";
-import { isWrongCountryLead } from "../geo-check";
+import { isWrongCountryLead, isWrongState, addressState } from "../geo-check";
 import type { NormalizedLead, WebsiteKind } from "../services/types";
 import { auditWebsite } from "../services/website-auditor";
 import { reviewWebsite } from "../services/website-review";
@@ -326,6 +326,16 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
         ...rowFromNormalized(lead, { batchId: batch.id, region }),
         qualified: false,
         rejection_reason: `wrong_country: ${lead.country_code ?? "address"}`,
+      });
+      continue;
+    }
+    // A Google search for one US city ("locksmith in Mobile, AL") can return "mobile locksmiths" in other states:
+    // kept as rejected, never researched, scored or contacted (operator decision, 27 Nov 2026).
+    if (!isSignalSource && isWrongState(lead.address, batch.city, region)) {
+      rows.push({
+        ...rowFromNormalized(lead, { batchId: batch.id, region }),
+        qualified: false,
+        rejection_reason: `wrong_state: ${addressState(lead.address)}`,
       });
       continue;
     }

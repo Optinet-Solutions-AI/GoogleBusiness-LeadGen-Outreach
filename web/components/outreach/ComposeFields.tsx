@@ -44,17 +44,25 @@ export function ComposeFields({
           {mailboxes === null ? (
             <span className="text-ink-subtle">Loading mailboxes…</span>
           ) : c.noMailbox ? (
-            <span className="text-urgent">No sending mailbox is connected. Connect one on the Email page first.</span>
+            <span className="text-urgent">
+              {mailboxes.length
+                ? "Every mailbox is paused. Resume one on Email accounts first."
+                : "No sending mailbox is connected. Connect one on the Email page first."}
+            </span>
           ) : mailboxes.length === 1 ? (
             <span className="text-ink break-all">{mailboxes[0].email}</span>
           ) : (
             <select value={c.from} onChange={(e) => c.pickMailbox(e.target.value)} disabled={busy} aria-label="Send from" className={cx(INPUT, "h-8")}>
               {mailboxes.map((m) => (
-                <option key={m.email} value={m.email}>
+                <option key={m.email} value={m.email} disabled={m.paused}>
                   {m.from_name ? `${m.from_name} <${m.email}>` : m.email}
+                  {m.paused ? " (paused)" : ""}
                 </option>
               ))}
             </select>
+          )}
+          {mailboxes?.some((m) => m.paused) && !c.noMailbox && (
+            <span className="block mt-1 text-[11px] text-ink-subtle">A paused mailbox can&apos;t send. Resume it on Email accounts.</span>
           )}
           {fromNote && <span className="block mt-1 text-[11px] text-ink-subtle">{fromNote}</span>}
         </dd>

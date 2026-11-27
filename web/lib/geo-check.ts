@@ -2,7 +2,8 @@
  * geo-check.ts — which country an address is in, and whether a lead sits outside its batch's country.
  *
  * Inputs:  a Google-Maps style address ("…, 70126 Bari BA, Italy" / "…, Houston, TX 77043") + ISO country code
- * Outputs: addressCountry() → ISO code or null (unknown); isWrongCountryLead() → boolean
+ * Outputs: addressCountry() → ISO code or null (unknown); isWrongCountryLead() → boolean;
+ *          addressState() / isWrongState() → a US lead outside its "City, ST" batch's state (27 Nov 2026)
  * Used by: lib/suppression.ts (no outreach to wrong-country leads), lib/pipeline/build-gate.ts,
  *          lib/pipeline/stage-1-scrape.ts, scripts/flag-wrong-country.ts
  *
@@ -38,6 +39,24 @@ export function addressCountry(address: string | null | undefined): string | nul
   if (NAMES[last]) return NAMES[last];
   if (US_TAIL.test(a)) return "us";
   return null;
+}
+
+/** The US state an address ends in ("…, Houston, TX 77043" → "TX"), or null. Pure. */
+export function addressState(address: string | null | undefined): string | null {
+  return (address ?? "").trim().match(/,\s*(?:[^,]*\s)?([A-Z]{2})\s+\d{5}(?:-\d{4})?\s*$/)?.[1] ?? null;
+}
+
+/**
+ * True when a US batch searched one city ("Mobile, AL") and the lead's address is clearly in another state. A search
+ * word can also be a place ("mobile locksmith"), so Google returns businesses across the country (QA, 27 Nov 2026).
+ * Unknown → false: no state in the address, a batch that isn't "City, ST" (a whole state or "US"), or not the US. Pure.
+ */
+export function isWrongState(address: string | null | undefined, batchCity: string | null | undefined, region: string): boolean {
+  if (region.toLowerCase() !== "us") return false;
+  const want = (batchCity ?? "").trim().match(/,\s*([A-Za-z]{2})$/)?.[1]?.toUpperCase();
+  if (!want) return false;
+  const got = addressState(address);
+  return got !== null && got !== want;
 }
 
 /** True when the lead's address is clearly in another country than its batch. Unknown → false. Pure. */

@@ -31,6 +31,8 @@ The numbers live in one place (`HEALTH` in `web/lib/email/mailbox-health.ts`).
 - **Follow-ups of leads whose emails come from it wait** until Resume. They don't move to another mailbox.
 - **Replies to it are still read**, so a reply still stops that lead's emails.
 - If every mailbox is paused, every email waits.
+- **Send email:** a paused mailbox stays in the From list, greyed out as "(paused)", and can't be picked; the
+  window starts on one that can send. All paused → "Every mailbox is paused. Resume one on Email accounts first."
 
 ## Where you see it
 
