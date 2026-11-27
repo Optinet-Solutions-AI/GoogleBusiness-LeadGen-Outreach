@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvePayload, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
+import { approvePayload, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
 import type { JobStatus } from "./rules";
 
 const job = (status: JobStatus, over: Partial<ViewJob> = {}): ViewJob => ({ status, notice: null, spent_usd: 3.1, settings: { budgetUsd: 20 }, ...over });
@@ -81,5 +81,16 @@ describe("siteLabel (the plan's Website column)", () => {
     expect(siteLabel(null, "no_website")).toBe("No website");
     expect(siteLabel(null, "liquidation")).toBe("—");
     expect(siteLabel(null, null)).toBe("—");
+  });
+});
+
+describe("inLogs", () => {
+  it("a stopped job, or one cancelled before approval, sent nothing: not in the Logs", () => {
+    expect(inLogs({ status: "failed", approved_at: null })).toBe(false);
+    expect(inLogs({ status: "cancelled", approved_at: null })).toBe(false);
+  });
+  it("a job cancelled after it started sending stays, and so does every other job", () => {
+    expect(inLogs({ status: "cancelled", approved_at: "2026-11-27T10:00:00Z" })).toBe(true);
+    for (const s of ["asking", "searching", "planning", "review", "running", "paused", "done"] as JobStatus[]) expect(inLogs({ status: s, approved_at: null }), s).toBe(true);
   });
 });

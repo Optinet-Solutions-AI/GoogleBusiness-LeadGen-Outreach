@@ -3,7 +3,7 @@
  * (27 Nov 2026, spec docs/superpowers/specs/2026-11-27-brain-composer-design.md).
  *
  * Inputs:  sending (busy), placeholder, text + onText (held by the page so its examples can fill the box); the operator's files (+ or drag & drop) and voice (Chrome's Google speech
- *          via components/assistant/useSpeech.ts, English / Hebrew)
+ *          via components/assistant/useSpeech.ts, in the browser's own language: no language switch, 27 Nov 2026)
  * Outputs: onSend(command, files) — nothing is sent by speaking alone; the words land in the box to edit
  * Used by: components/brain/BrainClient.tsx
  *
@@ -11,16 +11,11 @@
  */
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileSpreadsheet, FileText, Mic, MicOff, Plus, Send, X } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { ACCEPT, checkFiles, fileKind } from "@/lib/brain/attachments";
 import { useSpeech } from "@/components/assistant/useSpeech";
-
-const LANGS = [
-  { code: "en-US", label: "EN" },
-  { code: "he-IL", label: "HE" },
-];
 
 export function Composer({
   sending,
@@ -37,7 +32,11 @@ export function Composer({
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  // Speech is heard in the browser's own language (Chrome's setting); the AI reads whatever language it's typed in.
   const [lang, setLang] = useState("en-US");
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && navigator.language) setLang(navigator.language);
+  }, []);
   const [interim, setInterim] = useState("");
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -124,10 +123,19 @@ export function Composer({
         <div className="flex flex-wrap gap-1.5 px-3 pt-2">
           {files.map((f, i) => (
             <span key={`${f.name}-${i}`} className="inline-flex items-center gap-1 rounded-md border border-rule bg-surface-alt px-2 py-1 text-[12px] text-ink">
-              {fileKind(f.name) === "list" ? <FileSpreadsheet className="h-3.5 w-3.5 text-positive" aria-hidden /> : <FileText className="h-3.5 w-3.5 text-action" aria-hidden />}
+              {fileKind(f.name) === "list" ? (
+                <FileSpreadsheet className="h-3.5 w-3.5 text-positive" aria-hidden />
+              ) : (
+                <FileText className="h-3.5 w-3.5 text-action" aria-hidden />
+              )}
               <span className="max-w-[180px] truncate">{f.name}</span>
               <span className="text-ink-subtle">{fileKind(f.name) === "list" ? "list" : "brief"}</span>
-              <button type="button" aria-label={`Remove ${f.name}`} className="text-ink-subtle hover:text-ink" onClick={() => setFiles(files.filter((_, j) => j !== i))}>
+              <button
+                type="button"
+                aria-label={`Remove ${f.name}`}
+                className="text-ink-subtle hover:text-ink"
+                onClick={() => setFiles(files.filter((_, j) => j !== i))}
+              >
                 <X className="h-3.5 w-3.5" />
               </button>
             </span>
@@ -161,34 +169,19 @@ export function Composer({
         </div>
         <div className="flex items-center gap-1">
           {speech.supported && (
-            <>
-              <select
-                value={lang}
-                onChange={(e) => setLang(e.target.value)}
-                disabled={speech.listening}
-                aria-label="Voice language"
-                className="h-8 rounded-md border border-rule bg-white px-1 text-[11px] text-ink-muted"
-              >
-                {LANGS.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={toggleMic}
-                disabled={sending}
-                title={speech.listening ? "Stop listening" : "Speak the job (Chrome's voice typing)"}
-                aria-label={speech.listening ? "Stop listening" : "Speak"}
-                className={cx(
-                  "flex h-9 w-9 items-center justify-center rounded-full",
-                  speech.listening ? "bg-urgent text-white animate-pulse" : "text-ink-muted hover:bg-surface-alt hover:text-ink",
-                )}
-              >
-                {speech.listening ? <MicOff className="h-4.5 w-4.5" strokeWidth={2} /> : <Mic className="h-4.5 w-4.5" strokeWidth={2} />}
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={toggleMic}
+              disabled={sending}
+              title={speech.listening ? "Stop listening" : "Speak the job (Chrome's voice typing)"}
+              aria-label={speech.listening ? "Stop listening" : "Speak"}
+              className={cx(
+                "flex h-9 w-9 items-center justify-center rounded-full",
+                speech.listening ? "bg-urgent text-white animate-pulse" : "text-ink-muted hover:bg-surface-alt hover:text-ink",
+              )}
+            >
+              {speech.listening ? <MicOff className="h-[18px] w-[18px]" strokeWidth={2} /> : <Mic className="h-[18px] w-[18px]" strokeWidth={2} />}
+            </button>
           )}
           <button
             type="button"

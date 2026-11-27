@@ -51,6 +51,14 @@ export function statusText(job: ViewJob): string {
   return STATUS[job.status];
 }
 
+/** The Logs on the Brain page (27 Nov 2026): a stopped job (it always stops during the search) or one cancelled before
+ *  Approve sent nothing, so it isn't shown. A job cancelled after it started sending stays. */
+export function inLogs(job: { status: JobStatus; approved_at?: string | null }): boolean {
+  if (job.status === "failed") return false;
+  if (job.status === "cancelled") return !!job.approved_at;
+  return true;
+}
+
 export const isWorking = (status: JobStatus): boolean => status === "searching" || status === "planning";
 export const isLive = (status: JobStatus): boolean => status === "running" || status === "paused";
 
