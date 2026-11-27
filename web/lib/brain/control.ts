@@ -7,19 +7,29 @@
  * Used by: app/api/brain/jobs/[id]/control/route.ts
  *
  * Pause holds everything (emails, forms, new calls); Resume continues, but not while the budget is used up. Cancel is
- * for a job being set up, in review, running or paused: what was already sent stays in each lead's history. A search
- * or a planning in progress can't be cancelled here (cancel the batch on its page; the job then fails by itself).
+ * for a job being set up, in review, running or paused: what was already sent stays in each lead's history.
+ * While it SEARCHES or JUDGES (27 Nov 2026): Pause pauses its batch (the Google part finishes and is saved, nothing more
+ * is checked or spent) or stops the judging (lib/brain/plan.ts reads the status; the leads judged so far are kept);
+ * Resume carries on from there (the batch's run, or the judging, never paying twice for a judged lead); Cancel stops
+ * the batch's search (it keeps what it found) or the judging.
  */
 import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
 import { setCampaignStatus, type CampaignStatus } from "@/lib/campaigns/campaign-status";
+import { BatchControlError, controlBatch } from "@/lib/pipeline/batch-control";
+import { triggerBatchJob, triggerJob } from "@/lib/services/cloud-run";
+import { batchJobTimeoutS } from "@/lib/batch-settings";
 import { getJob, updateJob, type BrainJob } from "./jobs";
 import { FORM_USD, canSpend, cleanSettings, type JobStatus } from "./rules";
 
 const log = getLogger("brain-control");
 
-export type ControlAction = { kind: "pause" } | { kind: "resume" } | { kind: "cancel" } | { kind: "raise_budget"; budgetUsd: number };
+export type ControlAction =
+  | { kind: "pause" }
+  | { kind: "resume"; oidcToken?: string | null }
+  | { kind: "cancel" }
+  | { kind: "raise_budget"; budgetUsd: number };
 
 export interface ControlDeps {
   getJob: (id: string) => Promise<BrainJob | null>;
@@ -29,6 +39,14 @@ export interface ControlDeps {
   closeOpenRows: (jobId: string, reason: string) => Promise<string[]>;
   /** Remove the lead's call from the queue when it hasn't been dialled yet. */
   dropCall: (leadId: string) => Promise<void>;
+  /** The job's search batch (before approval): pause / cancel it (a batch already finished is left as it is). */
+  pauseBatch: (batchId: string) => Promise<void>;
+  cancelBatch: (batchId: string) => Promise<void>;
+  batchStatus: (batchId: string) => Promise<string | null>;
+  /** Carry on a paused (or pause-requested) search batch on Cloud Run. */
+  resumeBatch: (batchId: string, oidcToken: string | null) => Promise<void>;
+  /** Run the judging on Cloud Run (MODE=brain STEP=plan). */
+  startPlan: (jobId: string, oidcToken: string | null) => Promise<void>;
 }
 
 /** What to do with a lead's place in the call queue when its job no longer wants the call. Pure. */
@@ -59,9 +77,44 @@ export async function dropQueuedCall(leadId: string): Promise<void> {
   }
 }
 
+/** Pause / cancel a batch; one that already finished (or was stopped) is left as it is. */
+async function batchAction(batchId: string, action: "pause" | "cancel"): Promise<void> {
+  try {
+    await controlBatch(batchId, action);
+  } catch (err) {
+    if (!(err instanceof BatchControlError)) throw err;
+    log.info({ batch_id: batchId, action, err: err.message }, "brain.batch_control_skipped");
+  }
+}
+
 const defaultDeps: ControlDeps = {
   getJob,
   updateJob,
+  pauseBatch: (batchId) => batchAction(batchId, "pause"),
+  cancelBatch: (batchId) => batchAction(batchId, "cancel"),
+  batchStatus: async (batchId) => {
+    const { data } = await getDb().from("batches").select("status").eq("id", batchId).maybeSingle();
+    return (data as { status: string } | null)?.status ?? null;
+  },
+  resumeBatch: async (batchId, oidcToken) => {
+    const db = getDb();
+    const { data } = await db.from("batches").select("status,scraper").eq("id", batchId).maybeSingle();
+    const b = data as { status: string; scraper: string | null } | null;
+    if (!b) throw new Error("batch not found");
+    if (b.status === "running" || b.status === "queued") {
+      // The pause hadn't taken hold yet: just withdraw it.
+      await db.from("batches").update({ stop_requested: null }).eq("id", batchId).eq("stop_requested", "pause");
+      return;
+    }
+    await controlBatch(batchId, "resume");
+    const timeoutSeconds = batchJobTimeoutS(b.scraper ?? "");
+    await triggerBatchJob(batchId, { oidcToken, ...(timeoutSeconds ? { timeoutSeconds } : {}) });
+    // Like POST /api/batches/:id/run: running at once (the queue runner never claims it twice), with a heartbeat.
+    await db.from("batches").update({ status: "running", runner: "cloud-run", heartbeat_at: new Date().toISOString() }).eq("id", batchId).eq("status", "queued");
+  },
+  startPlan: async (jobId, oidcToken) => {
+    await triggerJob({ MODE: "brain", STEP: "plan", JOB_ID: jobId }, { oidcToken, timeoutSeconds: 1800 });
+  },
   setEmails: async (campaignId, status) => {
     await setCampaignStatus(campaignId, status);
   },
@@ -79,7 +132,17 @@ const defaultDeps: ControlDeps = {
   dropCall: dropQueuedCall,
 };
 
-const CANCELLABLE: JobStatus[] = ["asking", "review", "running", "paused"];
+const CANCELLABLE: JobStatus[] = ["asking", "searching", "planning", "review", "running", "paused"];
+const PAUSABLE: JobStatus[] = ["running", "searching", "planning"];
+
+const PAUSE_NOTICE: Partial<Record<JobStatus, string>> = {
+  running: "Paused by you.",
+  searching: "Paused by you during the search. The search finishes and is saved; nothing more is checked or spent until you press Resume.",
+  planning: "Paused by you while judging. The leads judged so far are kept; Resume carries on with the rest.",
+};
+
+/** Paused before Approve (during the search or the judging): nothing was sent, no email campaign exists. */
+const pausedBeforeApproval = (job: BrainJob) => job.status === "paused" && !job.approved_at && !job.email_campaign_id;
 
 export async function controlJob(jobId: string, action: ControlAction, deps: ControlDeps = defaultDeps): Promise<{ ok: true; job: BrainJob } | { ok: false; message: string }> {
   const job = await deps.getJob(jobId);
@@ -87,10 +150,30 @@ export async function controlJob(jobId: string, action: ControlAction, deps: Con
   const done = (patch: Partial<BrainJob>) => ({ ok: true as const, job: { ...job, ...patch } });
 
   if (action.kind === "pause") {
-    const patch = { status: "paused" as const, notice: "Paused by you." };
-    if (!(await deps.updateJob(jobId, patch, ["running"]))) return { ok: false, message: "Only a running job can be paused." };
+    const patch = { status: "paused" as const, notice: PAUSE_NOTICE[job.status] ?? "Paused by you." };
+    if (!(await deps.updateJob(jobId, patch, PAUSABLE))) return { ok: false, message: "Only a job that is searching, judging or running can be paused." };
+    if (job.status === "searching" && job.batch_id) await deps.pauseBatch(job.batch_id);
     if (job.email_campaign_id) await deps.setEmails(job.email_campaign_id, "paused");
     return done(patch);
+  }
+
+  if (action.kind === "resume" && pausedBeforeApproval(job)) {
+    // Carry on where it was paused: the search (its batch), or the judging once the search is done.
+    const batch = job.batch_id ? await deps.batchStatus(job.batch_id) : null;
+    const oidc = action.oidcToken ?? null;
+    if (batch === "paused" || batch === "running" || batch === "queued") {
+      const patch = { status: "searching" as const, notice: null };
+      if (!(await deps.updateJob(jobId, patch, ["paused"]))) return { ok: false, message: "Only a paused job can be resumed." };
+      await deps.resumeBatch(job.batch_id!, oidc);
+      return done(patch);
+    }
+    if (batch === "done") {
+      const patch = { status: "planning" as const, notice: null };
+      if (!(await deps.updateJob(jobId, patch, ["paused"]))) return { ok: false, message: "Only a paused job can be resumed." };
+      await deps.startPlan(jobId, oidc);
+      return done(patch);
+    }
+    return { ok: false, message: `The search was stopped (its batch is ${batch ?? "gone"}). Give me the job again, or cancel this one.` };
   }
 
   if (action.kind === "resume") {
@@ -124,12 +207,12 @@ export async function controlJob(jobId: string, action: ControlAction, deps: Con
   if (!(await deps.updateJob(jobId, patch, CANCELLABLE))) {
     return {
       ok: false,
-      message:
-        job.status === "searching" || job.status === "planning"
-          ? "It is still searching or judging. Cancel the batch on its page, or wait for the plan and cancel then."
-          : "This job is already finished.",
+      message: "This job is already finished.",
     };
   }
+  // A search in progress is stopped (the batch keeps what it found, nothing is contacted); a judging stops by itself.
+  if (job.status === "searching" && job.batch_id) await deps.cancelBatch(job.batch_id);
+  if (pausedBeforeApproval(job) && job.batch_id && (await deps.batchStatus(job.batch_id)) === "paused") await deps.cancelBatch(job.batch_id);
   if (job.email_campaign_id) await deps.setEmails(job.email_campaign_id, "done");
   const closed = await deps.closeOpenRows(jobId, "Job cancelled");
   for (const leadId of closed) await deps.dropCall(leadId);

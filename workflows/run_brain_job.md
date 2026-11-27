@@ -21,7 +21,11 @@ those lists is replaced by the standard rule. Sending, timing, limits and money 
 2. Answer the questions (suggested answers are preselected): **budget**, **channels** (email / contact form / AI call),
    **how many a day** (default 10 emails, 10 forms, 5 calls), **follow-up emails** (default none), and **EU/UK** only
    when the job is there (default out). Press **Start**.
-3. Wait for the search and the judging (the page updates by itself).
+3. Wait for the search and the judging (the page updates by itself). **Pause** / **Cancel job** work here too:
+   - while it **searches**, Pause lets the Google part finish and saves it, then nothing more is checked or spent until
+     **Resume**; Cancel stops the search (it keeps what it found; nothing is contacted).
+   - while it **judges**, Pause stops before the next lead (the ones judged are kept; Resume carries on and never pays
+     twice for a judged lead); Cancel stops it.
 4. **Review the plan**: untick leads or channels, change an offer, tick a skipped lead back in when it can be reached,
    view the emails. **Approve ticked** starts it. Nothing is sent before that; a call only goes out for a row whose ☎
    is still ticked.

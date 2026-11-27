@@ -23,7 +23,7 @@ import type { JobSettings, JobStatus } from "@/lib/brain/rules";
 import { DEFAULT_SETTINGS } from "@/lib/brain/rules";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import type { Progress } from "@/lib/progress";
-import { approvePayload, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, type RowPick } from "@/lib/brain/view";
+import { approvePayload, earlyControl, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, type RowPick } from "@/lib/brain/view";
 import { PlanTable, offerLabel, type TableRow } from "./PlanTable";
 import { attachmentsLine, type AttachmentNote } from "@/lib/brain/attachments";
 
@@ -37,6 +37,8 @@ interface Job {
   batch_id: string | null;
   spent_usd: number;
   notice: string | null;
+  approved_at?: string | null;
+  email_campaign_id?: string | null;
   /** The files sent with the job (migration 081); absent before it. */
   attachments?: AttachmentNote[] | null;
 }
@@ -289,6 +291,41 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
         <div className="rounded-lg border border-rule bg-surface-alt px-4 py-3">
           <ProgressSteps progress={data.progress} />
           <p className="mt-2 text-[11px] text-ink-muted">{data.progress.paused ? "Waiting for you." : "Updates by itself. You can leave this page."}</p>
+        </div>
+      )}
+
+      {earlyControl(job) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {earlyControl(job) === "pause" ? (
+            <Button
+              variant="secondary"
+              onClick={() =>
+                void post(
+                  "/control",
+                  "POST",
+                  { action: "pause" },
+                  job.status === "searching" ? "Pausing: the search finishes and is saved, then it waits for you." : "Paused. The leads judged so far are kept.",
+                )
+              }
+              disabled={busy}
+            >
+              Pause
+            </Button>
+          ) : (
+            <Button onClick={() => void post("/control", "POST", { action: "resume" }, "Carrying on.")} disabled={busy}>
+              Resume
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            onClick={() =>
+              window.confirm("Cancel this job? Nothing was sent. A search stops and keeps what it found; nothing is contacted.") &&
+              void post("/control", "POST", { action: "cancel" }, "Job cancelled.")
+            }
+            disabled={busy}
+          >
+            Cancel job
+          </Button>
         </div>
       )}
 

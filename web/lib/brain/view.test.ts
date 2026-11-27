@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvePayload, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
+import { approvePayload, earlyControl, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
 import type { JobStatus } from "./rules";
 
 const job = (status: JobStatus, over: Partial<ViewJob> = {}): ViewJob => ({ status, notice: null, spent_usd: 3.1, settings: { budgetUsd: 20 }, ...over });
@@ -92,5 +92,15 @@ describe("inLogs", () => {
   it("a job cancelled after it started sending stays, and so does every other job", () => {
     expect(inLogs({ status: "cancelled", approved_at: "2026-11-27T10:00:00Z" })).toBe(true);
     for (const s of ["asking", "searching", "planning", "review", "running", "paused", "done"] as JobStatus[]) expect(inLogs({ status: s, approved_at: null }), s).toBe(true);
+  });
+});
+
+describe("earlyControl (Pause / Resume while it searches or judges, 27 Nov 2026)", () => {
+  it("searching or judging → Pause; paused before approval → Resume; otherwise the running controls (or none)", () => {
+    expect(earlyControl({ status: "searching", approved_at: null, email_campaign_id: null })).toBe("pause");
+    expect(earlyControl({ status: "planning", approved_at: null, email_campaign_id: null })).toBe("pause");
+    expect(earlyControl({ status: "paused", approved_at: null, email_campaign_id: null })).toBe("resume");
+    expect(earlyControl({ status: "paused", approved_at: "2026-11-27T10:00:00Z", email_campaign_id: "C1" })).toBeNull();
+    for (const s of ["asking", "review", "running", "done", "cancelled", "failed"] as JobStatus[]) expect(earlyControl({ status: s, approved_at: null, email_campaign_id: null }), s).toBeNull();
   });
 });

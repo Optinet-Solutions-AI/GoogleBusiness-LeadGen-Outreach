@@ -76,6 +76,10 @@ export interface PlanDeps {
   saveRows: (jobId: string, rows: SavedRow[]) => Promise<void>;
   /** Live progress for the Brain page (migration 079; optional, never fails the plan). */
   setProgress?: (jobId: string, p: Progress) => Promise<void>;
+  /** Is the job still judging? Read before each AI call: Pause / Cancel stop the judging (27 Nov 2026). */
+  stillPlanning?: (jobId: string) => Promise<boolean>;
+  /** The rows saved so far (a judging paused earlier): the AI's answers there are kept, never paid for again. */
+  savedRows?: (jobId: string) => Promise<SavedRow[]>;
 }
 
 const LEAD_COLS =
@@ -168,6 +172,16 @@ const defaultDeps: PlanDeps = {
     }
     log.info({ job_id: jobId, rows: rows.length }, "brain.plan_saved");
   },
+  stillPlanning: async (jobId) => (await getJob(jobId))?.status === "planning",
+  savedRows: async (jobId) => {
+    const { data, error } = await getDb()
+      .from("brain_job_leads")
+      .select("job_id,lead_id,decision,offer,channels,allowed_offers,allowed_channels,reason,source,approved")
+      .eq("job_id", jobId)
+      .eq("source", "ai");
+    if (error) return [];
+    return (data ?? []) as SavedRow[];
+  },
 };
 
 /** Judge every lead of the job's batch and save the plan. Only from "searching" / "planning"; anything else: nothing. */
@@ -219,6 +233,10 @@ export async function buildPlan(jobId: string, deps: PlanDeps = defaultDeps): Pr
   };
   saveSoFar(); // the leads the rules decided without the AI show at once
 
+  // A judging paused before: the AI's answers it already saved stand (re-checked against today's lists).
+  const prior = new Map((await (deps.savedRows?.(jobId) ?? Promise.resolve([]))).filter((x) => x.source === "ai").map((x) => [x.lead_id, x]));
+  let stopped = false;
+
   let usd = 0;
   let asked = 0; // dispatched (each reserved at about 1 cent, so parallel calls can't overshoot the budget)
   let failed = 0;
@@ -237,10 +255,22 @@ export async function buildPlan(jobId: string, deps: PlanDeps = defaultDeps): Pr
         if (judged % 5 === 0) saveSoFar();
       };
       const fallback = () => decisions.set(lead.id, { d: defaultDecision(moves, facts), offers: moves.offers, channels: moves.channels });
+      const before = prior.get(lead.id);
+      if (before) {
+        const d = validateDecision({ contact: before.decision === "contact", offer: before.offer, channels: before.channels, reason: before.reason }, moves, facts);
+        decisions.set(lead.id, { d, offers: moves.offers, channels: moves.channels });
+        doneOne();
+        continue;
+      }
       if (aiOff) {
         fallback();
         doneOne();
         continue;
+      }
+      // Paused or cancelled from the page: no more AI calls; what was decided is kept.
+      if (stopped || (deps.stillPlanning && !(await deps.stillPlanning(jobId)))) {
+        stopped = true;
+        return;
       }
       if (!canSpend(job.spent_usd + asked * JUDGE_USD_PER_LEAD, JUDGE_USD_PER_LEAD, job.settings.budgetUsd)) {
         budgetHit = true;
@@ -265,6 +295,18 @@ export async function buildPlan(jobId: string, deps: PlanDeps = defaultDeps): Pr
     }
   };
   await Promise.all(Array.from({ length: Math.min(POOL, queue.length) }, worker));
+
+  if (stopped) {
+    // Keep what was decided and what it cost; the plan isn't opened. Resume carries on from here.
+    progress.set(progressAt(BRAIN_STEPS, "judge", `stopped after ${judged} of ${toJudge.length}`, new Date(), { done: judged, total: toJudge.length }));
+    await progress.flush();
+    await saving;
+    usd = Math.round(usd * 1e4) / 1e4;
+    await deps.addSpend(jobId, usd);
+    await deps.saveRows(jobId, leads.filter((l) => decisions.has(l.id)).map(rowFor));
+    log.info({ job_id: jobId, judged, of: toJudge.length, usd }, "brain.plan_stopped");
+    return { rows: decisions.size, contact: 0, usd };
+  }
   progress.set(progressAt(BRAIN_STEPS, "plan", "plan ready: check it and approve", new Date(), { done: judged, total: toJudge.length }));
   await progress.flush();
 

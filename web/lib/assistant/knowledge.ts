@@ -372,6 +372,10 @@ then sends by itself. When asked how the Brain works, give all of these parts:
   why). You can untick leads or channels, change an offer, tick a skipped lead back in when it can be reached, and
   **View the emails**. **Approve ticked** starts it; **Cancel job** drops it. Nothing is sent before Approve, and a
   call only goes out for a row whose phone box stays ticked.
+- **Pause or cancel while it works:** while it searches or judges, the job shows **Pause** and **Cancel job**. Pause
+  during the search lets the Google part finish, then nothing more is checked or spent until **Resume**; Pause while
+  judging keeps the leads already judged and Resume carries on without paying for them again. Cancel stops it; nothing
+  was sent.
 - **Then it runs by itself:** day 0 the email and the contact form, day 2 the AI call, then any follow-up emails. A
   reply or an "interested" call is a win: everything else for that lead stops and it lands in the Inbox. Unsubscribe,
   "not interested" and do-not-call stop every channel.

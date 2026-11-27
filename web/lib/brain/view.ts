@@ -59,6 +59,14 @@ export function inLogs(job: { status: JobStatus; approved_at?: string | null }):
   return true;
 }
 
+/** The control a job shows before Approve (27 Nov 2026): Pause while it searches or judges, Resume once paused there.
+ *  null = none here (an approved job keeps its own Pause / Resume / Cancel). */
+export function earlyControl(job: { status: JobStatus; approved_at?: string | null; email_campaign_id?: string | null }): "pause" | "resume" | null {
+  if (job.status === "searching" || job.status === "planning") return "pause";
+  if (job.status === "paused" && !job.approved_at && !job.email_campaign_id) return "resume";
+  return null;
+}
+
 export const isWorking = (status: JobStatus): boolean => status === "searching" || status === "planning";
 export const isLive = (status: JobStatus): boolean => status === "running" || status === "paused";
 

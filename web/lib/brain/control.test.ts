@@ -22,6 +22,11 @@ function deps(j: BrainJob, over: Partial<ControlDeps> = {}): ControlDeps {
     setEmails: vi.fn(async () => {}),
     closeOpenRows: vi.fn(async () => ["A", "B"]),
     dropCall: vi.fn(async () => {}),
+    pauseBatch: vi.fn(async () => {}),
+    cancelBatch: vi.fn(async () => {}),
+    batchStatus: vi.fn(async () => "done"),
+    resumeBatch: vi.fn(async () => {}),
+    startPlan: vi.fn(async () => {}),
     ...over,
   };
 }
@@ -41,7 +46,7 @@ describe("controlJob", () => {
   it("pause holds the job and its emails", async () => {
     const d = deps(job());
     expect(await controlJob("J1", { kind: "pause" }, d)).toMatchObject({ ok: true });
-    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "paused" }), ["running"]);
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "paused" }), ["running", "searching", "planning"]);
     expect(d.setEmails).toHaveBeenCalledWith("C1", "paused");
   });
 
@@ -78,7 +83,7 @@ describe("controlJob", () => {
   it("cancel a running job: no more emails, open leads closed, calls not yet dialled removed", async () => {
     const d = deps(job());
     expect(await controlJob("J1", { kind: "cancel" }, d)).toMatchObject({ ok: true });
-    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "cancelled" }), ["asking", "review", "running", "paused"]);
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "cancelled" }), ["asking", "searching", "planning", "review", "running", "paused"]);
     // A typed job's cancel never names import_rows: without migration 081 that column doesn't exist (review I1).
     expect((d.updateJob as ReturnType<typeof vi.fn>).mock.calls[0][1]).not.toHaveProperty("import_rows");
     expect(d.setEmails).toHaveBeenCalledWith("C1", "done");
@@ -93,8 +98,8 @@ describe("controlJob", () => {
     expect(d.dropCall).not.toHaveBeenCalled();
   });
 
-  it("a finished or searching job can't be cancelled here", async () => {
-    for (const status of ["done", "cancelled", "searching", "planning"] as JobStatus[]) {
+  it("a finished job can't be cancelled (one searching or judging can, since 27 Nov 2026)", async () => {
+    for (const status of ["done", "cancelled", "failed"] as JobStatus[]) {
       const d = deps(job({ status }));
       expect(await controlJob("J1", { kind: "cancel" }, d), status).toMatchObject({ ok: false });
     }
@@ -105,6 +110,69 @@ describe("cancelling a list job (27 Nov 2026)", () => {
   it("clears its stored rows", async () => {
     const d = deps(job({ intent: "work_list", status: "asking" }));
     expect(await controlJob("J1", { kind: "cancel" }, d)).toMatchObject({ ok: true });
-    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "cancelled", import_rows: null }), ["asking", "review", "running", "paused"]);
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "cancelled", import_rows: null }), ["asking", "searching", "planning", "review", "running", "paused"]);
+  });
+});
+
+describe("pause / cancel while it searches or judges (27 Nov 2026)", () => {
+  const working = (status: JobStatus, over: Partial<BrainJob> = {}) => job({ status, email_campaign_id: null, approved_at: null, ...over });
+  const extra = () => ({
+    pauseBatch: vi.fn(async () => {}),
+    cancelBatch: vi.fn(async () => {}),
+    batchStatus: vi.fn(async () => "paused" as string | null),
+    resumeBatch: vi.fn(async () => {}),
+    startPlan: vi.fn(async () => {}),
+  });
+
+  it("pause while searching: the batch pauses (the search finishes, nothing more is checked) and the job says so", async () => {
+    const x = extra();
+    const d = deps(working("searching"), x);
+    expect(await controlJob("J1", { kind: "pause" }, d)).toMatchObject({ ok: true, job: { status: "paused" } });
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "paused", notice: expect.stringMatching(/search/i) }), ["running", "searching", "planning"]);
+    expect(x.pauseBatch).toHaveBeenCalledWith("B1");
+  });
+
+  it("pause while judging: the job pauses (the judging stops itself), the batch is left alone", async () => {
+    const x = extra();
+    const d = deps(working("planning"), x);
+    expect(await controlJob("J1", { kind: "pause" }, d)).toMatchObject({ ok: true });
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "paused", notice: expect.stringMatching(/judg/i) }), expect.anything());
+    expect(x.pauseBatch).not.toHaveBeenCalled();
+  });
+
+  it("resume before approval: a paused search goes on; a finished search goes on judging", async () => {
+    const x = extra();
+    const d = deps(working("paused"), x);
+    expect(await controlJob("J1", { kind: "resume", oidcToken: "T" }, d)).toMatchObject({ ok: true, job: { status: "searching" } });
+    expect(x.resumeBatch).toHaveBeenCalledWith("B1", "T");
+    expect(d.setEmails).not.toHaveBeenCalled();
+
+    const y = extra();
+    y.batchStatus.mockResolvedValue("done");
+    const e = deps(working("paused"), y);
+    expect(await controlJob("J1", { kind: "resume", oidcToken: "T" }, e)).toMatchObject({ ok: true, job: { status: "planning" } });
+    expect(y.startPlan).toHaveBeenCalledWith("J1", "T");
+    expect(y.resumeBatch).not.toHaveBeenCalled();
+  });
+
+  it("resume before approval when the search is gone: a plain refusal, nothing restarted", async () => {
+    const x = extra();
+    x.batchStatus.mockResolvedValue("cancelled");
+    const r = await controlJob("J1", { kind: "resume", oidcToken: null }, deps(working("paused"), x));
+    expect(r).toMatchObject({ ok: false, message: expect.stringMatching(/search was stopped/i) });
+    expect(x.resumeBatch).not.toHaveBeenCalled();
+    expect(x.startPlan).not.toHaveBeenCalled();
+  });
+
+  it("cancel while searching stops the search; cancel while judging stops the judging", async () => {
+    const x = extra();
+    const d = deps(working("searching"), x);
+    expect(await controlJob("J1", { kind: "cancel" }, d)).toMatchObject({ ok: true, job: { status: "cancelled" } });
+    expect(x.cancelBatch).toHaveBeenCalledWith("B1");
+
+    const y = extra();
+    const e = deps(working("planning"), y);
+    expect(await controlJob("J1", { kind: "cancel" }, e)).toMatchObject({ ok: true, job: { status: "cancelled" } });
+    expect(y.cancelBatch).not.toHaveBeenCalled();
   });
 });

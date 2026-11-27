@@ -188,3 +188,25 @@ describe("the plan fills in as leads are judged (27 Nov 2026)", () => {
     expect(last.map((r) => r.lead_id).sort()).toEqual(leads.map((l) => l.id).sort());
   });
 });
+
+describe("pause / cancel while judging (27 Nov 2026)", () => {
+  it("stops asking the AI once the job is no longer judging, keeps what was decided, and doesn't open the plan", async () => {
+    const leads = ["A", "B", "C", "D", "E", "F", "G", "H"].map((id) => lead(id));
+    let checks = 0;
+    const { d, saved } = deps(leads, { stillPlanning: vi.fn(async () => ++checks <= 2) });
+    await buildPlan("J1", d);
+    expect((d.judge as ReturnType<typeof vi.fn>).mock.calls.length).toBeLessThan(leads.length);
+    expect(d.updateJob).not.toHaveBeenCalledWith("J1", expect.objectContaining({ status: "review" }), expect.anything());
+    expect(d.addSpend).toHaveBeenCalled();
+    expect(saved.length).toBe((d.judge as ReturnType<typeof vi.fn>).mock.calls.length);
+  });
+
+  it("on resume, leads the AI already judged keep their answer and aren't paid for again", async () => {
+    const leads = [lead("A"), lead("B"), lead("C")];
+    const before: SavedRow = { job_id: "J1", lead_id: "A", decision: "contact", offer: "ai_receptionist", channels: ["email"], allowed_offers: [], allowed_channels: [], reason: "Judged before the pause.", source: "ai", approved: true };
+    const { d, saved } = deps(leads, { getJob: vi.fn(async () => job({ status: "planning" })), savedRows: vi.fn(async () => [before]) });
+    await buildPlan("J1", d);
+    expect((d.judge as ReturnType<typeof vi.fn>).mock.calls.length).toBe(2);
+    expect(saved.find((r) => r.lead_id === "A")).toMatchObject({ reason: "Judged before the pause.", source: "ai" });
+  });
+});

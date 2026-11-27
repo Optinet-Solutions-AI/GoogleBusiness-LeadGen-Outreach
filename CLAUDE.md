@@ -177,7 +177,8 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    day (+2) → the automation tick part `brainJobs` (lib/brain/runner.ts) sends due contact forms
    (contact_form_runs.source 'brain') and queues due calls (queueQuickCall with the offer's Voizo script), stops on
    reply / unsubscribe / not interested, pauses at the job's budget, marks done. Pause / Resume / Cancel / Raise budget
-   (lib/brain/control.ts). Pure rules + tests: lib/brain/{rules,command,judge,schedule,due,view}.ts. Emails need no new
+   (lib/brain/control.ts); since 27 Nov 2026 also while it searches (pauses / cancels its batch) or judges (plan.ts
+   stops before the next AI call; Resume reuses saved AI answers, never paid twice; view.ts earlyControl). Pure rules + tests: lib/brain/{rules,command,judge,schedule,due,view}.ts. Emails need no new
    scheduler; forms + calls need "automation-tick" (operator's word). Project 2 = AI reply handling below (drafts only).
    AUTOMATION (24 Nov 2026, migration 068, workflow run_automation.md): Cloud Run MODE=automation, Cloud Scheduler
    "automation-tick" every 15 min (lib/automation/tick.ts): (1) a batch made with settings.auto_email (New batch form,
