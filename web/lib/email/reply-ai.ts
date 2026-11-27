@@ -148,9 +148,25 @@ export function categoryEffects(
   if (c === "not_now" && !lead.next_follow_up_at) leadPatch.next_follow_up_at = new Date(now.getTime() + 30 * DAY_MS).toISOString();
   if (c === "stop") {
     leadPatch.lifecycle_stage = "unsubscribed";
+    // A follow-up booked earlier (e.g. by a "not now") is dropped: they asked to stop.
+    leadPatch.next_follow_up_at = null;
     return { leadPatch, unsubscribe: true, inboxStatus: "closed" };
   }
   return { leadPatch, unsubscribe: false, inboxStatus: "needs_reply" };
+}
+
+/**
+ * A "remove me" the inbox reader catches by itself (no AI call): the lead and that reply look exactly like an AI "stop"
+ * (QA A02, 27 Nov 2026). Without this, an earlier reply's label ("Not now") and its draft stayed on an opted-out lead.
+ */
+export function keywordOptOut(): {
+  leadPatch: { lifecycle_stage: "unsubscribed"; reply_category: "stop"; inbox_status: "closed"; next_follow_up_at: null };
+  messagePatch: { ai_state: "done"; ai_category: "stop"; ai_summary: string; ai_draft_body: "" };
+} {
+  return {
+    leadPatch: { lifecycle_stage: "unsubscribed", reply_category: "stop", inbox_status: "closed", next_follow_up_at: null },
+    messagePatch: { ai_state: "done", ai_category: "stop", ai_summary: "They asked to be removed. Nothing more is sent.", ai_draft_body: "" },
+  };
 }
 
 /** The Inbox order: replies needing an answer that are Interested / Question first; everything else keeps its order. */

@@ -23,6 +23,7 @@ import { getLogger } from "@/lib/logger";
 import { stageAfterReply } from "@/lib/crm/board";
 import { pickReplyLead, type OutboundRef } from "@/lib/email/reply-match";
 import { draftPending } from "@/lib/email/reply-ai-run";
+import { keywordOptOut } from "@/lib/email/reply-ai";
 import { recordStageEvent } from "@/lib/lead-stage";
 
 const log = getLogger("inbox-sync");
@@ -183,7 +184,13 @@ export async function runInboxSync(opts: { draft?: boolean } = {}): Promise<Inbo
           }
           await stopSequenceIfActive(db, leadId);
         } else if (verdict.isUnsubscribe) {
-          await db.from("leads").update({ lifecycle_stage: "unsubscribed" }).eq("id", leadId);
+          // Labelled like an AI "stop" (QA A02): Asked to stop, closed, no follow-up; the reply shows it with no draft.
+          // Without migration 078 (reply_category / ai_* columns) only the opt-out itself is saved.
+          const optOut = keywordOptOut();
+          const { error: optErr } = await db.from("leads").update({ ...optOut.leadPatch, last_reply_at: new Date().toISOString() }).eq("id", leadId);
+          if (optErr) await db.from("leads").update({ lifecycle_stage: "unsubscribed" }).eq("id", leadId);
+          const optMsgId = (inserted as { id?: string } | null)?.id;
+          if (optMsgId) await db.from("email_messages").update(optOut.messagePatch).eq("id", optMsgId);
           await stopSequenceIfActive(db, leadId);
           await db
             .from("outreach_events")

@@ -32,7 +32,7 @@ export interface DraftContext {
   leadId: string;
   reply: string;
   attempts: number;
-  lead: { business_name: string; category: string | null; city: string | null; next_follow_up_at: string | null; segmentLead: SegmentLead };
+  lead: { business_name: string; category: string | null; city: string | null; next_follow_up_at: string | null; lifecycle_stage?: string | null; segmentLead: SegmentLead };
   ourLast: { subject: string; body: string } | null;
   sender: string;
   offerKey: ServiceKey;
@@ -65,7 +65,7 @@ const realDeps: DraftDeps = {
     const msg = m as { id: string; lead_id: string | null; body_text: string | null; created_at: string; ai_attempts: number | null } | null;
     if (!msg?.lead_id) return null;
     const [{ data: l }, { data: last }, { data: sent }, { data: newest }] = await Promise.all([
-      db.from("leads").select("id,business_name,category,address,next_follow_up_at,call_segment,website_kind,has_website,needs_improvement,signal_type").eq("id", msg.lead_id).maybeSingle(),
+      db.from("leads").select("id,business_name,category,address,next_follow_up_at,lifecycle_stage,call_segment,website_kind,has_website,needs_improvement,signal_type").eq("id", msg.lead_id).maybeSingle(),
       db
         .from("email_messages")
         .select("subject,body_text,from_addr")
@@ -78,7 +78,7 @@ const realDeps: DraftDeps = {
       db.from("outreach_events").select("key:meta->email_used->>key").eq("lead_id", msg.lead_id).eq("kind", "email_sent").lt("created_at", msg.created_at).order("created_at", { ascending: false }).limit(1),
       db.from("email_messages").select("id").eq("lead_id", msg.lead_id).eq("direction", "inbound").order("created_at", { ascending: false }).limit(1),
     ]);
-    const lead = l as (SegmentLead & { business_name: string; category: string | null; address: string | null; next_follow_up_at: string | null }) | null;
+    const lead = l as (SegmentLead & { business_name: string; category: string | null; address: string | null; next_follow_up_at: string | null; lifecycle_stage: string | null }) | null;
     if (!lead) return null;
     const ours = ((last ?? []) as { subject: string | null; body_text: string | null; from_addr: string | null }[])[0] ?? null;
     let sender = "";
@@ -95,7 +95,7 @@ const realDeps: DraftDeps = {
       leadId: msg.lead_id,
       reply: msg.body_text ?? "",
       attempts: msg.ai_attempts ?? 0,
-      lead: { business_name: lead.business_name, category: lead.category, city: parts.length >= 2 ? parts[parts.length - 2] : null, next_follow_up_at: lead.next_follow_up_at, segmentLead: lead },
+      lead: { business_name: lead.business_name, category: lead.category, city: parts.length >= 2 ? parts[parts.length - 2] : null, next_follow_up_at: lead.next_follow_up_at, lifecycle_stage: lead.lifecycle_stage, segmentLead: lead },
       ourLast: ours ? { subject: ours.subject ?? "", body: ours.body_text ?? "" } : null,
       sender: sender || "The team",
       offerKey,
@@ -184,9 +184,14 @@ export async function draftMessage(
   // The lead first (label, opt-out, follow-up), THEN the reply is marked done: a failed write is a try, never a lost
   // opt-out. An older reply finished late doesn't touch the lead's label or Inbox status; an opt-out still counts.
   const full = categoryEffects(draft.category, { next_follow_up_at: ctx.lead.next_follow_up_at }, deps.now());
-  const effects: LeadEffects = ctx.isLatest
-    ? { ...full, inboxStatus: opts.redraft ? null : full.inboxStatus } // a Redraft never reopens the Inbox status
-    : { leadPatch: full.unsubscribe ? { lifecycle_stage: "unsubscribed" } : {}, unsubscribe: full.unsubscribe, inboxStatus: null };
+  // A lead that already opted out (they said "remove me", QA A02) is never relabelled, reopened or given a follow-up by a
+  // reply read later: the draft stays on that reply only.
+  const optedOut = ctx.lead.lifecycle_stage === "unsubscribed" || ctx.lead.lifecycle_stage === "dnc";
+  const effects: LeadEffects = optedOut
+    ? { leadPatch: {}, unsubscribe: false, inboxStatus: null }
+    : ctx.isLatest
+      ? { ...full, inboxStatus: opts.redraft ? null : full.inboxStatus } // a Redraft never reopens the Inbox status
+      : { leadPatch: full.unsubscribe ? { lifecycle_stage: "unsubscribed" } : {}, unsubscribe: full.unsubscribe, inboxStatus: null };
   try {
     await deps.applyLead(ctx.leadId, effects, draft);
   } catch (err) {

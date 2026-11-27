@@ -20,7 +20,7 @@ const ctx = (over: Partial<DraftContext> = {}): DraftContext => ({
   leadId: "L1",
   reply: "Yes please, how much is it?\n\nOn Tue Grace wrote:\n> Hi Joe",
   attempts: 0,
-  lead: { business_name: "Joe's Plumbing", category: "Plumber", city: "Austin", next_follow_up_at: null, segmentLead: { call_segment: "no_website" } },
+  lead: { business_name: "Joe's Plumbing", category: "Plumber", city: "Austin", next_follow_up_at: null, lifecycle_stage: null, segmentLead: { call_segment: "no_website" } },
   ourLast: { subject: "A website for Joe's", body: "We build modern websites." },
   isLatest: true,
   sender: "Grace",
@@ -149,5 +149,17 @@ describe("small fixes (27 Nov 2026)", () => {
     await expect(
       redraftLatest("L1", NOW, { latest: async () => ({ id: "M1", ai_at: null, ai_claimed_at: "2026-12-01T09:59:40Z" }), reset: vi.fn(), draftOne: vi.fn() }),
     ).rejects.toBeInstanceOf(RedraftTooSoonError);
+  });
+});
+
+describe("a reply read after the lead opted out (QA A02, 27 Nov 2026)", () => {
+  it("keeps the draft on the reply but never relabels the lead or books a follow-up", async () => {
+    const { d, save, applyLead } = deps(
+      { category: "not_now", summary: "Maybe next month", body: "Thanks, I'll follow up next month.", referral: null },
+      { load: async () => ctx({ lead: { ...ctx().lead, lifecycle_stage: "unsubscribed" } }) },
+    );
+    await draftMessage("M1", d);
+    expect(applyLead).toHaveBeenCalledWith("L1", { leadPatch: {}, unsubscribe: false, inboxStatus: null }, expect.anything());
+    expect(save).toHaveBeenCalledWith("M1", expect.objectContaining({ ai_state: "done", ai_category: "not_now" }));
   });
 });
