@@ -5,25 +5,17 @@
  *
  * Inputs:  leadId + callbacks (onClose, onMutate to sync the list row)
  * Outputs: fetches GET /api/inbox/[id]/thread, renders the message thread + an
- *          intake-form card + the reply composer, plus per-thread actions
+ *          intake-form card + the AI's read of the latest reply (ReplyAiBox, QA A03 28 Nov 2026) + the reply
+ *          composer (pre-filled with the AI draft until it's answered), plus per-thread actions
  *          (star, mark unread, archive, do-not-contact). Opening marks it read.
  * Used by: InboxClient.
  */
 
 import { useEffect, useState, useCallback } from "react";
-import {
-  X,
-  Star,
-  Archive,
-  Ban,
-  MailOpen,
-  ExternalLink,
-  Mail,
-  Phone,
-  Loader2,
-} from "lucide-react";
+import { X, Star, Archive, Ban, MailOpen, ExternalLink, Mail, Phone, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { InboxReply } from "@/components/InboxReply";
+import { ReplyAiBox, type ReplyAi } from "@/components/inbox/ReplyAiBox";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
 import { relativeTime } from "@/lib/format";
@@ -57,6 +49,9 @@ interface ThreadData {
   messages: Msg[];
   mailboxes: { email: string; from_name: string | null }[];
   form: FormSub | null;
+  /** The AI's read of the latest reply + the draft to pre-fill (null without migration 078 / a reply). */
+  replyAi?: ReplyAi | null;
+  prefill?: string | null;
 }
 
 export function ReadingPane({
@@ -111,29 +106,17 @@ export function ReadingPane({
     <div className="flex h-full flex-col bg-canvas">
       {/* Action bar */}
       <div className="flex items-center gap-1 border-b border-rule px-3 py-2">
-        <button
-          onClick={onClose}
-          className="rounded p-1.5 text-ink-muted hover:bg-surface-alt hover:text-ink lg:hidden"
-          title="Back"
-        >
+        <button onClick={onClose} className="rounded p-1.5 text-ink-muted hover:bg-surface-alt hover:text-ink lg:hidden" title="Back">
           <X className="h-4 w-4" strokeWidth={2} />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-semibold text-ink">
-            {data?.lead.business_name ?? "…"}
-          </p>
+          <p className="truncate text-[14px] font-semibold text-ink">{data?.lead.business_name ?? "…"}</p>
         </div>
         <IconBtn
           title={isFavorite ? "Unstar" : "Star"}
           active={isFavorite}
           disabled={busy}
-          onClick={() =>
-            act(
-              { is_favorite: !isFavorite },
-              { isFavorite: !isFavorite },
-              isFavorite ? "Unstarred" : "Starred",
-            )
-          }
+          onClick={() => act({ is_favorite: !isFavorite }, { isFavorite: !isFavorite }, isFavorite ? "Unstarred" : "Starred")}
         >
           <Star className="h-4 w-4" strokeWidth={1.75} fill={isFavorite ? "currentColor" : "none"} />
         </IconBtn>
@@ -170,11 +153,7 @@ export function ReadingPane({
           <Ban className="h-4 w-4" strokeWidth={1.75} />
         </IconBtn>
         {data?.lead && (
-          <Link
-            href={`/leads/${leadId}`}
-            className="ml-1 rounded p-1.5 text-ink-muted hover:bg-surface-alt hover:text-ink"
-            title="Open lead"
-          >
+          <Link href={`/leads/${leadId}`} className="ml-1 rounded p-1.5 text-ink-muted hover:bg-surface-alt hover:text-ink" title="Open lead">
             <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
           </Link>
         )}
@@ -199,11 +178,7 @@ export function ReadingPane({
                 <Phone className="h-3.5 w-3.5 text-ink-subtle" strokeWidth={1.75} /> {data.lead.phone}
               </a>
             )}
-            {dnc && (
-              <span className="rounded bg-urgent-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-urgent">
-                Do not contact
-              </span>
-            )}
+            {dnc && <span className="rounded bg-urgent-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-urgent">Do not contact</span>}
           </div>
 
           {/* Intake form */}
@@ -221,9 +196,7 @@ export function ReadingPane({
 
           {/* Thread */}
           {data.messages.length === 0 ? (
-            <p className="py-10 text-center text-[13px] text-ink-muted">
-              No email messages yet.
-            </p>
+            <p className="py-10 text-center text-[13px] text-ink-muted">No email messages yet.</p>
           ) : (
             <div className="space-y-3">
               {data.messages.map((m) => {
@@ -231,11 +204,7 @@ export function ReadingPane({
                 return (
                   <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
                     <div className={`max-w-[85%] rounded-lg px-3.5 py-2.5 ${out ? "bg-ink text-canvas" : "bg-surface border border-rule"}`}>
-                      {m.subject && (
-                        <p className={`mb-1 text-[11px] font-semibold ${out ? "text-canvas/70" : "text-ink-subtle"}`}>
-                          {m.subject}
-                        </p>
-                      )}
+                      {m.subject && <p className={`mb-1 text-[11px] font-semibold ${out ? "text-canvas/70" : "text-ink-subtle"}`}>{m.subject}</p>}
                       <p className={`whitespace-pre-wrap break-words text-[13px] leading-relaxed ${out ? "text-canvas" : "text-ink"}`}>
                         {m.body_text || "(no content)"}
                       </p>
@@ -252,19 +221,18 @@ export function ReadingPane({
 
           {/* Reply */}
           {data.lead.email ? (
-            <InboxReply
-              leadId={leadId}
-              mailboxes={data.mailboxes}
-              defaultSender={
-                [...data.messages].reverse().find((m) => m.direction === "inbound")?.to_addr ??
-                data.mailboxes[0]?.email ??
-                null
-              }
-            />
+            <>
+              {data.replyAi && <ReplyAiBox leadId={leadId} ai={data.replyAi} onChanged={() => void load()} />}
+              <InboxReply
+                key={data.replyAi?.at ?? "no-draft"}
+                initialBody={data.prefill ?? null}
+                leadId={leadId}
+                mailboxes={data.mailboxes}
+                defaultSender={[...data.messages].reverse().find((m) => m.direction === "inbound")?.to_addr ?? data.mailboxes[0]?.email ?? null}
+              />
+            </>
           ) : (
-            <p className="mt-6 text-center text-[11px] text-ink-subtle">
-              No email on file — follow up from the lead&apos;s page.
-            </p>
+            <p className="mt-6 text-center text-[11px] text-ink-subtle">No email on file — follow up from the lead&apos;s page.</p>
           )}
         </div>
       )}
@@ -307,9 +275,7 @@ function FormRow({ label, value }: { label: string; value?: string | null }) {
   if (!value || !value.trim()) return null;
   return (
     <div className="flex gap-3">
-      <dt className="w-28 flex-none pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">
-        {label}
-      </dt>
+      <dt className="w-28 flex-none pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">{label}</dt>
       <dd className="flex-1 whitespace-pre-wrap break-words text-ink">{value}</dd>
     </div>
   );

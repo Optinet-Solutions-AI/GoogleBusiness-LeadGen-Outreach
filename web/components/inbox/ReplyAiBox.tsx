@@ -24,10 +24,12 @@ export interface ReplyAi {
   at: string | null;
 }
 
-export function ReplyAiBox({ leadId, ai }: { leadId: string; ai: ReplyAi }) {
+export function ReplyAiBox({ leadId, ai, onChanged }: { leadId: string; ai: ReplyAi; onChanged?: () => void }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // In the reading pane the parent reloads the thread itself (no page to refresh).
+  const reload = () => (onChanged ? onChanged() : router.refresh());
 
   async function draft() {
     setBusy(true);
@@ -36,7 +38,7 @@ export function ReplyAiBox({ leadId, ai }: { leadId: string; ai: ReplyAi }) {
       const res = await fetch(`/api/leads/${leadId}/reply-draft`, { method: "POST" });
       const json = await res.json();
       if (!json.success) setMessage(json.error ?? "Couldn't draft this one.");
-      else router.refresh();
+      else reload();
     } catch {
       setMessage("Couldn't draft this one. Try again.");
     } finally {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORY_LABEL, REPLY_CATEGORIES, categoryEffects, keywordOptOut, isTopCategory, parseReplyDraft, replyInput, replyInstructions, shouldPrefill, sortInbox, trimQuoted } from "./reply-ai";
+import { CATEGORY_LABEL, REPLY_CATEGORIES, categoryEffects, keywordOptOut, prefillDraft, isTopCategory, parseReplyDraft, replyInput, replyInstructions, shouldPrefill, sortInbox, trimQuoted } from "./reply-ai";
 
 describe("reply rules", () => {
   it("trimQuoted keeps their words, drops our quoted email", () => {
@@ -113,5 +113,17 @@ describe("a tester never opts a real business out (Test mode redirect, 28 Nov 20
       unsubscribe: false,
       inboxStatus: "closed",
     });
+  });
+});
+
+describe("prefillDraft (the Inbox reading pane and the thread page, QA A03 28 Nov 2026)", () => {
+  const ai = { category: "not_now", draft: "Thanks, I'll follow up.", replyAt: "2026-11-27T15:31:52Z" };
+  it("pre-fills the draft until we answer that reply; never for a stop or without a draft", () => {
+    expect(prefillDraft(ai, "2026-11-27T10:00:00Z")).toBe("Thanks, I'll follow up.");
+    expect(prefillDraft(ai, null)).toBe("Thanks, I'll follow up.");
+    expect(prefillDraft(ai, "2026-11-27T16:00:00Z")).toBeNull();
+    expect(prefillDraft({ ...ai, category: "stop" }, null)).toBeNull();
+    expect(prefillDraft({ ...ai, draft: null }, null)).toBeNull();
+    expect(prefillDraft(null, null)).toBeNull();
   });
 });

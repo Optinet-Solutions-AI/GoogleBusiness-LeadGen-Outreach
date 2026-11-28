@@ -18,7 +18,8 @@ import { safeDb, isDbConfigured } from "@/lib/safe-db";
 import { relativeTime } from "@/lib/format";
 import { InboxReply } from "@/components/InboxReply";
 import { ReplyAiBox, type ReplyAi } from "@/components/inbox/ReplyAiBox";
-import { shouldPrefill } from "@/lib/email/reply-ai";
+import { prefillDraft } from "@/lib/email/reply-ai";
+import { loadReplyAi } from "@/lib/email/reply-ai-load";
 import { AssistedDmPanel } from "@/components/AssistedDmPanel";
 import { isSocialKind, socialLabel } from "@/lib/social";
 
@@ -74,23 +75,6 @@ async function getThread(id: string): Promise<{ lead: Lead; messages: Msg[] } | 
   }, null);
 }
 
-/** The AI's read + draft of the lead's latest reply (migration 078); null without 078 or without a reply. */
-async function getReplyAi(id: string): Promise<(ReplyAi & { draft: string | null; replyAt: string }) | null> {
-  if (!isDbConfigured()) return null;
-  return safeDb(async (db) => {
-    const cols = "ai_state,ai_category,ai_summary,ai_error,ai_at,ai_draft_body,created_at";
-    // Their latest human reply (the reader marks those); without one, the latest reply at all.
-    const human = await db.from("email_messages").select(cols).eq("lead_id", id).eq("direction", "inbound").not("ai_state", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (human.error) return null;
-    const { data, error } = human.data
-      ? human
-      : await db.from("email_messages").select(cols).eq("lead_id", id).eq("direction", "inbound").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (error || !data) return null;
-    const r = data as { ai_state: string | null; ai_category: string | null; ai_summary: string | null; ai_error: string | null; ai_at: string | null; ai_draft_body: string | null; created_at: string };
-    return { state: r.ai_state, category: r.ai_category, summary: r.ai_summary, error: r.ai_error, at: r.ai_at, draft: r.ai_draft_body, replyAt: r.created_at };
-  }, null);
-}
-
 /** Latest intake-form submission for this lead (FORM IN leads have no email thread). */
 async function getFormSubmission(id: string): Promise<FormSubmission | null> {
   if (!isDbConfigured()) return null;
@@ -125,7 +109,7 @@ export default async function ThreadPage({ params }: { params: { id: string } })
     getThread(params.id),
     getMailboxes(),
     getFormSubmission(params.id),
-    getReplyAi(params.id),
+    loadReplyAi(params.id),
   ]);
   if (!data) notFound();
   const { lead, messages } = data;
@@ -279,7 +263,7 @@ export default async function ThreadPage({ params }: { params: { id: string } })
             defaultSender={defaultSender}
             initialBody={
               // Only while we haven't answered that reply yet (no duplicate send of an old draft).
-              replyAi?.category && replyAi.category !== "stop" && shouldPrefill(replyAi.replyAt, lastOutboundAt) ? replyAi.draft : null
+              prefillDraft(replyAi, lastOutboundAt)
             }
           />
         </>

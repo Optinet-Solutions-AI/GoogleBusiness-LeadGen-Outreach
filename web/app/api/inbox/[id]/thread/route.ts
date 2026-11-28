@@ -2,7 +2,8 @@
  * api/inbox/[id]/thread/route.ts — one lead's email thread for the reading pane.
  *
  * Inputs:  params.id (lead uuid)
- * Outputs: { lead, messages[], mailboxes[], form } — enough to render + reply
+ * Outputs: { lead, messages[], mailboxes[], form, replyAi, prefill } — enough to render + reply (replyAi = the AI's
+ *          read of the latest reply + the draft to pre-fill, QA A03 28 Nov 2026)
  * Used by: the Gmail-style inbox reading pane (client fetch on thread select)
  *
  * Opening a thread also marks it read (inbox_read_at = now).
@@ -12,6 +13,9 @@ import { withApi } from "@/lib/api-wrap";
 import { ok, fail } from "@/lib/response";
 import { isDbConfigured } from "@/lib/safe-db";
 import { getDb } from "@/lib/db";
+
+import { loadReplyAi } from "@/lib/email/reply-ai-load";
+import { prefillDraft } from "@/lib/email/reply-ai";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,7 +34,7 @@ export const GET = withApi(async (_req, { params }) => {
     .maybeSingle();
   if (!lead) return fail("Lead not found", 404);
 
-  const [{ data: messages }, { data: mailboxes }, { data: form }] = await Promise.all([
+  const [{ data: messages }, { data: mailboxes }, { data: form }, replyAi] = await Promise.all([
     db
       .from("email_messages")
       .select("id,direction,subject,body_text,to_addr,from_addr,status,created_at")
@@ -50,7 +54,10 @@ export const GET = withApi(async (_req, { params }) => {
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    loadReplyAi(params.id),
   ]);
+  const list = (messages ?? []) as { direction: string; created_at: string }[];
+  const lastOutboundAt = [...list].reverse().find((m) => m.direction === "outbound")?.created_at ?? null;
 
   // Opening a thread marks it read.
   await db.from("leads").update({ inbox_read_at: new Date().toISOString() }).eq("id", params.id);
@@ -60,5 +67,7 @@ export const GET = withApi(async (_req, { params }) => {
     messages: messages ?? [],
     mailboxes: mailboxes ?? [],
     form: form ?? null,
+    replyAi,
+    prefill: prefillDraft(replyAi, lastOutboundAt),
   });
 });

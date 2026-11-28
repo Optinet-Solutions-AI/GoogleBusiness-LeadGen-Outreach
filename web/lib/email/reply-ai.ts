@@ -102,6 +102,12 @@ export function shouldPrefill(replyAt: string | null, lastOutboundAt: string | n
   return Date.parse(lastOutboundAt) < Date.parse(replyAt);
 }
 
+/** The draft to put in the reply box: the AI's, until we answer that reply (never a stop, never an empty draft). */
+export function prefillDraft(ai: { category: string | null; draft: string | null; replyAt: string | null } | null, lastOutboundAt: string | null): string | null {
+  if (!ai?.category || ai.category === "stop" || !ai.draft) return null;
+  return shouldPrefill(ai.replyAt, lastOutboundAt) ? ai.draft : null;
+}
+
 export function replyInput(o: {
   reply: string;
   ourLast: { subject: string; body: string } | null;
