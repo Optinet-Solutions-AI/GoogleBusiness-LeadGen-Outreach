@@ -71,6 +71,8 @@ REQUIRED_SECRETS=(
 # block the deploy — the code soft-falls back (e.g. no proxy → direct
 # fetch, fails on FB/IG from Cloud Run but local dev unaffected).
 OPTIONAL_SECRETS=(
+  # The app's public address: the contact-form robot opens <it>/test-form in Test mode (28 Nov 2026).
+  PUBLIC_BASE_URL
   PROXY_SERVER
   PROXY_USERNAME_TEMPLATE
   PROXY_PASSWORD
