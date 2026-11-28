@@ -16,7 +16,9 @@
  */
 import { listAgents, resolveAgentCampaign } from "./voice-agents";
 import "@/lib/server-guard";
-import { TEST_MODE_TEXT, allowPhone, getTestMode } from "@/lib/test-mode";
+import { getTestMode, testRecipient } from "@/lib/test-mode";
+
+export const TEST_NO_PHONE_TEXT = "Test mode is on and the Test list has no test phone, so the call wasn't queued. Add one on the Test list page.";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
 import { addMembers } from "@/lib/campaigns/add-members";
@@ -63,16 +65,20 @@ export async function queueQuickCall(
   };
   const country = (lead.country_code ?? "us").toLowerCase();
   const typed = opts.testPhone?.trim() || null;
-  const testPhone = typed ? toE164(typed, country) : null;
+  let testPhone = typed ? toE164(typed, country) : null;
   if (typed && !testPhone) {
     return { queued: false, campaign_id: null, message: "That number doesn't look right. Type it with the country code, e.g. +1 512 555 0123." };
   }
   // A test number stands in for the lead's phone; every other rule (country, do-not-call, earlier result) still applies.
   const block = callBlock({ ...lead, phone: testPhone ?? lead.phone });
   if (block) return { queued: false, campaign_id: null, message: block };
-  // Test mode (075): only a number on the test list is ever queued.
-  if (!allowPhone(await getTestMode(), testPhone ?? toE164(lead.phone, country) ?? lead.phone)) {
-    return { queued: false, campaign_id: null, message: TEST_MODE_TEXT };
+  // Test mode (075; redirect since 28 Nov 2026): a real number is queued to a test phone instead, saved on the queue
+  // entry like a typed test number. No test phone on the list → refused, nothing queued.
+  const tm = await getTestMode();
+  if (tm.on) {
+    const dial = testRecipient(tm, "phone", testPhone ?? toE164(lead.phone, country) ?? lead.phone);
+    if (!dial) return { queued: false, campaign_id: null, message: TEST_NO_PHONE_TEXT };
+    if (dial.redirected) testPhone = toE164(dial.to, country) ?? dial.to;
   }
 
   const name = quickCampaignName(country);

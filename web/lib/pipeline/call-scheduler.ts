@@ -15,7 +15,7 @@
  */
 
 import "@/lib/server-guard";
-import { allowPhone, getTestMode } from "@/lib/test-mode";
+import { getTestMode, testRecipient } from "@/lib/test-mode";
 import { getDb } from "../db";
 import { env } from "../config";
 import { getLogger } from "../logger";
@@ -238,8 +238,9 @@ async function claimNext(campaignId: string | undefined, summary: CallTickSummar
       continue;
     }
 
-    const dialNumber = testPhone ?? toE164(lead.phone, lead.country_code ?? campaign.country_code);
-    if (!allowPhone(testMode, dialNumber)) {
+    // Test mode (redirect, 28 Nov 2026): a real number dials a test phone instead; none on the list → held.
+    const dialNumber = testRecipient(testMode, "phone", testPhone ?? toE164(lead.phone, lead.country_code ?? campaign.country_code))?.to ?? null;
+    if (testMode.on && !dialNumber) {
       log.info({ lead_id: lead.id }, "call.member.test_mode_held");
       continue;
     }

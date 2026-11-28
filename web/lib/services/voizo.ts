@@ -23,7 +23,7 @@
  */
 
 import "@/lib/server-guard";
-import { TEST_MODE_TEXT, allowPhone, getTestMode } from "@/lib/test-mode";
+import { TEST_MODE_TEXT, getTestMode, testRecipient } from "@/lib/test-mode";
 import { z } from "zod";
 import { env } from "../config";
 import { getLogger } from "../logger";
@@ -191,12 +191,14 @@ export function dialBody(input: DialInput): Record<string, unknown> {
 
 /** Dial one number. 202 = handed to the carrier (not yet answered). Not retried — see header. */
 export async function placeCall(input: DialInput): Promise<VoizoResult<VoizoDial>> {
-  // Test mode (075): never dial a number that isn't on the test list. "not_configured" ends the tick (nothing dialled).
-  if (!allowPhone(await getTestMode(), input.phone)) {
-    log.warn({ phone_tail: input.phone.slice(-4) }, "voizo.dial.test_mode_blocked");
+  // Test mode (075; redirect since 28 Nov 2026): a real number dials a test phone instead. No test phone on the list →
+  // "not_configured" ends the tick (nothing dialled).
+  const dial = testRecipient(await getTestMode(), "phone", input.phone);
+  if (!dial) {
+    log.warn({ phone_tail: input.phone.slice(-4) }, "voizo.dial.test_mode_no_test_phone");
     return { ok: false, status: 0, code: "not_configured", error: TEST_MODE_TEXT };
   }
-  return request("POST", "/api/v1/calls", DialSchema, dialBody(input));
+  return request("POST", "/api/v1/calls", DialSchema, dialBody({ ...input, phone: dial.to }));
 }
 
 /** Poll one call. Ask for the transcript only once, on the fetch where `done` is first true. */

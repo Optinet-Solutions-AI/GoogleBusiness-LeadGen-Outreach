@@ -96,18 +96,22 @@ describe("quickCampaignName", () => {
   });
 });
 
-describe("queueQuickCall in Test mode", () => {
-  it("only queues a call to a number on the test list", async () => {
-    tm.mode = { on: true, emails: [], phones: ["+1 512 555 0123"], hosts: [] };
-    const upserts = fakeDb({ ...LEAD, phone: "+1 512 555 0199" });
-    const real = await queueQuickCall("L1", {});
-    expect(real).toMatchObject({ queued: false });
-    expect(real.message).toMatch(/^Test mode is on/);
-    expect(addMembers).not.toHaveBeenCalled();
-    const typed = await queueQuickCall("L1", { testPhone: "+1 512 555 0199" });
-    expect(typed).toMatchObject({ queued: false });
+describe("queueQuickCall in Test mode (redirect, 28 Nov 2026)", () => {
+  it("a real number is queued to the test phone instead (saved on the queue entry)", async () => {
+    tm.mode = { on: true, emails: [], phones: ["+15125550100"], hosts: [] };
+    const upserts = fakeDb({ ...LEAD, phone: "+1 212 555 0199" });
+    const r = await queueQuickCall("L1", {});
+    expect(r.queued).toBe(true);
+    expect(upserts[0]).toMatchObject({ call_phone: "+15125550100" });
+    tm.mode = { on: false, emails: [], phones: [], hosts: [] };
+  });
+
+  it("no test phone on the list: refused with a plain reason, nothing queued", async () => {
+    tm.mode = { on: true, emails: ["qa@t.com"], phones: [], hosts: [] };
+    const upserts = fakeDb({ ...LEAD, phone: "+1 212 555 0199" });
+    const r = await queueQuickCall("L1", {});
+    expect(r).toEqual({ queued: false, campaign_id: null, message: "Test mode is on and the Test list has no test phone, so the call wasn't queued. Add one on the Test list page." });
     expect(upserts).toEqual([]);
-    expect((await queueQuickCall("L1", { testPhone: "(512) 555-0123" })).queued).toBe(true);
     tm.mode = { on: false, emails: [], phones: [], hosts: [] };
   });
 });
