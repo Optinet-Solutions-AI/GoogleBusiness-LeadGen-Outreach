@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, outsideTestPeriods, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
+import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, isTesterReply, outsideTestPeriods, dialTarget, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
 
 const ON = parseTestMode({ on: true, emails: ["QA@Example.com"], phones: ["+1 512 555 0123"], hosts: ["www.rateup-app.test"] });
 
@@ -188,5 +188,27 @@ describe("outsideTestPeriods (Results leave Test mode sends out, 28 Nov 2026)", 
     const rows = [{ at: "2026-11-20T10:00:00Z" }, { at: "2026-11-28T10:00:00Z" }, { at: "2026-12-01T10:00:00Z" }];
     expect(outsideTestPeriods(rows, periods)).toEqual([{ at: "2026-11-20T10:00:00Z" }, { at: "2026-12-01T10:00:00Z" }]);
     expect(outsideTestPeriods(rows, [])).toEqual(rows);
+  });
+});
+
+describe("review fixes (28 Nov 2026)", () => {
+  const m = (emails: string[], phones: string[] = []) => parseTestMode({ on: true, emails, phones, hosts: [] });
+  it("isTesterReply: a tester even after leaving the list or a failed settings read (tag, or we emailed that address for this lead)", () => {
+    const base = { from: "qa@t.com", subject: "Re: Hi", leadEmail: "info@joes.com", sentTo: [] as string[] };
+    expect(isTesterReply(m(["qa@t.com"]), base)).toBe(true);
+    expect(isTesterReply(m([]), { ...base, subject: "Re: [TEST → info@joes.com] Hi" })).toBe(true);
+    expect(isTesterReply(m([]), { ...base, sentTo: ["qa@t.com"] })).toBe(true);
+    expect(isTesterReply(m([]), base)).toBe(false);
+    expect(isTesterReply(m(["qa@t.com"]), { ...base, from: "info@joes.com", subject: "Re: [TEST → info@joes.com] Hi", sentTo: ["info@joes.com"] })).toBe(false);
+  });
+  it("dialTarget: the number actually dialled and whether it's a test call", () => {
+    expect(dialTarget(m([], ["+15125550100"]), null, "+12125550199")).toEqual({ phone: "+15125550100", isTest: true });
+    expect(dialTarget(m([], ["+15125550100"]), "+15125550100", "+12125550199")).toEqual({ phone: "+15125550100", isTest: true });
+    expect(dialTarget(parseTestMode({ on: false, emails: [], phones: [], hosts: [] }), null, "+12125550199")).toEqual({ phone: "+12125550199", isTest: false });
+    expect(dialTarget(m([], []), null, "+12125550199")).toBeNull();
+  });
+  it("testModeGap: contact forms need the app's address in Test mode", () => {
+    expect(testModeGap(m(["a@t.com"]), ["email", "form"], { formsReady: false })).toBe("Test mode is on but the app's address isn't set (PUBLIC_BASE_URL), so contact forms can't go to the test page. Untick contact forms, or set it first.");
+    expect(testModeGap(m(["a@t.com"]), ["email", "form"], { formsReady: true })).toBeNull();
   });
 });

@@ -27,7 +27,8 @@ import { loadFactsContext, loadJobLeads, type SavedRow } from "./plan";
 import { CHANNELS, allowedMoves, type Channel, type JobSettings, type JobStatus } from "./rules";
 import { scheduleTouches } from "./schedule";
 import { getTestMode, type TestMode } from "@/lib/test-mode";
-import { testModeGap } from "@/lib/test-mode-rules";
+import { testFormUrl, testModeGap } from "@/lib/test-mode-rules";
+import { env } from "@/lib/config";
 import { leadHost } from "@/lib/contact-form/rules";
 
 const log = getLogger("brain-approve");
@@ -56,6 +57,8 @@ export interface ApproveDeps {
   stopCampaign: (campaignId: string) => Promise<void>;
   saveRow: (jobId: string, leadId: string, patch: Record<string, unknown>) => Promise<void>;
   testMode: () => Promise<TestMode>;
+  /** Contact forms can go to the test page (PUBLIC_BASE_URL set), for Test mode. */
+  formsReady: () => boolean;
 }
 
 /** The batch's sending window: Mon–Fri 9–17 in its country's time (as batch emails). */
@@ -66,6 +69,7 @@ export async function batchWindow(batchId: string): Promise<SendWindow> {
 
 const defaultDeps: ApproveDeps = {
   testMode: getTestMode,
+  formsReady: () => testFormUrl(env.PUBLIC_BASE_URL) !== null,
   now: () => Date.now(),
   getJob,
   updateJob,
@@ -149,7 +153,7 @@ export async function approvePlan(
 
     // Test mode (075; redirect since 28 Nov 2026): every send goes to the test list instead of the business, so real
     // leads are approved as they are; only a test list with no contact of a ticked kind stops it.
-    const gap = testModeGap(await deps.testMode(), [...new Set(finals.flatMap((f) => f.channels))]);
+    const gap = testModeGap(await deps.testMode(), [...new Set(finals.flatMap((f) => f.channels))], { formsReady: deps.formsReady() });
     if (gap) return await backToReview(gap);
 
     // 4. The emails: one campaign for the leads with ✉ (the existing batch-email machinery sends them).

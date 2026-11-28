@@ -19,7 +19,7 @@ import { getLogger } from "@/lib/logger";
 import { brainJson, BrainError } from "@/lib/services/openai-brain";
 import { resolveSegment, type SegmentLead } from "@/lib/segment";
 import { defaultService, serviceEmail, SERVICES, type ServiceKey } from "@/lib/email/service-templates";
-import { getTestMode, isTestSender } from "@/lib/test-mode";
+import { getTestMode, isTesterReply } from "@/lib/test-mode";
 import { categoryEffects, parseReplyDraft, REPLY_SCHEMA, replyInput, replyInstructions, trimQuoted, type ReplyDraft } from "./reply-ai";
 
 const log = getLogger("reply-ai");
@@ -64,8 +64,8 @@ const isServiceKey = (k: string): k is ServiceKey => SERVICES.some((s) => s.key 
 const realDeps: DraftDeps = {
   load: async (messageId) => {
     const db = getDb();
-    const { data: m } = await db.from("email_messages").select("id,lead_id,body_text,created_at,ai_attempts,from_addr").eq("id", messageId).maybeSingle();
-    const msg = m as { id: string; lead_id: string | null; body_text: string | null; created_at: string; ai_attempts: number | null; from_addr: string | null } | null;
+    const { data: m } = await db.from("email_messages").select("id,lead_id,body_text,created_at,ai_attempts,from_addr,subject").eq("id", messageId).maybeSingle();
+    const msg = m as { id: string; lead_id: string | null; body_text: string | null; created_at: string; ai_attempts: number | null; from_addr: string | null; subject: string | null } | null;
     if (!msg?.lead_id) return null;
     const [{ data: l }, { data: last }, { data: sent }, { data: newest }] = await Promise.all([
       db.from("leads").select("id,business_name,email,category,address,next_follow_up_at,lifecycle_stage,call_segment,website_kind,has_website,needs_improvement,signal_type").eq("id", msg.lead_id).maybeSingle(),
@@ -104,7 +104,15 @@ const realDeps: DraftDeps = {
       offerKey,
       isLatest: ((newest ?? []) as { id: string }[])[0]?.id === msg.id,
       // A reply from a test inbox (Test mode redirect, 28 Nov 2026): its "stop" never unsubscribes the real business.
-      testSender: isTestSender(await getTestMode(), msg.from_addr, (lead as { email?: string | null }).email ?? null),
+      testSender: isTesterReply(await getTestMode(), {
+        from: msg.from_addr,
+        subject: msg.subject,
+        leadEmail: (lead as { email?: string | null }).email ?? null,
+        // Did we email this lead at the sender's address (a test inbox)? Then it's a tester even off the list.
+        sentTo: msg.from_addr
+          ? (((await db.from("email_messages").select("to_addr").eq("lead_id", msg.lead_id).eq("direction", "outbound").ilike("to_addr", msg.from_addr).limit(1)).data ?? []) as { to_addr: string }[]).map((x) => x.to_addr)
+          : [],
+      }),
     };
   },
   claim: async (messageId, now) => {

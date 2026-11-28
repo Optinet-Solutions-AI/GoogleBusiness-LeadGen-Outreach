@@ -213,8 +213,11 @@ export function testFormUrl(baseUrl: string | null | undefined): string | null {
 }
 
 /** What the test list lacks for these channels while Test mode is on (Brain Approve); null = nothing missing. */
-export function testModeGap(m: TestMode, channels: ("email" | "form" | "call")[]): string | null {
+export function testModeGap(m: TestMode, channels: ("email" | "form" | "call")[], o: { formsReady?: boolean } = {}): string | null {
   if (!m.on) return null;
+  // Contact forms go to <PUBLIC_BASE_URL>/test-form in Test mode: without it every form would fail one by one.
+  if (channels.includes("form") && o.formsReady === false)
+    return "Test mode is on but the app's address isn't set (PUBLIC_BASE_URL), so contact forms can't go to the test page. Untick contact forms, or set it first.";
   if (channels.includes("email") && !m.emails.length) return "Test mode is on and the Test list has no test email, so nothing would be sent. Add one on the Test list page.";
   if (channels.includes("call") && !m.phones.length) return "Test mode is on and the Test list has no test phone, so no call would be made. Add one on the Test list page.";
   return null;
@@ -223,4 +226,22 @@ export function testModeGap(m: TestMode, channels: ("email" | "form" | "call")[]
 /** The rows that happened while Test mode was off (Templates → Results leaves test sends and replies out). */
 export function outsideTestPeriods<T extends { at: string }>(rows: T[], periods: { from: string; to: string }[]): T[] {
   return periods.length ? rows.filter((r) => !inTestPeriod(r.at, periods)) : rows;
+}
+
+/**
+ * A reply from a tester (review fix, 28 Nov 2026): the sender is on the test list, OR the reply carries a "[TEST → …]"
+ * tag, OR we emailed this lead at the sender's address — and the sender isn't the lead's own email. So a tester who
+ * left the list, or a failed settings read (empty list), still never opts a real business out.
+ */
+export function isTesterReply(m: TestMode, o: { from: string | null | undefined; subject: string | null | undefined; leadEmail: string | null | undefined; sentTo: string[] }): boolean {
+  const f = cleanEmail(o.from ?? "");
+  if (!f || f === cleanEmail(o.leadEmail ?? "")) return false;
+  return m.emails.includes(f) || testTagAddress(o.subject) !== null || o.sentTo.map(cleanEmail).includes(f);
+}
+
+/** The number a queued call actually dials and whether it's a test call (Call logs label it). null = none (held). */
+export function dialTarget(m: TestMode, testPhone: string | null, real: string | null): { phone: string; isTest: boolean } | null {
+  const r = testRecipient(m, "phone", testPhone ?? real);
+  if (!r) return null;
+  return { phone: r.to, isTest: Boolean(testPhone) || r.redirected };
 }

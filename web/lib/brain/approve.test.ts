@@ -46,6 +46,7 @@ function deps(leads: JudgeLead[], rows: SavedRow[], over: Partial<ApproveDeps> =
     stopCampaign: vi.fn(async () => {}),
     saveRow: vi.fn(async (_job, leadId, patch) => void saved.set(leadId, patch)),
     testMode: async () => ({ on: false, emails: [], phones: [], hosts: [] }),
+    formsReady: () => true,
     ...over,
   };
   return { d, saved };
@@ -142,6 +143,14 @@ describe("approvePlan", () => {
     const tm = { on: true, emails: ["qa@t.com"], phones: ["+15125550100"], hosts: [] };
     const { d } = deps([lead("A"), lead("B")], [row("A"), row("B")], { testMode: async () => tm });
     expect(await approvePlan("J1", [pick("A"), pick("B")], d)).toMatchObject({ ok: true });
+  });
+
+  it("review fix: Test mode with contact forms ticked but no app address: refused up front", async () => {
+    const tm = { on: true, emails: ["qa@t.com"], phones: ["+15125550100"], hosts: [] };
+    const { d } = deps([lead("A")], [row("A")], { testMode: async () => tm, formsReady: () => false });
+    const r = await approvePlan("J1", [pick("A")], d);
+    expect(r).toMatchObject({ ok: false, message: expect.stringMatching(/PUBLIC_BASE_URL/) });
+    expect(d.startEmails).not.toHaveBeenCalled();
   });
 
   it("Test mode with no test email on the list: refused with a plain reason, nothing starts", async () => {

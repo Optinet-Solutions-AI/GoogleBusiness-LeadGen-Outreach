@@ -162,6 +162,13 @@ export async function sendOutreachEmail(input: {
     return { sent: false, noop: false, messageId: null, reason: "paused" };
   }
 
+  // Test mode with no test address on the list (or the setting unreadable): the email WAITS, held like the kill
+  // switch, so its sequence / campaign is never stopped as "failed" (review fix, 28 Nov 2026).
+  if (!testRecipient(await getTestMode(), "email", input.to)) {
+    log.warn({ to: input.to }, "email_sender.test_mode_held_no_test_address");
+    return { sent: false, noop: false, messageId: null, reason: "paused" };
+  }
+
   const account = await getSenderAccount(input.senderEmail).catch(() => null);
   // The lead's mailbox exists but is paused (auto-pause, 27 Nov 2026): the step waits until Resume. Without this it
   // looked like "no mailbox connected" (noop), and the sequence skipped the step and recorded a fake send.

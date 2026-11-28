@@ -25,7 +25,7 @@ import { classifyReply } from "@/lib/services/auto-reply-detector";
 import { getLogger } from "@/lib/logger";
 import { stageAfterReply } from "@/lib/crm/board";
 import { pickReplyLead, replyCandidates, type OutboundRef } from "@/lib/email/reply-match";
-import { getTestMode, isTestSender, testTagAddress } from "@/lib/test-mode";
+import { getTestMode, isTesterReply, testTagAddress } from "@/lib/test-mode";
 import { draftPending } from "@/lib/email/reply-ai-run";
 import { keywordOptOut } from "@/lib/email/reply-ai";
 import { recordStageEvent } from "@/lib/lead-stage";
@@ -189,8 +189,12 @@ export async function runInboxSync(opts: { draft?: boolean } = {}): Promise<Inbo
 
         // New inbound reply lands UNREAD in the Gmail-style inbox.
         const verdict = classifyReply({ headers: m.headers, subject: m.subject, body: m.text });
-        // From a test inbox (on the test list, not the lead's own email): never an opt-out of the real business.
-        const testSender = testMode.emails.includes((m.from ?? "").trim().toLowerCase()) && isTestSender(testMode, m.from, await leadEmail(leadId));
+        // From a tester (on the test list, a "[TEST → …]" tag, or an address we emailed for this lead that isn't the
+        // lead's own): never an opt-out of the real business — even after leaving the list or a failed settings read.
+        const fromKey = (m.from ?? "").trim().toLowerCase();
+        const sentTo = (outboundTo.get(fromKey) ?? []).some((o) => o.lead_id === leadId) ? [fromKey] : [];
+        const maybeTester = testMode.emails.includes(fromKey) || testTagAddress(m.subject) !== null || sentTo.length > 0;
+        const testSender = maybeTester && isTesterReply(testMode, { from: m.from, subject: m.subject, leadEmail: await leadEmail(leadId), sentTo });
         if (verdict.isBounce) {
           // An email we sent to a test address bounced: the real address says nothing about it (kept as a test event).
           const testBounce = await (async () => {

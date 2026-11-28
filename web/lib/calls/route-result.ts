@@ -162,6 +162,14 @@ export function agentRefusal(action: RefusalAction, code: string, hadAgent: bool
   return { kind: "agent_refused" };
 }
 
+/**
+ * A refused call that was redirected to a test phone (Test mode, review fix 28 Nov 2026): "suppressed" / "invalid number"
+ * is about the TEST phone, so the real lead is never suppressed or marked; it waits a day instead.
+ */
+export function testDialRefusal(action: RefusalAction, redirected: boolean): RefusalAction {
+  return redirected && action.kind === "skip_lead" ? { kind: "next_lead", retryMinutes: 1440 } : action;
+}
+
 /** Decide what a refused dial POST means. `status` 0 = no HTTP response at all. */
 export function classifyDialRefusal(code: string, status: number): RefusalAction {
   switch (code) {

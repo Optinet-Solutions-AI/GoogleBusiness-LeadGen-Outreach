@@ -121,6 +121,15 @@ describe("Test mode redirects (28 Nov 2026): a real business is never emailed, t
     expect(mocks.sendEmailOngage).not.toHaveBeenCalled();
   });
 
+  it("review fix: no test address on the list → a sequence email WAITS (held), never failed / stopped", async () => {
+    mocks.testMode = { on: true, emails: [], phones: [], hosts: [] };
+    mocks.row = mailbox;
+    mocks.isOngageConfigured.mockReturnValue(true);
+    const r = await sendOutreachEmail({ to: "owner@realplumber.com", subject: "Hi", html: "<p>x</p>" });
+    expect(r).toEqual({ sent: false, noop: false, messageId: null, reason: "paused" });
+    expect(mocks.sendEmailOngage).not.toHaveBeenCalled();
+  });
+
   it("a sequence email to a real business is sent to the test address (no longer held)", async () => {
     mocks.row = mailbox;
     mocks.isOngageConfigured.mockReturnValue(true);

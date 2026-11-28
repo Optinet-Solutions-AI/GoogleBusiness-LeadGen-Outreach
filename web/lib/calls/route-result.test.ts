@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { routeCallResult, classifyDialRefusal, stageAfterCall, agentRefusal } from "./route-result";
+import { routeCallResult, classifyDialRefusal, stageAfterCall, agentRefusal, testDialRefusal } from "./route-result";
 
 describe("routeCallResult", () => {
   it("goal reached → qualified, final, stops the sequence and hands off", () => {
@@ -99,5 +99,14 @@ describe("agentRefusal (a voice agent picked in Call with AI that Voizo refuses)
   });
   it("changes nothing for calls on Voizo's default script", () => {
     expect(agentRefusal(classifyDialRefusal("campaign_unusable", 409), "campaign_unusable", false)).toEqual({ kind: "abort" });
+  });
+});
+
+describe("testDialRefusal (review fix, 28 Nov 2026)", () => {
+  it("a refused redirected call never suppresses or marks the real lead: it waits a day", () => {
+    expect(testDialRefusal({ kind: "skip_lead", callStatus: "dnc", suppress: true }, true)).toEqual({ kind: "next_lead", retryMinutes: 1440 });
+    expect(testDialRefusal({ kind: "skip_lead", callStatus: "bad_number", suppress: false }, true)).toEqual({ kind: "next_lead", retryMinutes: 1440 });
+    expect(testDialRefusal({ kind: "skip_lead", callStatus: "dnc", suppress: true }, false)).toEqual({ kind: "skip_lead", callStatus: "dnc", suppress: true });
+    expect(testDialRefusal({ kind: "end_tick" }, true)).toEqual({ kind: "end_tick" });
   });
 });

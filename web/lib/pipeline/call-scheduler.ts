@@ -15,12 +15,12 @@
  */
 
 import "@/lib/server-guard";
-import { getTestMode, testRecipient } from "@/lib/test-mode";
+import { dialTarget, getTestMode } from "@/lib/test-mode";
 import { getDb } from "../db";
 import { env } from "../config";
 import { getLogger } from "../logger";
 import { getStatus, placeCall, getCall, isVoizoConfigured, type VoizoCall } from "../services/voizo";
-import { routeCallResult, classifyDialRefusal, agentRefusal, stageAfterCall, type CallRoute, type FinishedCall } from "../calls/route-result";
+import { routeCallResult, classifyDialRefusal, agentRefusal, testDialRefusal, stageAfterCall, type CallRoute, type FinishedCall } from "../calls/route-result";
 import { recordStageEvent } from "../lead-stage";
 import { toE164 } from "../phone";
 import { isMissingColumn } from "../db-errors";
@@ -239,8 +239,9 @@ async function claimNext(campaignId: string | undefined, summary: CallTickSummar
     }
 
     // Test mode (redirect, 28 Nov 2026): a real number dials a test phone instead; none on the list → held.
-    const dialNumber = testRecipient(testMode, "phone", testPhone ?? toE164(lead.phone, lead.country_code ?? campaign.country_code))?.to ?? null;
-    if (testMode.on && !dialNumber) {
+    // The number actually dialled is recorded (Call logs show a redirected call as a test call, review fix).
+    const target = dialTarget(testMode, testPhone ?? null, toE164(lead.phone, lead.country_code ?? campaign.country_code));
+    if (testMode.on && !target) {
       log.info({ lead_id: lead.id }, "call.member.test_mode_held");
       continue;
     }
@@ -255,7 +256,7 @@ async function claimNext(campaignId: string | undefined, summary: CallTickSummar
       .select("lead_id");
     if (!claimed?.length) continue;
 
-    return { campaign, member, lead, phone: testPhone ?? toE164(lead.phone, lead.country_code ?? campaign.country_code)!, isTest: Boolean(testPhone) };
+    return { campaign, member, lead, phone: target?.phone ?? toE164(lead.phone, lead.country_code ?? campaign.country_code)!, isTest: target?.isTest ?? Boolean(testPhone) };
   }
   return null;
 }
@@ -333,7 +334,8 @@ async function dialOne(next: Claimed, deadline: number, summary: CallTickSummary
   const dial = await placeCall({ phone, name, clientRef: lead.id, campaignId: voizoCampaignId, variables });
 
   if (!dial.ok) {
-    const action = agentRefusal(classifyDialRefusal(dial.code, dial.status), dial.code, Boolean(voizoCampaignId));
+    // A refusal of a TEST phone (redirected / test number) never suppresses or marks the real lead (review fix).
+    const action = testDialRefusal(agentRefusal(classifyDialRefusal(dial.code, dial.status), dial.code, Boolean(voizoCampaignId)), next.isTest);
     log.warn({ lead_id: lead.id, code: dial.code, action: action.kind }, "call.dial.refused");
     switch (action.kind) {
       case "skip_lead":
