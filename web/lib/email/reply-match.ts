@@ -5,6 +5,8 @@
  * Inputs:  the reply (subject, the mailbox it arrived in), the candidate lead ids that have the sender's address,
  *          and our outbound emails to that address ({lead_id, subject, account id, sent at})
  * Outputs: one lead id, or null when there is no candidate
+ *          replyCandidates (28 Nov 2026): the leads a reply may belong to, including the ones we emailed at a test
+ *          inbox (Test mode redirect) and the lead named in a "[TEST → real]" subject tag
  * Used by: lib/pipeline/inbox-sync.ts
  *
  * Why: Ongage replaces our Message-ID with its own, so a reply's In-Reply-To never points back at our email, and the
@@ -12,6 +14,8 @@
  * Order: the lead we sent this exact subject to (from this mailbox first) → the lead most recently emailed from this
  * mailbox → the lead most recently emailed at all → the first candidate.
  */
+
+import { testTagAddress } from "@/lib/test-mode-rules";
 
 export interface OutboundRef {
   lead_id: string;
@@ -52,4 +56,25 @@ export function pickReplyLead(
     ours[0]?.lead_id ??
     candidates[0]
   );
+}
+
+/**
+ * The leads a reply may belong to. A "[TEST → real]" tag first: the leads with that real address that we emailed at
+ * this sender (a test inbox). Otherwise the leads with the sender's address, then the leads we emailed AT that address
+ * (a test inbox is no lead's email; Test mode redirect, 28 Nov 2026). pickReplyLead then chooses among them.
+ */
+export function replyCandidates(o: {
+  from: string;
+  subject: string | null;
+  leadsByEmail: Map<string, string[]>;
+  outboundTo: Map<string, OutboundRef[]>;
+}): string[] {
+  const from = o.from.trim().toLowerCase();
+  const sentTo = [...new Set((o.outboundTo.get(from) ?? []).map((x) => x.lead_id))];
+  const tag = testTagAddress(o.subject);
+  if (tag) {
+    const tagged = (o.leadsByEmail.get(tag) ?? []).filter((id) => sentTo.includes(id));
+    if (tagged.length) return tagged;
+  }
+  return [...new Set([...(o.leadsByEmail.get(from) ?? []), ...sentTo])];
 }

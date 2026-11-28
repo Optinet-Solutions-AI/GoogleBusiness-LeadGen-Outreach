@@ -9,6 +9,9 @@
  * Used by: app/api/email/sync (manual "Sync replies") + the Cloud Run job
  *          MODE=inbox (automatic poll via Cloud Scheduler).
  *
+ * Test mode redirect (28 Nov 2026): a reply from a test inbox is matched by what we sent to that inbox (and its
+ * "[TEST → real]" subject tag); a tester's "remove me" never unsubscribes the real business; a bounce of an email sent
+ * to a test address never marks the real address invalid.
  * AI reply handling (27 Nov 2026, migration 078): a human reply is marked ai_state 'pending'; with { draft: true }
  * (the Cloud Run tick only — the manual Sync on Vercel has a 60 s limit) the pending ones are then sorted and drafted
  * (lib/email/reply-ai-run.ts draftPending). The AI never sends anything.
@@ -21,7 +24,8 @@ import { fetchReplies, type ImapAccount } from "@/lib/services/email-reader";
 import { classifyReply } from "@/lib/services/auto-reply-detector";
 import { getLogger } from "@/lib/logger";
 import { stageAfterReply } from "@/lib/crm/board";
-import { pickReplyLead, type OutboundRef } from "@/lib/email/reply-match";
+import { pickReplyLead, replyCandidates, type OutboundRef } from "@/lib/email/reply-match";
+import { getTestMode, isTestSender, testTagAddress } from "@/lib/test-mode";
 import { draftPending } from "@/lib/email/reply-ai-run";
 import { keywordOptOut } from "@/lib/email/reply-ai";
 import { recordStageEvent } from "@/lib/lead-stage";
@@ -55,6 +59,13 @@ export interface InboxSyncSummary {
 
 export async function runInboxSync(opts: { draft?: boolean } = {}): Promise<InboxSyncSummary> {
   const db = getDb();
+  // Test mode redirect (28 Nov 2026): replies from a test inbox match by what we sent there; a tester never opts a
+  // real business out, and a bounce of an email sent to a test address never marks the real address invalid.
+  const testMode = await getTestMode();
+  const leadEmail = async (id: string): Promise<string | null> => {
+    const { data } = await db.from("leads").select("email").eq("id", id).maybeSingle();
+    return (data as { email: string | null } | null)?.email ?? null;
+  };
 
   const { data: accounts, error } = await db
     .from("email_accounts")
@@ -88,8 +99,10 @@ export async function runInboxSync(opts: { draft?: boolean } = {}): Promise<Inbo
       // pickReplyLead can choose the lead we actually emailed (Ongage swaps our Message-ID, so In-Reply-To rarely helps).
       const leadsByEmail = new Map<string, string[]>();
       const outboundTo = new Map<string, OutboundRef[]>();
+      // + the real addresses named in "[TEST → real]" subject tags (a reply from a test inbox).
+      const tagged = messages.map((m) => testTagAddress(m.subject)).filter((x): x is string => !!x);
       if (senders.length > 0) {
-        const { data: leads } = await db.from("leads").select("id,email").in("email", senders).limit(2000);
+        const { data: leads } = await db.from("leads").select("id,email").in("email", [...new Set([...senders, ...tagged])]).limit(2000);
         for (const l of (leads ?? []) as { id: string; email: string | null }[]) {
           if (!l.email) continue;
           const k = l.email.toLowerCase();
@@ -138,7 +151,11 @@ export async function runInboxSync(opts: { draft?: boolean } = {}): Promise<Inbo
         }
         if (!leadId) {
           const from = (m.from ?? "").toLowerCase();
-          leadId = pickReplyLead({ subject: m.subject, accountId: acc.id }, leadsByEmail.get(from) ?? [], outboundTo.get(from) ?? []);
+          leadId = pickReplyLead(
+            { subject: m.subject, accountId: acc.id },
+            replyCandidates({ from, subject: m.subject, leadsByEmail, outboundTo }),
+            outboundTo.get(from) ?? [],
+          );
         }
         if (!leadId) continue; // not one of our leads — skip
         matched += 1;
@@ -172,29 +189,42 @@ export async function runInboxSync(opts: { draft?: boolean } = {}): Promise<Inbo
 
         // New inbound reply lands UNREAD in the Gmail-style inbox.
         const verdict = classifyReply({ headers: m.headers, subject: m.subject, body: m.text });
+        // From a test inbox (on the test list, not the lead's own email): never an opt-out of the real business.
+        const testSender = testMode.emails.includes((m.from ?? "").trim().toLowerCase()) && isTestSender(testMode, m.from, await leadEmail(leadId));
         if (verdict.isBounce) {
+          // An email we sent to a test address bounced: the real address says nothing about it (kept as a test event).
+          const testBounce = await (async () => {
+            const { data: last } = await db.from("email_messages").select("to_addr").eq("lead_id", leadId).eq("direction", "outbound").order("created_at", { ascending: false }).limit(1).maybeSingle();
+            const to = ((last as { to_addr: string | null } | null)?.to_addr ?? "").trim().toLowerCase();
+            return !!to && testMode.emails.includes(to) && to !== ((await leadEmail(leadId!)) ?? "").trim().toLowerCase();
+          })();
           // Non-delivery report: NEVER follow up on a bounced address.
           await db.from("outreach_events").insert({
             lead_id: leadId,
             kind: "email_bounced",
-            meta: { from: m.from, subject: m.subject, bounceKind: verdict.bounceKind, signals: verdict.signals },
+            meta: { from: m.from, subject: m.subject, bounceKind: verdict.bounceKind, signals: verdict.signals, ...(testBounce ? { test: true } : {}) },
           });
-          if (verdict.bounceKind === "hard") {
+          if (verdict.bounceKind === "hard" && !testBounce) {
             await db.from("leads").update({ verification_status: "invalid" }).eq("id", leadId);
           }
           await stopSequenceIfActive(db, leadId);
         } else if (verdict.isUnsubscribe) {
           // Labelled like an AI "stop" (QA A02): Asked to stop, closed, no follow-up; the reply shows it with no draft.
           // Without migration 078 (reply_category / ai_* columns) only the opt-out itself is saved.
-          const optOut = keywordOptOut();
+          const optOut = keywordOptOut({ testSender });
           const { error: optErr } = await db.from("leads").update({ ...optOut.leadPatch, last_reply_at: new Date().toISOString() }).eq("id", leadId);
-          if (optErr) await db.from("leads").update({ lifecycle_stage: "unsubscribed" }).eq("id", leadId);
+          if (optErr && !testSender) await db.from("leads").update({ lifecycle_stage: "unsubscribed" }).eq("id", leadId);
           const optMsgId = (inserted as { id?: string } | null)?.id;
           if (optMsgId) await db.from("email_messages").update(optOut.messagePatch).eq("id", optMsgId);
           await stopSequenceIfActive(db, leadId);
+          // A tester's "remove me" is a reply, not an unsubscribe (Test mode redirect, 28 Nov 2026).
           await db
             .from("outreach_events")
-            .insert({ lead_id: leadId, kind: "email_unsubscribe", meta: { from: m.from, subject: m.subject } });
+            .insert(
+              testSender
+                ? { lead_id: leadId, kind: "email_reply", meta: { from: m.from, subject: m.subject, test_opt_out: true } }
+                : { lead_id: leadId, kind: "email_unsubscribe", meta: { from: m.from, subject: m.subject } },
+            );
         } else if (verdict.kind === "human") {
           // Real reply → needs a response, and mark UNREAD so it stands out. It also moves the lead to Replied
           // (Leads list + CRM), like an interested AI call; never backwards.

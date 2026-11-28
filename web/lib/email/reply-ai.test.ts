@@ -101,3 +101,17 @@ describe("a remove-me caught by the reader (QA A02, 27 Nov 2026)", () => {
     expect(o.messagePatch.ai_summary).toMatch(/remove/i);
   });
 });
+
+describe("a tester never opts a real business out (Test mode redirect, 28 Nov 2026)", () => {
+  it("a remove-me from a test inbox: Asked to stop, closed, but never unsubscribed", () => {
+    expect(keywordOptOut({ testSender: true }).leadPatch).toEqual({ reply_category: "stop", inbox_status: "closed", next_follow_up_at: null });
+    expect(keywordOptOut().leadPatch).toMatchObject({ lifecycle_stage: "unsubscribed" });
+  });
+  it("an AI stop from a test inbox is labelled but not an unsubscribe", () => {
+    expect(categoryEffects("stop", { next_follow_up_at: null }, new Date("2026-12-01T10:00:00Z"), { testSender: true })).toEqual({
+      leadPatch: { reply_category: "stop", next_follow_up_at: null },
+      unsubscribe: false,
+      inboxStatus: "closed",
+    });
+  });
+});

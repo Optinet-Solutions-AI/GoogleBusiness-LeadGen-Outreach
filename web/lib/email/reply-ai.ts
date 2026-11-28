@@ -143,8 +143,11 @@ export function categoryEffects(
   c: ReplyCategory,
   lead: { next_follow_up_at: string | null },
   now: Date,
+  o: { testSender?: boolean } = {},
 ): { leadPatch: Record<string, unknown>; unsubscribe: boolean; inboxStatus: "needs_reply" | "closed" } {
   const leadPatch: Record<string, unknown> = { reply_category: c };
+  // A tester's "stop" (Test mode redirect, 28 Nov 2026): labelled and closed, never an unsubscribe of the real business.
+  if (c === "stop" && o.testSender) return { leadPatch: { reply_category: c, next_follow_up_at: null }, unsubscribe: false, inboxStatus: "closed" };
   if (c === "not_now" && !lead.next_follow_up_at) leadPatch.next_follow_up_at = new Date(now.getTime() + 30 * DAY_MS).toISOString();
   if (c === "stop") {
     leadPatch.lifecycle_stage = "unsubscribed";
@@ -159,12 +162,14 @@ export function categoryEffects(
  * A "remove me" the inbox reader catches by itself (no AI call): the lead and that reply look exactly like an AI "stop"
  * (QA A02, 27 Nov 2026). Without this, an earlier reply's label ("Not now") and its draft stayed on an opted-out lead.
  */
-export function keywordOptOut(): {
-  leadPatch: { lifecycle_stage: "unsubscribed"; reply_category: "stop"; inbox_status: "closed"; next_follow_up_at: null };
+export function keywordOptOut(o: { testSender?: boolean } = {}): {
+  leadPatch: { lifecycle_stage?: "unsubscribed"; reply_category: "stop"; inbox_status: "closed"; next_follow_up_at: null };
   messagePatch: { ai_state: "done"; ai_category: "stop"; ai_summary: string; ai_draft_body: "" };
 } {
+  // A tester (Test mode redirect, 28 Nov 2026) never opts the real business out: labelled and closed only.
+  const base = { reply_category: "stop" as const, inbox_status: "closed" as const, next_follow_up_at: null };
   return {
-    leadPatch: { lifecycle_stage: "unsubscribed", reply_category: "stop", inbox_status: "closed", next_follow_up_at: null },
+    leadPatch: o.testSender ? base : { lifecycle_stage: "unsubscribed", ...base },
     messagePatch: { ai_state: "done", ai_category: "stop", ai_summary: "They asked to be removed. Nothing more is sent.", ai_draft_body: "" },
   };
 }

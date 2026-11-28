@@ -163,3 +163,14 @@ describe("a reply read after the lead opted out (QA A02, 27 Nov 2026)", () => {
     expect(save).toHaveBeenCalledWith("M1", expect.objectContaining({ ai_state: "done", ai_category: "not_now" }));
   });
 });
+
+describe("a stop from a test inbox (Test mode redirect, 28 Nov 2026)", () => {
+  it("is labelled and closed, never an unsubscribe of the real business", async () => {
+    const { d, applyLead } = deps({ category: "stop", summary: "Remove me", body: "", referral: null }, { load: async () => ctx({ testSender: true }) });
+    await draftMessage("M1", d);
+    const effects = (applyLead.mock.calls[0] as unknown[])[1] as { leadPatch: Record<string, unknown>; unsubscribe: boolean };
+    expect(effects.unsubscribe).toBe(false);
+    expect(effects.leadPatch).not.toHaveProperty("lifecycle_stage");
+    expect(effects.leadPatch).toMatchObject({ reply_category: "stop" });
+  });
+});
