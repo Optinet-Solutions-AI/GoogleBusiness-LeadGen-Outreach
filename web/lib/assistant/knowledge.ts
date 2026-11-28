@@ -341,15 +341,15 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
 
 ## Test mode (nothing reaches a real business)
 
-When the blue **Test mode** strip shows at the top of the page, the app sends nothing to a real business: emails,
-contact forms, AI calls and texts only reach the **test list** (the test email addresses, phone numbers and the RateUp
-test contact page). Anything else is refused with "Test mode is on: …", or waits until the app goes live (emails and
-calls already planned). Looking at a contact form and the browser Test voice agent still work.
+When the blue **Test mode** strip shows at the top of the page, the app sends nothing to a real business: everything
+is **sent to the test list instead**. Emails go to a test address with the subject "[TEST → the business's address] …",
+contact forms are filled on the RateUp test form (see Test form received), AI calls ring a test phone. The same rules
+as live decide who gets contacted; only the recipient changes, so real batches and Brain jobs can be tested end to end.
 How to test: (1) open [Test list](/test-list) (sidebar, or the link in the blue strip) and add YOUR OWN email and phone
-(with the country code), ticking "this is mine, not a business's"; (2) on the lead you test with, set its email and
-phone to those, and its contact page to the RateUp test form /test-form; (3) test as normal. A "Test mode is on"
-refusal means the address isn't on the list: nothing was sent. Only Chris can switch the app to live: there is no button
-for it.
+(with the country code); (2) test as normal with real batches; (3) reply from the test inbox to test replies: the reply
+lands on the right lead. A tester's "remove me" is labelled Asked to stop but never unsubscribes the real business.
+"Test mode is on and the Test list has no test …" means a test email or phone is missing from the list: nothing was
+sent. Leads used in testing count as contacted. Only Chris can switch the app to live: there is no button for it.
 
 ## The Brain (give it a job in plain words)
 

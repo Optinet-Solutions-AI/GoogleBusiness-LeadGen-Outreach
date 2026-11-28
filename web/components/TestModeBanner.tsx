@@ -24,8 +24,9 @@ export async function TestModeBanner() {
       <div className="mx-auto flex max-w-6xl items-start gap-2">
         <FlaskConical className="mt-0.5 h-4 w-4 flex-none text-action" strokeWidth={2} aria-hidden />
         <p>
-          <span className="font-semibold">Test mode:</span> nothing is sent to a real business. Emails, contact forms and AI calls only reach the
-          test list ({n} test contact{n === 1 ? "" : "s"}): anything else is refused with a message, or waits until the app goes live.{" "}
+          <span className="font-semibold">Test mode:</span> nothing is sent to a real business. Everything is sent to the test list instead
+          ({n} test contact{n === 1 ? "" : "s"}): emails to a test address (subject &ldquo;[TEST → the business&rsquo;s address]&rdquo;), contact
+          forms to the RateUp test form, AI calls to a test phone.{" "}
           <Link href="/test-list" className="font-semibold text-action hover:underline">
             Add your email and phone to the test list
           </Link>{" "}

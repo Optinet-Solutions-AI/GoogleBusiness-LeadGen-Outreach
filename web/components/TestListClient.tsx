@@ -65,13 +65,16 @@ export function TestListClient() {
             add a business&rsquo;s email or phone.
           </li>
           <li>
-            On a lead you test with, set its <span className="font-semibold">email</span> and <span className="font-semibold">phone</span> to the ones on this
-            list, and its <span className="font-semibold">contact page</span> to the RateUp test form: <span className="mono-num">/test-form</span>.
+            Test as normal with real batches: Send email, Contact page, Call with AI, batch emails, the Brain. Nothing reaches the business: each email
+            goes to one of the test addresses (subject &ldquo;[TEST → their address]&rdquo;), contact forms go to the RateUp test form (see Test form
+            received), AI calls ring a test phone.
           </li>
-          <li>Test as normal: Send email, Contact page, Call with AI, batch emails, the Brain.</li>
           <li>
-            Anything addressed to someone <span className="font-semibold">not</span> on this list is refused with &ldquo;Test mode is on&rdquo; (or waits until
-            the app goes live). That is the safeguard working, not a bug: nothing was sent.
+            Reply from the test inbox to test replies: the reply lands on the right lead. A &ldquo;remove me&rdquo; from a test inbox is labelled Asked to stop
+            but never unsubscribes the real business.
+          </li>
+          <li>
+            &ldquo;Test mode is on and the Test list has no test …&rdquo; means a test email (or phone) is missing below: nothing was sent.
           </li>
           <li>Only Chris can switch the app to live. There is no button for it.</li>
         </ol>

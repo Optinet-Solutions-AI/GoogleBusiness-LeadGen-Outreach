@@ -219,3 +219,8 @@ export function testModeGap(m: TestMode, channels: ("email" | "form" | "call")[]
   if (channels.includes("call") && !m.phones.length) return "Test mode is on and the Test list has no test phone, so no call would be made. Add one on the Test list page.";
   return null;
 }
+
+/** The rows that happened while Test mode was off (Templates → Results leaves test sends and replies out). */
+export function outsideTestPeriods<T extends { at: string }>(rows: T[], periods: { from: string; to: string }[]): T[] {
+  return periods.length ? rows.filter((r) => !inTestPeriod(r.at, periods)) : rows;
+}

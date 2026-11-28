@@ -2,25 +2,33 @@
 
 Since 26 Nov 2026 (operator: "make sure there are safeguards so QA won't make a mistake"). Migration **075**.
 
-## What it does
+## What it does (redirect since 28 Nov 2026, spec docs/superpowers/specs/2026-11-28-test-mode-redirect-design.md)
 
-While **Test mode** is on, the app sends nothing to a real business. Every send point checks the address against the
-**test list** (emails, phone numbers, website hosts) on the server, at the moment of sending:
+While **Test mode** is on, the app sends nothing to a real business: **every send goes to the test list instead**, so
+real batches and Brain jobs run end to end. The same rules as live decide *whether* to send (verified email, not
+unsubscribed, EU/UK, daily limits, budget); only the recipient changes. A business always goes to the same test contact.
 
-| What | Where it's checked | A real business gets… |
+| What | Where the swap happens | What QA gets |
 |---|---|---|
-| Every email (Send email, Reply, Compose, sequences, batch emails, Brain, test sends) | `lib/services/email-sender.ts` `sendFromAccount` (the bottom of every email) + `sendOutreachEmail` | refused with a plain message (hand sends) / **waits** in its sequence (held like the kill switch, never stopped) |
-| Send email window | `lib/email/send-simple.ts` (before any check or paid verification) | refused: "Test mode is on…" |
-| Batch email / Brain emails | `skipReason` → "Not a test contact" | left out of the campaign |
-| Contact forms (Contact page, Send to: Contact page / Both, automatic, Brain) | `lib/contact-form/runs.ts` `startSend` / `startLookThenSend` and again by the worker before filling | refused / the run is "blocked" with the reason |
-| AI calls (Call with AI, campaigns, Brain) | `lib/calls/quick-call.ts` (not queued), `lib/pipeline/call-scheduler.ts` (a queued call **waits**), `lib/services/voizo.ts` `placeCall` (last line: nothing dialled) | refused / waits in the queue |
-| SMS (dormant) | `lib/services/mobivate.ts` `sendSms` | not sent |
-| Brain Approve | `lib/brain/approve.ts`: every ticked channel of every ticked lead | the whole approval is refused, naming the leads |
+| Every email (Send email, Reply, Compose, follow-ups, batch emails, Brain, stage-5) | `lib/services/email-sender.ts` `sendFromAccount` (the bottom of every email) | the email at a test address, subject `[TEST → <real address>] …`; `email_messages.to_addr` = the test address |
+| Contact forms (Contact page, Send to, automatic, Brain) | `lib/contact-form/runs.ts` `formTarget` (look + send) | the form filled on `<PUBLIC_BASE_URL>/test-form` → **Test form received** |
+| AI calls (Call with AI, campaigns, Brain) | `quick-call.ts` (saved as the call's test number), `call-scheduler.ts`, `voizo.ts` `placeCall` | the call on a test phone |
+| SMS (dormant) | `mobivate.ts` `sendSms` | a text on a test phone |
+| Brain Approve / Email this batch | `approve.ts` `testModeGap`; batch preview `testMode` | approved as live; the plan / preview say "everything is sent to the test list" |
 
-Looking at a contact form (a screenshot) and the browser "Test voice agent" are allowed: nothing is sent to anyone.
+- **Replies:** a reply from a test inbox lands on the lead we emailed there (`replyCandidates`: the `[TEST → …]` tag, then
+  who we emailed at that address). AI labels and drafts work as live.
+- **Testers never opt a business out:** a "remove me" / AI "stop" from a test address (on the list, not the lead's own
+  email) is labelled Asked to stop and closed, but never unsubscribes / adds a suppression.
+- **Bounces / Ongage reports for a test address** are ignored (never suppress the test inbox, never pause a mailbox); an
+  email bounced at a test address never marks the real address invalid.
+- **Leads used in testing count as contacted** (stage, "already emailed", forms once): live runs use fresh batches.
+- **Results:** Templates → Results and Analytics → Cost per reply leave Test mode activity out.
+- **No test contact of the kind** (no test email / phone, or `PUBLIC_BASE_URL` unset on the worker for forms) → refused
+  with a plain message, never the real business.
 
 **Fail-closed:** if the setting can't be read (migration 075 not run, database error), Test mode counts as ON with an
-empty list, so nothing at all is sent. A blue banner on every page says Test mode is on.
+empty list, so there is no test contact and nothing at all is sent. A blue banner on every page says Test mode is on.
 
 ## The Test list page (QA)
 
@@ -50,11 +58,11 @@ The app's own host (for `/test-form`) is on the list from the migration. Changes
 
 ## Going live
 
-1. QA passed. 2. The operator says "switch to live". 3. `--off`. Emails and calls that waited during Test mode then go
-out at their usual pace (daily caps and calling hours still apply): check the Campaigns page first and pause anything
-that shouldn't go.
+1. QA passed. 2. The operator says "switch to live". 3. `--off`. From then on sends go to the real businesses: check the
+Campaigns page and the Brain first and pause anything started during testing that shouldn't reach real businesses.
 
 ## When it fails
 
-- "Test mode is on: …" when QA sends to their own address → the address isn't on the list (or has a typo): add it.
+- "Test mode is on and the Test list has no test …" → add a test email / phone on the Test list page.
+- A contact form refused with "the app's address isn't set on the worker" → set `PUBLIC_BASE_URL` on Cloud Run.
 - Nothing is sent at all, even to the test list → migration 075 not run (fail-closed).

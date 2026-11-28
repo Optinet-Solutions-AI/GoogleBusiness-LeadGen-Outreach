@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
+import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, outsideTestPeriods, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
 
 const ON = parseTestMode({ on: true, emails: ["QA@Example.com"], phones: ["+1 512 555 0123"], hosts: ["www.rateup-app.test"] });
 
@@ -179,5 +179,14 @@ describe("testModeGap (Brain Approve in Test mode, 28 Nov 2026)", () => {
     expect(testModeGap(m(["a@t.com"], []), ["email", "call"])).toBe("Test mode is on and the Test list has no test phone, so no call would be made. Add one on the Test list page.");
     expect(testModeGap(m(["a@t.com"], []), ["email", "form"])).toBeNull();
     expect(testModeGap(parseTestMode({ on: false, emails: [], phones: [], hosts: [] }), ["email", "call"])).toBeNull();
+  });
+});
+
+describe("outsideTestPeriods (Results leave Test mode sends out, 28 Nov 2026)", () => {
+  it("keeps only what happened while Test mode was off", () => {
+    const periods = [{ from: "2026-11-26T00:00:00Z", to: "2026-11-30T00:00:00Z" }];
+    const rows = [{ at: "2026-11-20T10:00:00Z" }, { at: "2026-11-28T10:00:00Z" }, { at: "2026-12-01T10:00:00Z" }];
+    expect(outsideTestPeriods(rows, periods)).toEqual([{ at: "2026-11-20T10:00:00Z" }, { at: "2026-12-01T10:00:00Z" }]);
+    expect(outsideTestPeriods(rows, [])).toEqual(rows);
   });
 });
