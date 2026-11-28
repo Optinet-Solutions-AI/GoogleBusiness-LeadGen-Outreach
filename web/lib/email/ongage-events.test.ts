@@ -48,6 +48,7 @@ function deps(over: Partial<OngageDeps> = {}): OngageDeps {
     record: vi.fn(async () => undefined),
     patchLead: vi.fn(async () => undefined),
     stopSequence: vi.fn(async () => undefined),
+    testEmails: async () => [],
     ...over,
   };
 }
@@ -85,5 +86,17 @@ describe("exactILike", () => {
   it("escapes LIKE wildcards so an underscore in an address isn't a wildcard", () => {
     expect(exactILike("first_last@acme.com")).toBe("first\\_last@acme.com");
     expect(exactILike("100%@x.com")).toBe("100\\%@x.com");
+  });
+});
+
+describe("a report for a test address (Test mode redirect, 28 Nov 2026)", () => {
+  it("is ignored: no lead touched, the test inbox never suppressed", async () => {
+    for (const status of ["unsubscribe", "hard", "complaint"] as const) {
+      const d = deps({ emailedLeads: vi.fn(async () => ["L1"]), testEmails: async () => ["qa@t.com"] });
+      const r = await applyOngageEvents([{ email: "QA@t.com", status, listId: null, esp: null } as never], d);
+      expect(r, status).toMatchObject({ applied: 0, ignored: 1 });
+      expect(d.record).not.toHaveBeenCalled();
+      expect(d.patchLead).not.toHaveBeenCalled();
+    }
   });
 });

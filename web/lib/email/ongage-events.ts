@@ -10,11 +10,14 @@
  *          'email_unsubscribe' + lifecycle_stage 'unsubscribed'; complaint (marked as spam): 'email_complaint' +
  *          lifecycle_stage 'dnc'. Every kind stops a running email sequence. A repeat of the same report within a day
  *          (Ongage retries) is recorded once. Returns counts.
+ * A report for a test address is ignored (28 Nov 2026): never suppresses the test inbox, never counts toward mailbox
+ * auto-pause (Test mode redirect sends real leads' emails there).
  * Used by: app/api/webhooks/ongage/route.ts
  */
 import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
+import { getTestMode } from "@/lib/test-mode";
 
 const log = getLogger("ongage.events");
 
@@ -76,6 +79,8 @@ export interface OngageDeps {
   record: (leadId: string, kind: string, meta: Record<string, unknown>) => Promise<void>;
   patchLead: (leadId: string, patch: Record<string, string>) => Promise<void>;
   stopSequence: (leadId: string) => Promise<void>;
+  /** The test list's emails (Test mode redirect): a report for one of them is ignored. */
+  testEmails: () => Promise<string[]>;
 }
 
 export interface OngageSummary {
@@ -87,7 +92,14 @@ export interface OngageSummary {
 export async function applyOngageEvents(events: OngageEvent[], deps: OngageDeps = defaultDeps): Promise<OngageSummary> {
   let applied = 0;
   let ignored = 0;
+  const testEmails = new Set((await deps.testEmails()).map((e) => e.trim().toLowerCase()));
   for (const ev of events) {
+    // A test address (Test mode redirect, 28 Nov 2026): never suppresses the test inbox, never applied to a lead,
+    // so it never counts toward mailbox auto-pause either.
+    if (testEmails.has(ev.email.trim().toLowerCase())) {
+      ignored += 1;
+      continue;
+    }
     const leadIds = await deps.emailedLeads(ev.email);
     if (leadIds.length === 0) {
       ignored += 1;
@@ -119,6 +131,7 @@ export function exactILike(value: string): string {
 }
 
 const defaultDeps: OngageDeps = {
+  testEmails: async () => (await getTestMode()).emails,
   emailedLeads: async (email) => {
     const db = getDb();
     const { data: leads } = await db.from("leads").select("id").ilike("email", exactILike(email)).limit(20);
