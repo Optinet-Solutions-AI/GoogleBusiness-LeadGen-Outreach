@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, parseTestMode, removeContact, testPeriods, withHistory } from "./test-mode-rules";
+import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, parseTestMode, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
 
 const ON = parseTestMode({ on: true, emails: ["QA@Example.com"], phones: ["+1 512 555 0123"], hosts: ["www.rateup-app.test"] });
 
@@ -117,5 +117,57 @@ describe("on / off history (cost per reply leaves test periods out, 27 Nov 2026)
       { on: false, at: "2026-12-01T00:00:00.000Z" },
     ]);
     expect(parseTestMode({ on: true, emails: [], phones: [], hosts: [] })).not.toHaveProperty("history");
+  });
+});
+
+describe("redirect rules (28 Nov 2026)", () => {
+  const on = (emails: string[], phones: string[] = []) => parseTestMode({ on: true, emails, phones, hosts: [] });
+  const off = parseTestMode({ on: false, emails: ["a@t.com"], phones: [], hosts: [] });
+
+  it("a real address goes to a test address, always the same one", () => {
+    const m = on(["a@t.com", "b@t.com"]);
+    const r = testRecipient(m, "email", "info@joes.com");
+    expect(r?.redirected).toBe(true);
+    expect(["a@t.com", "b@t.com"]).toContain(r?.to);
+    expect(testRecipient(m, "email", "INFO@joes.com ")).toEqual(r);
+    for (const x of ["x@y.com", "z@w.org", "q@r.net"]) expect(["a@t.com", "b@t.com"]).toContain(testRecipient(m, "email", x)?.to);
+  });
+
+  it("a test address stays as it is; no test address or no address → nothing; off → unchanged", () => {
+    expect(testRecipient(on(["a@t.com"]), "email", "A@T.com")).toEqual({ to: "A@T.com", redirected: false });
+    expect(testRecipient(on([]), "email", "info@joes.com")).toBeNull();
+    expect(testRecipient(off, "email", "info@joes.com")).toEqual({ to: "info@joes.com", redirected: false });
+    expect(testRecipient(on(["a@t.com"]), "email", null)).toBeNull();
+    expect(testRecipient(off, "email", null)).toBeNull();
+  });
+
+  it("phones the same way, matched by their last 10 digits", () => {
+    const m = on([], ["+15125550100"]);
+    expect(testRecipient(m, "phone", "(212) 555-0199")).toEqual({ to: "+15125550100", redirected: true });
+    expect(testRecipient(m, "phone", "512-555-0100")).toEqual({ to: "512-555-0100", redirected: false });
+    expect(testRecipient(on(["a@t.com"]), "phone", "(212) 555-0199")).toBeNull();
+  });
+
+  it("the subject tag says who it was for, and can be read back from a reply", () => {
+    expect(testSubject("Your website", "info@joes.com")).toBe("[TEST → info@joes.com] Your website");
+    expect(testTagAddress("Re: RE: [TEST → Info@Joes.com] Your website")).toBe("info@joes.com");
+    expect(testTagAddress("Re: Your website")).toBeNull();
+    expect(testTagAddress(null)).toBeNull();
+  });
+
+  it("a tester is a sender on the test list who isn't the lead's own email (even after Test mode is off)", () => {
+    const m = on(["a@t.com"]);
+    expect(isTestSender(m, "a@t.com", "info@joes.com")).toBe(true);
+    expect(isTestSender(m, "a@t.com", "A@t.com")).toBe(false);
+    expect(isTestSender(m, "x@y.com", "z@y.com")).toBe(false);
+    expect(isTestSender(off, "a@t.com", "info@joes.com")).toBe(true);
+  });
+
+  it("the test contact page needs the app's real address", () => {
+    expect(testFormUrl("https://app.example.com/")).toBe("https://app.example.com/test-form");
+    expect(testFormUrl("http://localhost:3000")).toBeNull();
+    expect(testFormUrl("http://127.0.0.1:3000")).toBeNull();
+    expect(testFormUrl("")).toBeNull();
+    expect(testFormUrl(null)).toBeNull();
   });
 });

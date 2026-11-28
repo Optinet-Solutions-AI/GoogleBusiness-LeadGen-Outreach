@@ -1,15 +1,19 @@
 /**
- * test-mode-rules.ts — Test mode: while it's on, nothing is sent to an email, phone or contact page that isn't on the
- * test list (operator, 26 Nov 2026: "safeguards so QA won't make a mistake"). Pure.
+ * test-mode-rules.ts — Test mode: while it's on, nothing reaches a real business: every send goes to a test contact
+ * instead (operator, 26 Nov 2026: "safeguards so QA won't make a mistake"; redirect instead of block, 28 Nov 2026). Pure.
  *
  * Inputs:  the setting (on / off + the allowed emails, phones and website hosts) and one address to check
  * Outputs: allowEmail / allowPhone / allowUrl (true = may be sent to), the plain refusal text, parseTestMode,
  *          addContact / removeContact (QA edits the test list: emails and phones only; never on / off, never hosts),
- *          withHistory / testPeriods / inTestPeriod (when it was on: lib/analytics/cost-per-reply.ts leaves it out)
+ *          withHistory / testPeriods / inTestPeriod (when it was on: lib/analytics/cost-per-reply.ts leaves it out),
+ *          testRecipient / testSubject (who a send goes to instead, and the "[TEST → real] subject" tag),
+ *          testTagAddress / isTestSender (replies from a test inbox), testFormUrl (the test contact page), the texts
  * Used by: lib/test-mode.ts (loads the setting), every send point (email-sender, contact-form runs, call scheduler,
  *          quick calls, mobivate, batch email, brain approve), the dashboard banner
  *
- * Fail-closed: a setting that can't be read is ON with empty lists, which blocks every send. Only the operator turns it
+ * Redirect (28 Nov 2026, spec docs/superpowers/specs/2026-11-28-test-mode-redirect-design.md): a real recipient is
+ * swapped for a test contact chosen by the real address / number (stable), so real batches run end to end.
+ * Fail-closed: a setting that can't be read is ON with empty lists, so there is no test contact and nothing is sent. Only the operator turns it
  * off (by asking: web/scripts/test-mode.ts); the app has no switch for it. QA adds their own email / phone on the Test
  * list page (operator, 26 Nov 2026).
  */
@@ -37,7 +41,12 @@ const HISTORY_MAX = 200;
 export const CLOSED: TestMode = { on: true, emails: [], phones: [], hosts: [] };
 
 export const TEST_MODE_TEXT =
-  "Test mode is on: the app only sends to test contacts (the test list), never to real businesses. Nothing was sent. Ask Chris to add this contact to the test list, or to switch to live.";
+  "Test mode is on and the Test list has no test contact for this, so nothing was sent (a real business is never contacted in Test mode). Add one on the Test list page.";
+
+export const TEST_FORM_TEXT =
+  "Test mode is on but the app's address isn't set on the worker (PUBLIC_BASE_URL), so the test contact page can't be used. Nothing was sent.";
+
+export const TEST_BANNER_TEXT = "Test mode: everything is sent to the test list instead of the business.";
 
 const cleanEmail = (e: string) => e.trim().toLowerCase();
 /** The last 10 digits: "+1 (512) 555-0123", "5125550123" and "+15125550123" are the same number. */
@@ -149,4 +158,56 @@ export function removeContact(m: TestMode, kind: ContactKind, raw: string): Test
   if (kind === "email") return { ...m, emails: m.emails.filter((e) => e !== cleanEmail(raw)) };
   const k = phoneKey(raw);
   return { ...m, phones: m.phones.filter((p) => phoneKey(p) !== k) };
+}
+
+/* ---------------------------------------------------------------- redirect (28 Nov 2026) ------------------------ */
+
+/** 32-bit FNV-1a: a stable pick, so one business always goes to the same test contact. */
+function fnv(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h;
+}
+
+/**
+ * Who a send goes to. Off → the real one. On → the real one when it's on the test list, else a test contact of that
+ * kind (chosen by the real value); null when there's none (nothing is sent). No real value → null in every mode.
+ */
+export function testRecipient(m: TestMode, kind: "email" | "phone", real: string | null | undefined): { to: string; redirected: boolean } | null {
+  const value = (real ?? "").trim();
+  if (!value) return null;
+  if (!m.on) return { to: value, redirected: false };
+  if (kind === "email" ? allowEmail(m, value) : allowPhone(m, value)) return { to: value, redirected: false };
+  const list = kind === "email" ? m.emails : m.phones;
+  if (!list.length) return null;
+  const key = kind === "email" ? cleanEmail(value) : phoneKey(value);
+  return { to: list[fnv(key) % list.length], redirected: true };
+}
+
+export function testSubject(subject: string, real: string): string {
+  return `[TEST → ${real}] ${subject}`;
+}
+
+/** The real address in a "[TEST → x]" tag (also after "Re:"), lower-cased; null without one. */
+export function testTagAddress(subject: string | null | undefined): string | null {
+  const m = (subject ?? "").match(/\[TEST\s*→\s*([^\]\s]+)\s*\]/i);
+  return m ? cleanEmail(m[1]) : null;
+}
+
+/** A reply from a tester: the sender is on the test email list (on or off) and isn't the lead's own email. */
+export function isTestSender(m: TestMode, from: string | null | undefined, leadEmail: string | null | undefined): boolean {
+  const f = cleanEmail(from ?? "");
+  return !!f && m.emails.includes(f) && f !== cleanEmail(leadEmail ?? "");
+}
+
+/** The RateUp test contact page on the app's own address; null when the address is unset or local. */
+export function testFormUrl(baseUrl: string | null | undefined): string | null {
+  const base = (baseUrl ?? "").trim().replace(/\/+$/, "");
+  if (!base) return null;
+  const h = hostOf(base);
+  if (!h || h === "localhost" || h === "127.0.0.1") return null;
+  return `${base}/test-form`;
 }
