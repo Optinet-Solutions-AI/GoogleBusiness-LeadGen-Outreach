@@ -21,7 +21,8 @@ import { getLogger } from "@/lib/logger";
 import { isSuppressed } from "@/lib/suppression";
 import { getSenderAccount } from "@/lib/services/email-sender";
 import { EARLY_STAGES } from "@/lib/email/send-simple";
-import { TEST_MODE_TEXT, allowUrl, getTestMode } from "@/lib/test-mode";
+import { TEST_FORM_TEXT, TEST_MODE_TEXT, getTestMode, testFormUrl, type TestMode } from "@/lib/test-mode";
+import { env } from "@/lib/config";
 import { CANCELLED_BEFORE_SEND, fillAndSubmit, formUsd, lookForm, type LookResult, type SendInput, type SendResult } from "@/lib/services/contact-form-browser";
 import {
   STATUS_TEXT,
@@ -55,7 +56,7 @@ export interface FormLead {
   country_code: string | null;
 }
 
-export type StartRefusal = "no_table" | "no_lead" | "no_website" | "suppressed" | "paused" | "busy" | "not_ready" | "no_mailbox" | "empty" | "test_mode";
+export type StartRefusal = "no_table" | "no_lead" | "no_website" | "suppressed" | "paused" | "busy" | "not_ready" | "no_mailbox" | "empty" | "test_mode" | "test_page";
 
 export const START_TEXT: Record<StartRefusal, string> = {
   no_table: "Run database update 065 first (contact form history isn't set up yet).",
@@ -68,6 +69,34 @@ export const START_TEXT: Record<StartRefusal, string> = {
   no_mailbox: "That mailbox isn't connected. Pick another one.",
   empty: "Write a message first.",
   test_mode: TEST_MODE_TEXT,
+  test_page: TEST_FORM_TEXT,
+};
+
+/** Where a contact form is looked at and sent. */
+export type FormTarget = { siteUrl: string | null; contactUrl: string | null; host: string };
+
+/**
+ * The page a form run uses (Test mode redirect, 28 Nov 2026). Live, or their own host on the test list → their own
+ * page; Test mode otherwise → the RateUp test contact page on the app's address. The real lead's gate runs first: no
+ * website or contact page of their own → "no_site" (as live). Test mode without the app's address → "no_test_page"
+ * (never their real page). Pure.
+ */
+export function formTarget(lead: FormLead, m: TestMode, baseUrl: string): FormTarget | "no_site" | "no_test_page" {
+  const host = leadHost(lead);
+  if (!host) return "no_site";
+  if (!m.on || m.hosts.map((h) => h.toLowerCase().replace(/^www\./, "")).includes(host)) return { siteUrl: lead.website_url, contactUrl: ownContactUrl(lead), host };
+  const page = testFormUrl(baseUrl);
+  if (!page) return "no_test_page";
+  const testHost = new URL(page).hostname.toLowerCase().replace(/^www\./, "");
+  return { siteUrl: page.replace(/\/test-form$/, ""), contactUrl: page, host: testHost };
+}
+
+const hostOfUrl = (url: string | null | undefined): string | null => {
+  try {
+    return url ? new URL(url).hostname.toLowerCase().replace(/^www\./, "") : null;
+  } catch {
+    return null;
+  }
 };
 
 type Refused = { ok: false; reason: StartRefusal; message: string };
@@ -91,8 +120,8 @@ export interface RunsDeps {
   releaseSend: (runId: string, at: string) => Promise<void>;
   /** Operator's Cancel: looking / sending -> cancelled in ONE conditional update; false when it was no longer active. */
   cancel: (runId: string, reason: string, at: string) => Promise<boolean>;
-  /** Test mode (075): may a form on this page be sent? */
-  allowedUrl: (url: string | null) => Promise<boolean>;
+  /** The page this lead's form uses (formTarget with the live Test mode setting and PUBLIC_BASE_URL). */
+  target: (lead: FormLead) => Promise<FormTarget | "no_site" | "no_test_page">;
   look: (input: { siteUrl: string | null; contactUrl: string | null; host: string }) => Promise<LookResult>;
   send: (input: SendInput) => Promise<SendResult>;
   upload: (path: string, png: Buffer) => Promise<string | null>;
@@ -126,11 +155,15 @@ export async function startLook(
   if (!lead) return refuse("no_lead");
   if (!leadHost(lead)) return refuse("no_website");
   if (await deps.suppressed(lead)) return refuse("suppressed");
+  const target = await deps.target(lead);
+  if (target === "no_site") return refuse("no_website");
+  if (target === "no_test_page") return refuse("test_page");
   const prev = await deps.latest(leadId);
   if (prev === "no_table") return refuse("no_table");
   const now = deps.now();
   if (prev && isActive(prev, now)) return refuse("busy");
-  if (prev && !opts.force && canReuseLook(prev, now)) return { ok: true, run: prev, reused: true };
+  // A look on another page (their real page vs the Test mode page) is never reused.
+  if (prev && !opts.force && canReuseLook(prev, now) && hostOfUrl(prev.contact_url) === target.host) return { ok: true, run: prev, reused: true };
   const run = await deps.insertRun({ lead_id: leadId, status: "looking", ...(opts.source ? { source: opts.source } : {}) });
   if (run === "no_table") return refuse("no_table");
   return { ok: true, run, reused: false };
@@ -144,8 +177,10 @@ export async function startSend(
   if (deps.paused()) return refuse("paused");
   const lead = await deps.loadLead(leadId);
   if (!lead) return refuse("no_lead");
-  // Test mode: only a test page (their site's host on the test list).
-  if (!(await deps.allowedUrl(lead.contact_page_url ?? lead.website_url))) return refuse("test_mode");
+  // Test mode: the form goes to the test page (refused without the app's address, never their real page).
+  const target = await deps.target(lead);
+  if (target === "no_site") return refuse("no_website");
+  if (target === "no_test_page") return refuse("test_page");
   if (await deps.suppressed(lead)) return refuse("suppressed");
   if (!input.message.trim()) return refuse("empty");
   const account = await deps.account(input.senderEmail);
@@ -179,9 +214,10 @@ export async function startLookThenSend(
 ): Promise<{ ok: true; run: FormRun } | Refused> {
   if (deps.paused()) return refuse("paused");
   if (!input.message.trim()) return refuse("empty");
-  // Test mode: refused before the look, so nothing at all happens on a real business's page.
-  const target = await deps.loadLead(leadId);
-  if (target && !(await deps.allowedUrl(target.contact_page_url ?? target.website_url))) return refuse("test_mode");
+  // Test mode without the app's address: refused before the look (never their real page).
+  const lead = await deps.loadLead(leadId);
+  const target = lead ? await deps.target(lead) : null;
+  if (target === "no_test_page") return refuse("test_page");
   // No mailbox = the send would be refused after the paid look: say so now.
   if (!(await deps.account(input.senderEmail))) return refuse("no_mailbox");
   const s = await startLook(leadId, { force: true }, deps);
@@ -299,12 +335,12 @@ export async function runLookStep(runId: string, deps: RunsDeps = defaultDeps): 
   const stamp = () => new Date(deps.now()).toISOString();
   try {
     const lead = await deps.loadLead(run.lead_id);
-    const host = lead ? leadHost(lead) : null;
-    if (!lead || !host) {
-      await deps.updateRun(run.id, { status: "no_form", reason: START_TEXT.no_website, updated_at: stamp() });
+    const target = lead ? await deps.target(lead) : "no_site";
+    if (target === "no_site" || target === "no_test_page") {
+      await deps.updateRun(run.id, { status: "no_form", reason: target === "no_site" ? START_TEXT.no_website : TEST_FORM_TEXT, updated_at: stamp() });
       return;
     }
-    const r = await deps.look({ siteUrl: lead.website_url, contactUrl: ownContactUrl(lead), host });
+    const r = await deps.look({ siteUrl: target.siteUrl, contactUrl: target.contactUrl, host: target.host });
     // Cancelled while we were looking: leave it cancelled (write nothing over it).
     if ((await deps.getRun(run.id))?.status !== "looking") return;
     const shot = r.shot ? await deps.upload(shotPath(run, "form"), r.shot) : null;
@@ -332,14 +368,20 @@ export async function runSendStep(runId: string, deps: RunsDeps = defaultDeps): 
   let lead: FormLead | null = null;
   try {
     lead = await deps.loadLead(run.lead_id);
-    const host = lead ? leadHost(lead) : null;
-    if (!lead || !host || !run.contact_url || !run.sender_email || !run.message) {
+    const target = lead ? await deps.target(lead) : "no_site";
+    const host = typeof target === "string" ? null : target.host;
+    if (!lead || !run.contact_url || !run.sender_email || !run.message || target === "no_site") {
       await deps.updateRun(run.id, { status: "failed", reason: "Details were missing, so nothing was sent.", updated_at: stamp() });
       return;
     }
-    // Test mode, checked again by the worker right before filling (the page the look actually found).
-    if (!(await deps.allowedUrl(run.contact_url))) {
-      await deps.updateRun(run.id, { status: "blocked", reason: TEST_MODE_TEXT, updated_at: stamp() });
+    // Checked again right before filling: the page the look found must be on today's target (Test mode: the test
+    // page; a look done on their real page before Test mode is never sent).
+    if (!host || hostOfUrl(run.contact_url) !== host) {
+      await deps.updateRun(run.id, {
+        status: "blocked",
+        reason: target === "no_test_page" ? TEST_FORM_TEXT : "Test mode changed since the look, so nothing was sent. Look again.",
+        updated_at: stamp(),
+      });
       return;
     }
     const r = await deps.send({
@@ -472,7 +514,7 @@ const defaultDeps: RunsDeps = {
       .is("worker_started_at", null);
     if (error) log.warn({ run_id: runId, err: error.message }, "contact_form.release_failed");
   },
-  allowedUrl: async (url) => allowUrl(await getTestMode(), url),
+  target: async (lead) => formTarget(lead, await getTestMode(), env.PUBLIC_BASE_URL),
   cancel: async (runId, reason, at) => {
     const set = (status: RunStatus) =>
       getDb().from(TABLE).update({ status, reason, updated_at: at }).eq("id", runId).in("status", ["looking", "sending"]).select("id");

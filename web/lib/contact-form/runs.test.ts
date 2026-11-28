@@ -6,8 +6,9 @@
  * Used by: npm test
  */
 import { describe, expect, it, vi } from "vitest";
-import { cancelRun, latestRun, markSentByHand, markStartFailed, runLookStep, runLookThenSendStep, runSendStep, startLook, startLookThenSend, startSend, type FormLead, type RunsDeps } from "./runs";
+import { cancelRun, formTarget, latestRun, markSentByHand, markStartFailed, runLookStep, runLookThenSendStep, runSendStep, startLook, startLookThenSend, startSend, type FormLead, type RunsDeps } from "./runs";
 import type { FormRun, RunStatus } from "./rules";
+import { parseTestMode } from "@/lib/test-mode-rules";
 
 const NOW = Date.parse("2026-11-20T12:00:00Z");
 const LEAD: FormLead = {
@@ -34,7 +35,7 @@ function deps(over: Partial<RunsDeps> = {}, lead: Partial<FormLead> = {}): RunsD
     claimWorker: vi.fn(async () => true),
     releaseSend: vi.fn(async () => {}),
     cancel: vi.fn(async () => true),
-    allowedUrl: async () => true,
+    target: async () => ({ siteUrl: "https://joes.com", contactUrl: "https://joes.com/contact", host: "joes.com" }),
     getRun: async () => run("sending"),
     insertRun: vi.fn(async (row) => ({ ...run("looking"), ...row })),
     updateRun: vi.fn(async () => {}),
@@ -352,23 +353,57 @@ describe("Cancel a contact form in progress (26 Nov 2026)", () => {
   });
 });
 
-describe("Test mode: a contact form only goes to a test page", () => {
-  it("refuses Send on a real business's page", async () => {
-    const d = deps({ allowedUrl: async () => false });
-    expect(await startSend("L1", SEND, d)).toMatchObject({ ok: false, reason: "test_mode" });
-    expect(d.claimSend).not.toHaveBeenCalled();
+describe("Test mode redirect (28 Nov 2026): a contact form goes to the test contact page", () => {
+  const TEST = { siteUrl: "https://app.example.com", contactUrl: "https://app.example.com/test-form", host: "app.example.com" };
+  const on = parseTestMode({ on: true, emails: [], phones: [], hosts: ["rateup.test"] });
+  const off = parseTestMode({ on: false, emails: [], phones: [], hosts: [] });
+  const lead = (over: Partial<FormLead> = {}): FormLead => ({
+    id: "L1", business_name: "Joe's", website_url: "https://joes.com", contact_page_url: "https://joes.com/contact", stage: "scraped",
+    inbox_status: null, lifecycle_stage: null, phone: null, address: null, country_code: "us", ...over,
   });
 
-  it("refuses Send email → Contact page before the look", async () => {
-    const d = deps({ allowedUrl: async () => false });
-    expect(await startLookThenSend("L1", { subject: "Hi", message: "Hello" }, d)).toMatchObject({ ok: false, reason: "test_mode" });
+  it("formTarget: live → their own page; Test mode → the test page; no address → refused; no website → refused", () => {
+    expect(formTarget(lead(), off, "https://app.example.com")).toEqual({ siteUrl: "https://joes.com", contactUrl: "https://joes.com/contact", host: "joes.com" });
+    expect(formTarget(lead(), on, "https://app.example.com/")).toEqual(TEST);
+    expect(formTarget(lead(), on, "http://localhost:3000")).toBe("no_test_page");
+    expect(formTarget(lead({ website_url: null, contact_page_url: null }), on, "https://app.example.com")).toBe("no_site");
+    expect(formTarget(lead({ website_url: "https://rateup.test", contact_page_url: null }), on, "https://app.example.com")).toMatchObject({ host: "rateup.test" });
+  });
+
+  it("Send and Send email → Contact page go ahead in Test mode; without the app's address they're refused", async () => {
+    expect(await startSend("L1", SEND, deps({ target: async () => TEST }))).toMatchObject({ ok: true });
+    const d = deps({ target: async () => "no_test_page" as const });
+    expect(await startSend("L1", SEND, d)).toMatchObject({ ok: false, reason: "test_page" });
+    expect(await startLookThenSend("L1", { subject: "Hi", message: "Hello" }, d)).toMatchObject({ ok: false, reason: "test_page" });
+    expect(d.claimSend).not.toHaveBeenCalled();
     expect(d.insertRun).not.toHaveBeenCalled();
   });
 
-  it("the worker checks again before filling: nothing is sent, the run says why", async () => {
-    const d = deps({ allowedUrl: async () => false });
-    await runSendStep("R1", d);
-    expect(d.send).not.toHaveBeenCalled();
-    expect(d.updateRun).toHaveBeenCalledWith("R1", expect.objectContaining({ status: "blocked", reason: expect.stringMatching(/^Test mode is on/) }));
+  it("the look opens the test page", async () => {
+    const d = deps({
+      getRun: async () => run("looking"),
+      target: async () => TEST,
+      look: vi.fn(async () => ({ status: "ready" as const, contactUrl: TEST.contactUrl, shot: null, reason: null })),
+    });
+    await runLookStep("R1", d);
+    expect(d.look).toHaveBeenCalledWith({ siteUrl: TEST.siteUrl, contactUrl: TEST.contactUrl, host: TEST.host });
+  });
+
+  it("the worker sends on the test page with its host; a look done on their real page is never sent in Test mode", async () => {
+    const sent = { outcome: "sent" as const, reason: null, fields: [], filledShot: null, resultShot: null, usage: { input_tokens: 1, output_tokens: 1 } };
+    const ok = deps({ getRun: async () => run("sending", 0, { contact_url: TEST.contactUrl }), target: async () => TEST, send: vi.fn(async () => sent) });
+    await runSendStep("R1", ok);
+    expect(ok.send).toHaveBeenCalledWith(expect.objectContaining({ contactUrl: TEST.contactUrl, host: TEST.host }));
+
+    const real = deps({ getRun: async () => run("sending"), target: async () => TEST, send: vi.fn() });
+    await runSendStep("R1", real);
+    expect(real.send).not.toHaveBeenCalled();
+    expect(real.updateRun).toHaveBeenCalledWith("R1", expect.objectContaining({ status: "blocked" }));
+  });
+
+  it("a look on another page (live ↔ test) is never reused", async () => {
+    const d = deps({ latest: async () => run("ready", 60), target: async () => TEST });
+    expect(await startLook("L1", {}, d)).toMatchObject({ ok: true, reused: false });
+    expect(d.insertRun).toHaveBeenCalled();
   });
 });
