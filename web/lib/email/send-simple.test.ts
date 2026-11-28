@@ -31,10 +31,10 @@ function deps(over: Partial<SimpleSendDeps> = {}, lead: Partial<SimpleLead> = {}
     verificationOn: () => true,
     verify: vi.fn(async () => ({ status: "valid" })),
     account: async () => ACCOUNT,
-    send: vi.fn(async () => ({ success: true as const, messageId: "m1" })),
+    send: vi.fn(async (_a: unknown, to: string, subject: string) => ({ success: true as const, messageId: "m1", to, subject })),
     record: vi.fn(async () => {}),
     scheduleFollowUps: vi.fn(async () => ({ scheduled: true })),
-    allowed: async () => true,
+    recipient: async (email: string) => ({ to: email, redirected: false }),
     ...over,
   };
 }
@@ -46,7 +46,7 @@ describe("sendSimpleEmail", () => {
     const r = await sendSimpleEmail("L1", { ...MSG, senderEmail: "sam@rateup.com" }, d);
     expect(r).toEqual({ sent: true, via: "sam@rateup.com", checked: false, followUps: 0 });
     expect(d.send).toHaveBeenCalledWith(ACCOUNT, "owner@joes.com", "Hello", "<p>Hi Joe,</p>\n<p>Quick question.<br>Thanks</p>");
-    expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ id: "L1" }), { via: "sam@rateup.com", messageId: "m1", subject: "Hello", body: MSG.body });
+    expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ id: "L1" }), { via: "sam@rateup.com", messageId: "m1", subject: "Hello", to: "owner@joes.com", body: MSG.body });
   });
 
   it("checks a never-checked address first and sends when it's good", async () => {
@@ -157,14 +157,24 @@ describe("sendSimpleEmail", () => {
   });
 });
 
-describe("Test mode", () => {
-  it("refuses a lead whose email isn't on the test list, before any check or send", async () => {
-    const d = deps({ allowed: async () => false });
+describe("Test mode (redirect, 28 Nov 2026)", () => {
+  it("no test address on the list: refused before any check or send", async () => {
+    const d = deps({ recipient: async () => null });
     const r = await sendSimpleEmail("L1", MSG, d);
     expect(r).toMatchObject({ sent: false, reason: "test_mode" });
     if (!r.sent) expect(r.message).toMatch(/^Test mode is on/);
     expect(d.verify).not.toHaveBeenCalled();
     expect(d.send).not.toHaveBeenCalled();
+  });
+
+  it("a real lead is sent to the test address, and the record keeps the address and subject actually used", async () => {
+    const d = deps({
+      recipient: async () => ({ to: "qa@t.com", redirected: true }),
+      send: vi.fn(async () => ({ success: true as const, messageId: "m1", to: "qa@t.com", subject: "[TEST → joe@x.com] Hi" })),
+    });
+    const r = await sendSimpleEmail("L1", MSG, d);
+    expect(r).toMatchObject({ sent: true });
+    expect(d.record).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ to: "qa@t.com", subject: "[TEST → joe@x.com] Hi" }));
   });
 });
 

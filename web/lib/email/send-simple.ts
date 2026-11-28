@@ -25,7 +25,7 @@ import { sendDecision } from "@/lib/verify/gate";
 import { verifyLead } from "@/lib/verify/verify-lead";
 import { verificationActive } from "@/lib/services/email-validator";
 import { getSenderAccount, mailboxStatus, sendFromAccount } from "@/lib/services/email-sender";
-import { TEST_MODE_TEXT, allowEmail, getTestMode } from "@/lib/test-mode";
+import { TEST_MODE_TEXT, getTestMode, testRecipient } from "@/lib/test-mode";
 import { isOngageConfigured } from "@/lib/services/ongage";
 import { needsCheck } from "@/lib/email/enroll-lead";
 import { textToHtml } from "@/lib/email/plain-text";
@@ -105,11 +105,12 @@ export interface SimpleSendDeps {
   account: (senderEmail?: string | null) => Promise<Account | null>;
   /** The picked mailbox's status (auto-pause, 077): a paused one gets its own message. */
   senderStatus?: (email: string) => Promise<string | null>;
-  send: (account: Account, to: string, subject: string, html: string) => Promise<{ success: true; messageId: string } | { success: false; error: string }>;
-  record: (lead: SimpleLead, sent: { via: string; messageId: string; subject: string; body: string; used?: EmailUsed }) => Promise<void>;
+  send: (account: Account, to: string, subject: string, html: string) => Promise<{ success: true; messageId: string; to: string; subject: string } | { success: false; error: string }>;
+  /** `to` / `subject` = what was actually sent (Test mode: the test address and the "[TEST → real]" subject). */
+  record: (lead: SimpleLead, sent: { via: string; messageId: string; subject: string; body: string; to: string; used?: EmailUsed }) => Promise<void>;
   scheduleFollowUps: (lead: SimpleLead, plan: FollowUpPlan) => Promise<{ scheduled: boolean; note?: string }>;
-  /** Test mode (075): may this address be emailed? */
-  allowed: (email: string) => Promise<boolean>;
+  /** Test mode (075, redirect since 28 Nov 2026): who it really goes to; null = no test address, nothing is sent. */
+  recipient: (email: string) => Promise<{ to: string; redirected: boolean } | null>;
 }
 
 export type SimpleSendResult =
@@ -130,8 +131,8 @@ export async function sendSimpleEmail(
   const lead = await deps.load(leadId);
   if (!lead) throw new Error(`lead not found: ${leadId}`);
   if (!lead.email) return refuse("no_email");
-  // Test mode first: no check, no paid verification, nothing at all for a real business while QA tests.
-  if (!(await deps.allowed(lead.email))) return refuse("test_mode");
+  // Test mode first: with no test address on the list nothing happens at all (no check, no paid verification).
+  if (!(await deps.recipient(lead.email))) return refuse("test_mode");
   if (await deps.suppressed(lead)) return refuse("suppressed");
 
   let status = lead.verification_status;
@@ -161,7 +162,7 @@ export async function sendSimpleEmail(
     log.warn({ lead_id: leadId, err: res.error }, "send_simple.failed");
     return refuse("send_failed", checked, res.error);
   }
-  await deps.record(lead, { via: account.email, messageId: res.messageId, subject, body: input.body.trim(), ...(input.used ? { used: input.used } : {}) });
+  await deps.record(lead, { via: account.email, messageId: res.messageId, subject: res.subject, to: res.to, body: input.body.trim(), ...(input.used ? { used: input.used } : {}) });
   log.info({ lead_id: leadId, via: account.email }, "send_simple.sent");
 
   const followUps = (input.followUps ?? [])
@@ -192,7 +193,7 @@ export function followUpPatch(plan: FollowUpPlan, now = Date.now()): Record<stri
 }
 
 const defaultDeps: SimpleSendDeps = {
-  allowed: async (email) => allowEmail(await getTestMode(), email),
+  recipient: async (email) => testRecipient(await getTestMode(), "email", email),
   paused: () => {
     const until = process.env.EMAIL_SENDING_PAUSED_UNTIL;
     return Boolean(until && Date.parse(until) > Date.now());
@@ -219,7 +220,7 @@ const defaultDeps: SimpleSendDeps = {
       direction: "outbound",
       message_id: s.messageId,
       from_addr: s.via,
-      to_addr: lead.email,
+      to_addr: s.to,
       subject: s.subject,
       body_text: s.body,
       body_snippet: s.body.slice(0, 200),
@@ -229,7 +230,7 @@ const defaultDeps: SimpleSendDeps = {
       lead_id: lead.id,
       kind: "email_sent",
       // email_used: which ready-made email / saved template this was (scoreboard + wording tests, 24 Nov 2026).
-      meta: { manual: true, message_id: s.messageId, to: lead.email, via: s.via, subject: s.subject, ...(s.used ? { email_used: s.used } : {}) },
+      meta: { manual: true, message_id: s.messageId, to: s.to, via: s.via, subject: s.subject, ...(s.used ? { email_used: s.used } : {}) },
     });
     const patch: Record<string, unknown> = {};
     if (lead.stage && EARLY_STAGES.has(lead.stage)) patch.stage = "outreached";

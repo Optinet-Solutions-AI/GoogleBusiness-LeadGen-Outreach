@@ -20,7 +20,7 @@ import "@/lib/server-guard";
 import { getDb } from "../db";
 import { getLogger } from "../logger";
 import { isOngageConfigured, sendEmailOngage } from "./ongage";
-import { TEST_MODE_TEXT, allowEmail, getTestMode } from "@/lib/test-mode";
+import { TEST_MODE_TEXT, getTestMode, testRecipient, testSubject } from "@/lib/test-mode";
 
 const log = getLogger("email-sender");
 
@@ -35,6 +35,10 @@ export interface EmailSendResult {
   mailboxPaused?: boolean;
   /** The mailbox that sent it (a real send), recorded as email_messages.from_addr. */
   from?: string;
+  /** The address and subject actually sent (Test mode sends to a test address with a "[TEST → real]" subject):
+   *  recorded as email_messages.to_addr / subject, so the Inbox matches the test inbox's reply to this lead. */
+  to?: string;
+  subject?: string;
 }
 
 type ActiveAccount = {
@@ -117,8 +121,9 @@ async function countSentLast24h(fromAddr: string): Promise<number> {
  * Send one email from a mailbox's address through Ongage. Ongage links the
  * screenshot by URL (no attachments) and doesn't send the threading headers.
  *
- * Test mode (migration 075, lib/test-mode.ts): every email of the app passes here, so an address that isn't on the
- * test list is refused here, before Ongage, whatever called it.
+ * Test mode (migration 075, lib/test-mode.ts): every email of the app passes here, so the swap happens here, before
+ * Ongage, whatever called it (28 Nov 2026): a real address goes to a test address with a "[TEST → real] subject";
+ * no test address on the list → refused, nothing sent. The result says the address and subject actually used.
  */
 export async function sendFromAccount(
   account: ActiveAccount,
@@ -126,12 +131,16 @@ export async function sendFromAccount(
   subject: string,
   html: string,
   options: { screenshotPath?: string; inReplyTo?: string; references?: string[] },
-): Promise<{ success: true; messageId: string } | { success: false; error: string }> {
-  if (!allowEmail(await getTestMode(), to)) {
-    log.warn({ to }, "email_sender.test_mode_blocked");
+): Promise<{ success: true; messageId: string; to: string; subject: string } | { success: false; error: string }> {
+  const r = testRecipient(await getTestMode(), "email", to);
+  if (!r) {
+    log.warn({ to }, "email_sender.test_mode_no_test_address");
     return { success: false, error: TEST_MODE_TEXT };
   }
-  return sendEmailOngage(to, subject, html, { screenshotUrl: options.screenshotPath }, account);
+  const sendSubject = r.redirected ? testSubject(subject, to) : subject;
+  if (r.redirected) log.info({ to, test_to: r.to }, "email_sender.test_mode_redirected");
+  const res = await sendEmailOngage(r.to, sendSubject, html, { screenshotUrl: options.screenshotPath }, account);
+  return res.success ? { success: true, messageId: res.messageId, to: r.to, subject: sendSubject } : res;
 }
 
 export async function sendOutreachEmail(input: {
@@ -150,12 +159,6 @@ export async function sendOutreachEmail(input: {
   const pausedUntil = process.env.EMAIL_SENDING_PAUSED_UNTIL;
   if (pausedUntil && Date.parse(pausedUntil) > Date.now()) {
     log.warn({ until: pausedUntil }, "email_sender.paused");
-    return { sent: false, noop: false, messageId: null, reason: "paused" };
-  }
-
-  // Test mode: a sequence email to a real business waits (held like the kill switch, so the sequence isn't stopped).
-  if (!allowEmail(await getTestMode(), input.to)) {
-    log.warn({ to: input.to }, "email_sender.test_mode_held");
     return { sent: false, noop: false, messageId: null, reason: "paused" };
   }
 
@@ -192,7 +195,7 @@ export async function sendOutreachEmail(input: {
   });
   if (res.success) {
     log.info({ to: input.to, messageId: res.messageId }, "email_sender.sent");
-    return { sent: true, noop: false, messageId: res.messageId, from: account.email };
+    return { sent: true, noop: false, messageId: res.messageId, from: account.email, to: res.to, subject: res.subject };
   }
   log.warn({ to: input.to, err: res.error }, "email_sender.failed");
   return { sent: false, noop: false, messageId: null, error: res.error };

@@ -860,8 +860,9 @@ export async function runSequenceTick(opts?: { limit?: number }): Promise<TickSu
       direction: "outbound",
       message_id: result.messageId,
       from_addr: senderEmail,
-      to_addr: lead.email,
-      subject: rendered.subject,
+      // What was actually sent (Test mode: the test address + "[TEST → real]" subject), so replies match this lead.
+      to_addr: result.to ?? lead.email,
+      subject: result.subject ?? rendered.subject,
       body_text: bodyText,
       body_snippet: bodyText.slice(0, 200),
       status: result.sent ? "sent" : "failed",

@@ -85,8 +85,9 @@ export const POST = withApi(async (req, { params }) => {
     message_id: res.messageId,
     in_reply_to: inReplyTo ?? null,
     from_addr: account.email,
-    to_addr: lead.email,
-    subject,
+    // What was actually sent (Test mode: the test address + "[TEST → real]" subject).
+    to_addr: res.to,
+    subject: res.subject,
     body_text: body,
     body_snippet: body.slice(0, 200),
     status: "sent",
@@ -100,7 +101,7 @@ export const POST = withApi(async (req, { params }) => {
   await db.from("outreach_events").insert({
     lead_id: lead.id,
     kind: "email_reply_sent",
-    meta: { message_id: res.messageId, to: lead.email, via: account.email },
+    meta: { message_id: res.messageId, to: res.to, via: account.email },
   });
 
   return ok({ sent: true, via: account.email, messageId: res.messageId });

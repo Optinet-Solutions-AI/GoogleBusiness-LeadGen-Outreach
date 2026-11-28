@@ -65,7 +65,7 @@ describe("sendFromAccount", () => {
       inReplyTo: "<a@b>",
     });
 
-    expect(res).toEqual({ success: true, messageId: "<ongage@x>" });
+    expect(res).toEqual({ success: true, messageId: "<ongage@x>", to: "joe@example.com", subject: "Hi" });
     expect(mocks.sendEmailOngage).toHaveBeenCalledWith(
       "joe@example.com",
       "Hi",
@@ -82,7 +82,7 @@ describe("sendOutreachEmail", () => {
 
     const res = await sendOutreachEmail({ to: "joe@example.com", subject: "Hi", html: "<p>x</p>" });
 
-    expect(res).toEqual({ sent: true, noop: false, messageId: "<ongage@x>", from: "lucas@rateupdigital.com" });
+    expect(res).toEqual({ sent: true, noop: false, messageId: "<ongage@x>", from: "lucas@rateupdigital.com", to: "joe@example.com", subject: "Hi" });
     expect(mocks.sendEmailOngage).toHaveBeenCalledTimes(1);
   });
 
@@ -97,29 +97,35 @@ describe("sendOutreachEmail", () => {
   });
 });
 
-describe("Test mode (26 Nov 2026): nothing reaches a real business while QA tests", () => {
+describe("Test mode redirects (28 Nov 2026): a real business is never emailed, the test list gets it instead", () => {
   beforeEach(() => {
     mocks.sendEmailOngage.mockReset();
     mocks.sendEmailOngage.mockResolvedValue({ success: true, messageId: "m1" });
     mocks.testMode = { on: true, emails: ["qa@test.example"], phones: [], hosts: [] };
   });
 
-  it("refuses an address that isn't on the test list, without calling Ongage", async () => {
+  it("a real address goes to the test address, the subject saying who it was for", async () => {
+    const r = await sendFromAccount(account, "owner@realplumber.com", "Hi", "<p>x</p>", {});
+    expect(r).toEqual({ success: true, messageId: "m1", to: "qa@test.example", subject: "[TEST → owner@realplumber.com] Hi" });
+    expect(mocks.sendEmailOngage).toHaveBeenCalledWith("qa@test.example", "[TEST → owner@realplumber.com] Hi", "<p>x</p>", expect.anything(), expect.anything());
+  });
+
+  it("a test address is sent as it is", async () => {
+    expect(await sendFromAccount(account, "QA@test.example", "Hi", "<p>x</p>", {})).toEqual({ success: true, messageId: "m1", to: "QA@test.example", subject: "Hi" });
+  });
+
+  it("no test address on the list: refused, Ongage never called", async () => {
+    mocks.testMode = { on: true, emails: [], phones: [], hosts: [] };
     const r = await sendFromAccount(account, "owner@realplumber.com", "Hi", "<p>x</p>", {});
     expect(r).toEqual({ success: false, error: expect.stringMatching(/^Test mode is on/) });
     expect(mocks.sendEmailOngage).not.toHaveBeenCalled();
   });
 
-  it("sends to a test address", async () => {
-    expect(await sendFromAccount(account, "QA@test.example", "Hi", "<p>x</p>", {})).toEqual({ success: true, messageId: "m1" });
-  });
-
-  it("a sequence email to a real business waits (held like the kill switch: the sequence is not stopped)", async () => {
+  it("a sequence email to a real business is sent to the test address (no longer held)", async () => {
     mocks.row = mailbox;
     mocks.isOngageConfigured.mockReturnValue(true);
     const r = await sendOutreachEmail({ to: "owner@realplumber.com", subject: "Hi", html: "<p>x</p>" });
-    expect(r).toMatchObject({ sent: false, reason: "paused" });
-    expect(mocks.sendEmailOngage).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ sent: true, to: "qa@test.example", subject: "[TEST → owner@realplumber.com] Hi" });
   });
 });
 

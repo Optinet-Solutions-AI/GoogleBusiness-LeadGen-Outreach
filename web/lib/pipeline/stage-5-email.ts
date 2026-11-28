@@ -123,8 +123,9 @@ export async function run(
     message_id: result.messageId,
     // The mailbox that sent it: the auto-pause health check counts sends and bounces by mailbox (27 Nov 2026).
     from_addr: result.from ?? null,
-    to_addr: lead.email,
-    subject,
+    // What was actually sent (Test mode: the test address + "[TEST → real]" subject), so replies match this lead.
+    to_addr: result.to ?? lead.email,
+    subject: result.subject ?? subject,
     body_text: bodyText,
     body_snippet: bodyText.slice(0, 200),
     status: result.sent ? "sent" : "failed",
