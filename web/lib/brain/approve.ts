@@ -26,7 +26,8 @@ import { leadFacts, type FactsContext, type JudgeLead } from "./judge";
 import { loadFactsContext, loadJobLeads, type SavedRow } from "./plan";
 import { CHANNELS, allowedMoves, type Channel, type JobSettings, type JobStatus } from "./rules";
 import { scheduleTouches } from "./schedule";
-import { TEST_MODE_TEXT, allowEmail, allowPhone, allowUrl, getTestMode, type TestMode } from "@/lib/test-mode";
+import { getTestMode, type TestMode } from "@/lib/test-mode";
+import { testModeGap } from "@/lib/test-mode-rules";
 import { leadHost } from "@/lib/contact-form/rules";
 
 const log = getLogger("brain-approve");
@@ -146,25 +147,10 @@ export async function approvePlan(
     }
     if (!finals.length) return await backToReview("Nothing was ticked that can still be contacted. Tick at least one lead.");
 
-    // Test mode (075): every ticked channel of every ticked lead must reach a test contact, or nothing starts.
-    const tm = await deps.testMode();
-    if (tm.on) {
-      const real = finals.filter((f) => {
-        const l = leadById.get(f.leadId)!;
-        return (
-          (f.channels.includes("email") && !allowEmail(tm, l.email)) ||
-          (f.channels.includes("form") && !allowUrl(tm, leadHost({ website_url: l.website_url, contact_page_url: l.contact_page_url }))) ||
-          (f.channels.includes("call") && !allowPhone(tm, l.phone))
-        );
-      });
-      if (real.length) {
-        const names = real.slice(0, 3).map((f) => leadById.get(f.leadId)!.business_name).join(", ");
-        const n = real.length;
-        return await backToReview(
-          `Test mode is on: ${n} ticked lead${n === 1 ? " isn't a test contact" : "s aren't test contacts"} (${names}${n > 3 ? ", …" : ""}). Untick ${n === 1 ? "it" : "them"}, or ask Chris to switch to live. Nothing was sent.`,
-        );
-      }
-    }
+    // Test mode (075; redirect since 28 Nov 2026): every send goes to the test list instead of the business, so real
+    // leads are approved as they are; only a test list with no contact of a ticked kind stops it.
+    const gap = testModeGap(await deps.testMode(), [...new Set(finals.flatMap((f) => f.channels))]);
+    if (gap) return await backToReview(gap);
 
     // 4. The emails: one campaign for the leads with ✉ (the existing batch-email machinery sends them).
     let slots: Record<string, string> = {};

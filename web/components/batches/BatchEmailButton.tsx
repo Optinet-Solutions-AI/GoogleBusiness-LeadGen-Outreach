@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Mail, X } from "lucide-react";
+import { TEST_BANNER_TEXT } from "@/lib/test-mode-rules";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
@@ -38,6 +39,8 @@ type Plan = {
   timezone: string;
   running: string | null;
   formLeads: number;
+  /** Test mode is on: every email goes to the test list (28 Nov 2026). */
+  testMode?: boolean;
 };
 
 const INPUT = "w-full px-3 py-2 text-[13px] border border-rule-strong rounded-lg focus:ring-2 focus:ring-action/20 focus:border-action outline-none bg-white";
@@ -143,6 +146,7 @@ function BatchEmailModal({ batchId, onClose }: { batchId: string; onClose: () =>
           ) : (
             plan && (
               <>
+                {plan.testMode && <div className="rounded-lg border border-action/30 bg-action/5 px-3 py-2 text-[12px] text-ink">{TEST_BANNER_TEXT}</div>}
                 {plan.running && (
                   <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px]">
                     This batch is already being emailed (&ldquo;{plan.running}&rdquo;). Pause or finish it on the Campaigns page before starting another.

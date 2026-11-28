@@ -11,6 +11,7 @@
  *
  * Thin: zod → lib/brain/jobs.ts. Start is the only paid step here (the search), and only after the budget check.
  */
+import { getTestMode } from "@/lib/test-mode";
 import { withApi } from "@/lib/api-wrap";
 import { ok, fail } from "@/lib/response";
 import { isDbConfigured } from "@/lib/safe-db";
@@ -46,7 +47,9 @@ export const GET = withApi(async (_req, { params }) => {
     }
     const own = ((job as unknown as { progress?: Progress | null }).progress ?? null) as Progress | null;
     const progress = brainProgress(job.status, batchProgress, own, new Date(), { batchStatus, missing });
-    return ok({ ...(await jobAsk(job)), rows, progress });
+    // Test mode on: the plan says every send goes to the test list (28 Nov 2026).
+    const testMode = (await getTestMode().catch(() => ({ on: true }))).on;
+    return ok({ ...(await jobAsk(job)), rows, progress, testMode });
   } catch (err) {
     if (missing074(err)) return fail(MISSING_074, 503);
     throw err;

@@ -73,6 +73,8 @@ export interface BatchEmailPlan {
   running: string | null;
   /** Leads with no email that would get the offer through their own-site contact form (when switched on). */
   formLeads: number;
+  /** Test mode is on: every email goes to the test list instead of the business (28 Nov 2026). */
+  testMode: boolean;
 }
 
 const LEAD_COLS =
@@ -172,7 +174,7 @@ function select(ctx: Awaited<ReturnType<typeof context>>, includeEu: boolean) {
   const eligible: BatchLead[] = [];
   const skipped = new Map<BatchSkip, number>();
   for (const l of ctx.leads) {
-    const r = skipReason(l, { emailed: ctx.emailed, includeEu, testMode: ctx.testMode });
+    const r = skipReason(l, { emailed: ctx.emailed, includeEu });
     if (r) skipped.set(r, (skipped.get(r) ?? 0) + 1);
     else eligible.push(l);
   }
@@ -226,6 +228,7 @@ export async function loadBatchEmailPlan(batchId: string, o: { includeEu: boolea
     timezone: mainTimezone(eligible.length ? eligible : ctx.leads),
     running: ctx.running,
     formLeads: formLeadCount(ctx, o.includeEu),
+    testMode: ctx.testMode.on,
   };
 }
 

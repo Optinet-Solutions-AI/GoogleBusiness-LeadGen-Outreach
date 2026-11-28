@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, parseTestMode, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
+import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
 
 const ON = parseTestMode({ on: true, emails: ["QA@Example.com"], phones: ["+1 512 555 0123"], hosts: ["www.rateup-app.test"] });
 
@@ -169,5 +169,15 @@ describe("redirect rules (28 Nov 2026)", () => {
     expect(testFormUrl("http://127.0.0.1:3000")).toBeNull();
     expect(testFormUrl("")).toBeNull();
     expect(testFormUrl(null)).toBeNull();
+  });
+});
+
+describe("testModeGap (Brain Approve in Test mode, 28 Nov 2026)", () => {
+  const m = (emails: string[], phones: string[]) => parseTestMode({ on: true, emails, phones, hosts: [] });
+  it("says what's missing from the test list for the ticked channels", () => {
+    expect(testModeGap(m([], ["+15125550100"]), ["email"])).toBe("Test mode is on and the Test list has no test email, so nothing would be sent. Add one on the Test list page.");
+    expect(testModeGap(m(["a@t.com"], []), ["email", "call"])).toBe("Test mode is on and the Test list has no test phone, so no call would be made. Add one on the Test list page.");
+    expect(testModeGap(m(["a@t.com"], []), ["email", "form"])).toBeNull();
+    expect(testModeGap(parseTestMode({ on: false, emails: [], phones: [], hosts: [] }), ["email", "call"])).toBeNull();
   });
 });

@@ -211,3 +211,11 @@ export function testFormUrl(baseUrl: string | null | undefined): string | null {
   if (!h || h === "localhost" || h === "127.0.0.1") return null;
   return `${base}/test-form`;
 }
+
+/** What the test list lacks for these channels while Test mode is on (Brain Approve); null = nothing missing. */
+export function testModeGap(m: TestMode, channels: ("email" | "form" | "call")[]): string | null {
+  if (!m.on) return null;
+  if (channels.includes("email") && !m.emails.length) return "Test mode is on and the Test list has no test email, so nothing would be sent. Add one on the Test list page.";
+  if (channels.includes("call") && !m.phones.length) return "Test mode is on and the Test list has no test phone, so no call would be made. Add one on the Test list page.";
+  return null;
+}

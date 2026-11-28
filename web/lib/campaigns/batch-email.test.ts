@@ -32,13 +32,11 @@ const LEAD: BatchLead = {
 };
 const none = new Set<string>();
 
-describe("skipReason in Test mode", () => {
-  it("leaves out an address that isn't on the test list", () => {
+describe("skipReason in Test mode (redirect, 28 Nov 2026)", () => {
+  it("never leaves a real address out for Test mode: its email goes to the test list instead", () => {
     const l = { ...LEAD, email: "owner@realplumber.com" };
-    const tm = { on: true, emails: ["qa@test.example"], phones: [], hosts: [] };
-    expect(skipReason(l, { emailed: new Set(), includeEu: false, testMode: tm })).toBe("test_mode");
-    expect(skipReason({ ...l, email: "qa@test.example" }, { emailed: new Set(), includeEu: false, testMode: tm })).toBeNull();
-    expect(SKIP_TEXT.test_mode).toMatch(/Test mode/);
+    expect(skipReason(l, { emailed: new Set(), includeEu: false })).toBeNull();
+    expect(Object.keys(SKIP_TEXT)).not.toContain("test_mode");
   });
 });
 

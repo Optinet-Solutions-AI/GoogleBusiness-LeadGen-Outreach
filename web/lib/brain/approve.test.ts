@@ -138,17 +138,18 @@ describe("approvePlan", () => {
     for (const c of (d.updateJob as ReturnType<typeof vi.fn>).mock.calls) if (c[1].status === "review") expect(c[2]).toEqual(["running"]);
   });
 
-  it("Test mode: a ticked lead that isn't a test contact stops the approval, and nothing starts", async () => {
-    const tm = { on: true, emails: ["a@biz.com"], phones: ["+15125550123"], hosts: ["biz.com"] };
+  it("Test mode (redirect, 28 Nov 2026): real leads are approved (their sends go to the test list)", async () => {
+    const tm = { on: true, emails: ["qa@t.com"], phones: ["+15125550100"], hosts: [] };
     const { d } = deps([lead("A"), lead("B")], [row("A"), row("B")], { testMode: async () => tm });
-    const r = await approvePlan("J1", [pick("A"), pick("B")], d);
-    expect(r).toMatchObject({ ok: false });
-    if (!r.ok) expect(r.message).toMatch(/^Test mode is on: 1 ticked lead isn't a test contact \(Biz B\)/);
+    expect(await approvePlan("J1", [pick("A"), pick("B")], d)).toMatchObject({ ok: true });
+  });
+
+  it("Test mode with no test email on the list: refused with a plain reason, nothing starts", async () => {
+    const tm = { on: true, emails: [], phones: ["+15125550100"], hosts: [] };
+    const { d } = deps([lead("A")], [row("A")], { testMode: async () => tm });
+    const r = await approvePlan("J1", [pick("A")], d);
+    expect(r).toMatchObject({ ok: false, message: "Test mode is on and the Test list has no test email, so nothing would be sent. Add one on the Test list page." });
     expect(d.startEmails).not.toHaveBeenCalled();
-    expect(d.saveRow).not.toHaveBeenCalled();
-    // The same plan with only the test lead goes through.
-    const ok = deps([lead("A"), lead("B")], [row("A"), row("B")], { testMode: async () => tm });
-    expect(await approvePlan("J1", [pick("A"), pick("B", { approved: false })], ok.d)).toMatchObject({ ok: true });
   });
 
   it("refuses when nothing is ticked, and leaves the plan in review", async () => {
