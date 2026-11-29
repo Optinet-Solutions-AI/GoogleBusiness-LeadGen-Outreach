@@ -124,3 +124,11 @@ describe("settings and money", () => {
     expect(canSpend(19.95, 0.1, 20)).toBe(false);
   });
 });
+
+describe("cleanSettings keeps Send now's moment (29 Nov 2026)", () => {
+  it("a valid date stays; junk is dropped", () => {
+    expect(cleanSettings({ sendNowAt: "2026-11-29T16:00:00.000Z" }).sendNowAt).toBe("2026-11-29T16:00:00.000Z");
+    expect(cleanSettings({ sendNowAt: "soon" }).sendNowAt).toBeUndefined();
+    expect(cleanSettings({}).sendNowAt).toBeUndefined();
+  });
+});

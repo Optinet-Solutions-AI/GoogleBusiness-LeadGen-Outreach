@@ -23,6 +23,8 @@ export interface JobSettings {
   perDay: { emails: number; forms: number; calls: number };
   followUps: 0 | 1 | 2 | 3;
   includeEu: boolean;
+  /** When "Send now" was pressed (29 Nov 2026): forms released then skip the sending window. */
+  sendNowAt?: string;
 }
 
 /** The operator's defaults (26 Nov 2026): $20, every channel, 10 emails / 10 forms / 5 calls a day, no follow-ups, EU/UK out. */
@@ -64,6 +66,7 @@ export function cleanSettings(raw: unknown): JobSettings {
     },
     followUps: Math.round(clamp(r.followUps, 0, 3, DEFAULT_SETTINGS.followUps)) as 0 | 1 | 2 | 3,
     includeEu: r.includeEu === true,
+    ...(typeof r.sendNowAt === "string" && Number.isFinite(Date.parse(r.sendNowAt)) ? { sendNowAt: r.sendNowAt } : {}),
   };
 }
 

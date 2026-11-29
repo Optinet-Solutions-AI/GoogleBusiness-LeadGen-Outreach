@@ -32,6 +32,7 @@ import { dropQueuedCall } from "./control";
 import { callDue, formDue, rowFinished, stopReason, type JobLeadRow, type LeadNow } from "./due";
 import { addSpend, getJob, jobsWithStatus, updateJob, type BrainJob } from "./jobs";
 import { buildPlan } from "./plan";
+import { releasedForm } from "./send-now";
 import { FORM_USD, canSpend, type JobStatus } from "./rules";
 
 const log = getLogger("brain-runner");
@@ -281,8 +282,11 @@ async function runJob(job: BrainJob, now: number, deps: RunnerDeps, state: { for
 
   // 2. Contact forms that are due.
   if (job.settings.channels.form && !deps.killSwitch() && state.formsLeft > 0 && job.batch_id) {
-    const due = open.filter((r) => formDue(r, now));
-    if (due.length && (await deps.inWindow(job.batch_id, now))) {
+    const dueAll = open.filter((r) => formDue(r, now));
+    // Outside the sending window only the forms "Send now" released go (29 Nov 2026).
+    const windowOpen = dueAll.length ? await deps.inWindow(job.batch_id, now) : false;
+    const due = windowOpen ? dueAll : dueAll.filter((r) => releasedForm(r, job.settings.sendNowAt));
+    if (due.length) {
       let today = await deps.formsToday(job.id);
       let spent = job.spent_usd;
       for (const row of due) {
