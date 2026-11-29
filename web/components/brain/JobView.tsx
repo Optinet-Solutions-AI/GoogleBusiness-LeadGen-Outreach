@@ -14,7 +14,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
-import { TEST_BANNER_TEXT, TEST_CAP_TEXT } from "@/lib/test-mode-rules";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
@@ -432,11 +431,6 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
 
       {job.status === "review" && totals && (
         <>
-          {data.testMode && (
-            <p className="rounded-lg border border-action/30 bg-action/5 px-3 py-2 text-[12px] text-ink">
-              {TEST_BANNER_TEXT} {TEST_CAP_TEXT(data.testCap ?? 5)}
-            </p>
-          )}
           {contact && (
             <ContactPanel
               value={contact}

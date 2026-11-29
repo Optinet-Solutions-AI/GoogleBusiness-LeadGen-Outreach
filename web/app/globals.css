@@ -377,3 +377,36 @@
 .funnel-bar {
   animation: funnel-draw 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+
+/* Autopilot motion (30 Nov 2026): step cards rise in, tips pop, the drawer slides. Only when motion is welcome. */
+@keyframes ap-rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes ap-fade {
+  from { opacity: 0; }
+}
+@keyframes ap-pop {
+  from { opacity: 0; transform: translateY(-3px) scale(0.98); }
+}
+@keyframes ap-slide-in {
+  from { transform: translateX(100%); }
+}
+@keyframes ap-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+  70%  { box-shadow: 0 0 0 7px rgba(37, 99, 235, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+}
+@keyframes ap-draw {
+  from { stroke-dashoffset: 24; }
+  to   { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ap-rise { animation: ap-rise 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .ap-fade { animation: ap-fade 0.18s ease-out both; }
+  .ap-pop { animation: ap-pop 0.14s ease-out both; }
+  .ap-slide-in { animation: ap-slide-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .ap-pulse { animation: ap-pulse 1.8s ease-out infinite; }
+  .ap-draw { stroke-dasharray: 24; animation: ap-draw 0.35s ease-out both; }
+  .ap-row { animation: ap-rise 0.25s ease-out both; }
+  .ap-bar { transition: width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+}

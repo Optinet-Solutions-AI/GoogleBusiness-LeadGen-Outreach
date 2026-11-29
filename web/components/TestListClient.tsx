@@ -76,7 +76,7 @@ export function TestListClient() {
           <li>
             &ldquo;Test mode is on and the Test list has no test …&rdquo; means a test email (or phone) is missing below: nothing was sent.
           </li>
-          <li>Only Chris can switch the app to live. There is no button for it.</li>
+          <li>The Test mode switch is the small chip at the top of every page. Switching to live asks you to confirm first.</li>
         </ol>
       </section>
 

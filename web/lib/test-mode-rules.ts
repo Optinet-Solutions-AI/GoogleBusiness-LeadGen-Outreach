@@ -14,7 +14,7 @@
  * Redirect (28 Nov 2026, spec docs/superpowers/specs/2026-11-28-test-mode-redirect-design.md): a real recipient is
  * swapped for a test contact chosen by the real address / number (stable), so real batches run end to end.
  * Fail-closed: a setting that can't be read is ON with empty lists, so there is no test contact and nothing is sent. Only the operator turns it
- * off (by asking: web/scripts/test-mode.ts); the app has no switch for it. QA adds their own email / phone on the Test
+ * off: since 30 Nov 2026 with the chip's switch (components/TestModeChip.tsx), or web/scripts/test-mode.ts. QA adds their own email / phone on the Test
  * list page (operator, 26 Nov 2026).
  */
 
@@ -278,4 +278,19 @@ export function testInboxSummary(m: TestMode, emails: (string | null | undefined
     if (r?.redirected) counts.set(r.to, (counts.get(r.to) ?? 0) + 1);
   }
   return [...counts.entries()].map(([address, count]) => ({ address, count }));
+}
+
+/** The warning shown before the Test mode switch is flipped (30 Nov 2026: a switch in the app, operator decision). */
+export function switchText(toOn: boolean): { title: string; body: string; confirm: string } {
+  const lag = "It can take up to a minute to apply everywhere.";
+  return toOn
+    ? { title: "Back to Test mode?", body: `From now on everything goes to the test list instead of real businesses. ${lag}`, confirm: "Proceed" }
+    : { title: "Go live?", body: `From now on emails, contact forms and AI calls go to real businesses, including jobs that are already running. ${lag}`, confirm: "Proceed" };
+}
+
+/** The text behind the Test mode chip's (i): what the old blue strip said. */
+export function testModeInfo(on: boolean, contacts: number): string {
+  return on
+    ? `Nothing is sent to a real business. Everything goes to the test list instead (${contacts} test contact${contacts === 1 ? "" : "s"}): emails to a test address (subject "[TEST → the business's address]"), contact forms to the RateUp test form, AI calls to a test phone.`
+    : "Live: emails, contact forms and AI calls go to real businesses.";
 }

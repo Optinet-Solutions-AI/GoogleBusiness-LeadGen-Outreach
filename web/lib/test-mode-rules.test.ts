@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, isTesterReply, testInbox, testInboxSummary, TEST_INBOX_FULL_TEXT, outsideTestPeriods, dialTarget, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
+import { CLOSED, switchText, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, isTesterReply, testInbox, testInboxSummary, TEST_INBOX_FULL_TEXT, outsideTestPeriods, dialTarget, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
 
 const ON = parseTestMode({ on: true, emails: ["QA@Example.com"], phones: ["+1 512 555 0123"], hosts: ["www.rateup-app.test"] });
 
@@ -239,5 +239,21 @@ describe("testInboxSummary (which test inbox the emails go to, 29 Nov 2026)", ()
     expect(out.reduce((n, r) => n + r.count, 0)).toBe(4);
     for (const r of out) expect(["a@t.com", "b@t.com"]).toContain(r.address);
     expect(testInboxSummary(parseTestMode({ on: false, emails: ["a@t.com"], phones: [], hosts: [] }), real)).toEqual([]);
+  });
+});
+
+describe("the Test mode switch's warning (30 Nov 2026)", () => {
+  it("going live says real businesses get it", () => {
+    const t = switchText(false);
+    expect(t.title).toBe("Go live?");
+    expect(t.body).toContain("real businesses");
+    expect(t.body).toContain("up to a minute");
+    expect(t.confirm).toBe("Proceed");
+  });
+  it("going back to Test mode says everything goes to the test list", () => {
+    const t = switchText(true);
+    expect(t.title).toBe("Back to Test mode?");
+    expect(t.body).toContain("test list");
+    expect(t.body).toContain("up to a minute");
   });
 });

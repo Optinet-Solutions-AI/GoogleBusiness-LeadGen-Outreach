@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Mail, X } from "lucide-react";
-import { TEST_BANNER_TEXT, TEST_CAP_TEXT } from "@/lib/test-mode-rules";
+import { TEST_CAP_TEXT } from "@/lib/test-mode-rules";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
@@ -148,13 +148,10 @@ function BatchEmailModal({ batchId, onClose }: { batchId: string; onClose: () =>
           ) : (
             plan && (
               <>
-                {plan.testMode && (
-                  <div className="rounded-lg border border-action/30 bg-action/5 px-3 py-2 text-[12px] text-ink">
-                    {TEST_BANNER_TEXT} {TEST_CAP_TEXT(plan.testCap ?? 5)}
-                    {plan.testInboxes && plan.testInboxes.length > 0 && (
-                      <span className="block mt-1">Emails go to: {plan.testInboxes.map((t) => `${t.address} (${t.count})`).join(", ")}.</span>
-                    )}
-                  </div>
+                {plan.testMode && plan.testInboxes && plan.testInboxes.length > 0 && (
+                  <p className="text-[12px] text-action" title={TEST_CAP_TEXT(plan.testCap ?? 5)}>
+                    Test mode · emails go to: {plan.testInboxes.map((t) => `${t.address} (${t.count})`).join(", ")}.
+                  </p>
                 )}
                 {plan.running && (
                   <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px]">

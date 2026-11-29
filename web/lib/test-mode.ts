@@ -8,7 +8,7 @@
  *          lib/pipeline/call-scheduler.ts, lib/calls/quick-call.ts, lib/campaigns/batch-email-plan.ts,
  *          lib/brain/approve.ts), the dashboard banner, web/scripts/test-mode.ts
  *
- * The app has no switch for it: the operator changes it by asking (web/scripts/test-mode.ts, run by Claude).
+ * Since 30 Nov 2026 the chip on every page has a switch (switchTestMode); web/scripts/test-mode.ts still works.
  */
 import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
@@ -69,6 +69,24 @@ export async function editTestList(
   } else next = removeContact(current, kind, value);
   await setTestMode(next);
   log.info({ action, kind }, "test_mode.list_edited");
+  return { ok: true, mode: next };
+}
+
+/**
+ * The switch in the app (operator decision, 30 Nov 2026): Test mode on / off, the lists untouched. Reads the row fresh
+ * and refuses when it can't be read (a failed read must never be saved as "live").
+ */
+export async function switchTestMode(on: boolean): Promise<{ ok: true; mode: TestMode } | { ok: false; message: string }> {
+  const { data, error } = await getDb().from("app_settings").select("value").eq("key", KEY).maybeSingle();
+  if (error || !data) return { ok: false, message: "Test mode can't be read right now (database update 075 run?). Nothing was changed." };
+  const next: TestMode = { ...parseTestMode((data as { value: unknown }).value), on };
+  try {
+    await setTestMode(next);
+  } catch (err) {
+    log.warn({ err: String(err) }, "test_mode.switch_failed");
+    return { ok: false, message: "Test mode couldn't be saved. Nothing was changed." };
+  }
+  log.info({ on }, "test_mode.switched_in_app");
   return { ok: true, mode: next };
 }
 

@@ -349,7 +349,7 @@ How to test: (1) open [Test list](/test-list) (sidebar, or the link in the blue 
 (with the country code); (2) test as normal with real batches; (3) reply from the test inbox to test replies: the reply
 lands on the right lead. A tester's "remove me" is labelled Asked to stop but never unsubscribes the real business.
 "Test mode is on and the Test list has no test …" means a test email or phone is missing from the list: nothing was
-sent. Leads used in testing count as contacted. Only Chris can switch the app to live: there is no button for it.
+sent. Leads used in testing count as contacted. The small Test mode chip at the top of every page has the switch: flipping it asks you to confirm first (going live means real businesses get everything from then on).
 
 ## The Brain (give it a job in plain words)
 
