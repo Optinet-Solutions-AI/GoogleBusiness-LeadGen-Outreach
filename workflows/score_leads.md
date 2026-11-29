@@ -34,6 +34,13 @@ It **never sees an email address or a phone number**.
 
 ## When it runs
 
+**Never before the website check** (Meny, 27 Nov 2026: "ugly website but you still gave him a good score"): a lead
+with a website is scored only after the AI website check has a verdict. A failed check is retried once during scraping;
+if it still fails the lead stays unscored ("Website check failed — Check website again"). Lists and the lead page show
+"Waiting for the website check" instead of a number, a score saved earlier is hidden (not deleted), and the Brain /
+batch email ordering treat it as unscored. Score again refuses until then ("Check the website first…"). Reasons only
+use facts we have (rating, reviews, contacts, the website verdict, the research): never guesses like call volume.
+
 1. **During scraping:** the last step for each lead AI Lookup runs on, after the website check and AI Lookup. Up to
    `LEAD_SCORE_MAX_PER_BATCH` leads (default 100), about **half a cent a lead**, shown in the batch estimate as
    "Lead score". A batch with AI Lookup unticked gets no scores. If OpenAI is down, scraping carries on without scores.

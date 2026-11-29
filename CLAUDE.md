@@ -126,7 +126,14 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    lib/leads/lead-score.ts pure, lead-score-run.ts; ~0.5¢, LEAD_SCORE_MAX_PER_BATCH, in the estimate). Leads list Score
    column (sortable), batch table, lead page Lead score box + Score again (2-min cooldown); Score this batch on older
    batches (Cloud Run MODE=lead-score, cost shown first). Ordering only: the Brain and batch email work high scores
-   first; the score never skips or contacts a lead.
+   first; the score never skips or contacts a lead. Since 29 Nov 2026 (Meny's demo feedback, spec
+   docs/superpowers/specs/2026-11-29-brain-meny-feedback-design.md): no score until the AI website check has a verdict
+   (`scoreReady`; a failed check is retried once in scraping; lists say "Waiting for the website check"; Score again 409;
+   earlier scores hidden, `fetchLeadScores` returns `score: null, waiting`); reasons never guess (call volume etc.).
+   The Brain asks only budget (+EU/UK) before Start (cost line next to Start); channels / per day / follow-ups are chosen
+   on the plan ("How to contact them", `switchChannel`) and sent with Approve (`approveBody.settings`, clamped by
+   allowedMoves). Test mode caps each test inbox at `TEST_INBOX_DAILY_CAP` (5) emails / 24 h (`testInbox`: another
+   inbox under the cap, else automatic sends wait / hand sends refused).
    RESULTS FILL IN + DEAD LINKS (27 Nov 2026, from the Explee walkthrough, migration 080): each lead is saved as soon
    as it's checked and the batch page reloads its table every ~10 s while running; the Brain plan saves its decisions
    every 5 leads and shows them (read-only) while judging. During scraping one free request checks the contact page

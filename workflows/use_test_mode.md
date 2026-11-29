@@ -24,6 +24,10 @@ unsubscribed, EU/UK, daily limits, budget); only the recipient changes. A busine
   email bounced at a test address never marks the real address invalid.
 - **Leads used in testing count as contacted** (stage, "already emailed", forms once): live runs use fresh batches.
 - **Results:** Templates → Results and Analytics → Cost per reply leave Test mode activity out.
+- **Daily cap per test inbox** (29 Nov 2026, Meny: "you're going to kill the domain"): `TEST_INBOX_DAILY_CAP` (5) emails
+  per test address in 24 hours. When a business's usual test inbox is full its email goes to another test inbox under
+  the cap; when all are full, automatic emails wait for the next day and a hand send is refused with a plain message.
+  A QA lead whose own email is on the list isn't capped.
 - **No test contact of the kind** (no test email / phone, or `PUBLIC_BASE_URL` unset on the worker for forms) → refused
   with a plain message, never the real business.
 

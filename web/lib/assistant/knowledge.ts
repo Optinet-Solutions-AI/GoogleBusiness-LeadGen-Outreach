@@ -365,9 +365,13 @@ then sends by itself. When asked how the Brain works, give all of these parts:
   The **mic** button types what you say (Chrome voice typing, in the browser's language); press Send or Enter to send, Shift+Enter for
   a new line. The job shows "Using: …" with what it took from the files. Your jobs are under **Logs** in the same box
   (click to open); jobs that stopped or were cancelled before Approve sent nothing and aren't listed.
-- **Questions first, as choices:** the budget for the job, how it may contact them (email / contact form / AI call),
-  how many a day (10 emails, 10 contact forms, 5 calls unless you change it), follow-up emails (none unless you pick),
-  and EU/UK only when the job is there (left out unless you tick it). Press **Start**.
+- **Before the search, only the budget** (and EU/UK when the job is there), with the cost shown next to **Start**. You
+  choose how to contact the leads on the plan, after you've seen them: at the top of the plan, **How to contact them**
+  (email / contact form / AI call, how many a day: 10 emails, 10 forms, 5 calls unless you change it, and follow-up
+  emails: none unless you pick). Switching a channel off there unticks it on every lead.
+- **Lead scores wait for the website check:** a lead with a website shows "Waiting for the website check" (or "Website
+  check failed — Check website again") instead of a score until the AI has looked at its site.
+- **Test mode cap:** each test inbox gets at most 5 test emails a day; the rest wait for the next day.
 - **The plan:** after the search it judges each lead (contact or skip, which offer, which channels, one sentence of
   why). You can untick leads or channels, change an offer, tick a skipped lead back in when it can be reached, and
   **View the emails**. **Approve ticked** starts it; **Cancel job** drops it. Nothing is sent before Approve, and a

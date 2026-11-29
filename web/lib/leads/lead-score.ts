@@ -125,6 +125,7 @@ export const SCORE_INSTRUCTIONS = [
   "The score (0–100) is how likely this business is to reply to us AND buy the offer named below.",
   "Use ONLY the facts given. Never assume a fact that isn't there. A fact marked unknown lowers your confidence: keep the score nearer the middle instead of guessing.",
   "Give 2 or 3 short reasons. Each reason must name a fact from the input (for example the rating, the website check, whether an email was found).",
+  "Never guess what isn't in the facts (call volume, missed calls, revenue, staff, how busy they are).",
   "holding_back = the one thing that lowers the score most, in a few words.",
   "70–100 = very promising, 40–69 = worth a try, 0–39 = unlikely.",
 ].join("\n");

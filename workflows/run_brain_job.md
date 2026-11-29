@@ -18,15 +18,18 @@ those lists is replaced by the standard rule. Sending, timing, limits and money 
 1. **Brain** → type the job:
    - "Get me 100 plumbers in Texas and work them" (a new Google Maps search, 300 leads at most), or
    - "Work the leads from the Austin dentists batch" (an existing finished batch, no search).
-2. Answer the questions (suggested answers are preselected): **budget**, **channels** (email / contact form / AI call),
-   **how many a day** (default 10 emails, 10 forms, 5 calls), **follow-up emails** (default none), and **EU/UK** only
-   when the job is there (default out). Press **Start**.
+2. Before the search it asks only the **budget** (and **EU/UK** when the job is there, default out), with the cost
+   shown big next to **Start** ("About $0.59 for this job (it stops at your $10 budget)"). How to contact the leads is
+   chosen on the plan, after you've seen them (Meny, 27 Nov 2026: "show me the leads first").
 3. Wait for the search and the judging (the page updates by itself). **Pause** / **Cancel job** work here too:
    - while it **searches**, Pause lets the Google part finish and saves it, then nothing more is checked or spent until
      **Resume**; Cancel stops the search (it keeps what it found; nothing is contacted).
    - while it **judges**, Pause stops before the next lead (the ones judged are kept; Resume carries on and never pays
      twice for a judged lead); Cancel stops it.
-4. **Review the plan**: untick leads or channels, change an offer, tick a skipped lead back in when it can be reached,
+4. **Review the plan**: first **How to contact them** at the top: **channels** (email / contact form / AI call),
+   **how many a day** (default 10 emails, 10 forms, 5 calls) and **follow-up emails** (default none). Switching a channel
+   off unticks it on every lead; switching it back on restores the Brain's choice. Approve keeps only what's ticked.
+   Then: untick leads or channels, change an offer, tick a skipped lead back in when it can be reached,
    view the emails. **Approve ticked** starts it. Nothing is sent before that; a call only goes out for a row whose ☎
    is still ticked.
 5. It runs by itself. The job page shows emailed / forms / calls / wins, money spent of the budget, and leads that

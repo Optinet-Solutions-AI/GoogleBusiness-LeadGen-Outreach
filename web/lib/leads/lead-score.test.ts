@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCORE_NOT_READY_TEXT, WAIT_TEXT, scoreReady, bandLabel, bandOf, byScoreDesc, factsFromLead, parseScore, scoreInput, scoreWait, scrubContacts, type ScoreLead } from "./lead-score";
+import { SCORE_INSTRUCTIONS, SCORE_NOT_READY_TEXT, WAIT_TEXT, scoreReady, bandLabel, bandOf, byScoreDesc, factsFromLead, parseScore, scoreInput, scoreWait, scrubContacts, type ScoreLead } from "./lead-score";
 
 const LEAD: ScoreLead = {
   id: "L1", business_name: "A", category: "Plumber", address: "1 Main St, Austin, TX", country_code: "us", rating: 4.6, review_count: 30,
@@ -151,5 +151,11 @@ describe("scoreReady (no score for a website the AI hasn't checked, Meny 27 Nov 
 describe("Score again before the website check (29 Nov 2026)", () => {
   it("is refused with a plain reason", () => {
     expect(SCORE_NOT_READY_TEXT).toBe("Check the website first: the score needs the website check.");
+  });
+});
+
+describe("factual reasons (Meny 27 Nov 2026: 'what call volume?')", () => {
+  it("the score's instructions forbid guesses", () => {
+    expect(SCORE_INSTRUCTIONS).toContain("Never guess what isn't in the facts (call volume, missed calls, revenue, staff, how busy they are).");
   });
 });

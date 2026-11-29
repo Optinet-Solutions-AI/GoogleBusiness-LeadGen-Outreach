@@ -101,3 +101,9 @@ describe("the operator's brief (27 Nov 2026)", () => {
     expect(judgeInstructions()).toMatch(/can't add an offer or a channel/);
   });
 });
+
+describe("factual reasons (Meny 27 Nov 2026)", () => {
+  it("the judge's instructions forbid guesses", () => {
+    expect(judgeInstructions()).toContain("Never guess what isn't in the facts (call volume, missed calls, revenue, staff, how busy they are).");
+  });
+});
