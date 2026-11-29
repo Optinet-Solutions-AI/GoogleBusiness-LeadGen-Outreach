@@ -161,3 +161,28 @@ export function progressOf(rows: ViewRow[]): { leads: number; open: number; wins
     callsQueued: mine.filter((r) => r.call_state === "queued").length,
   };
 }
+
+/** A row of the plan that can be ticked: it has a way to be reached and an offer. */
+type TickRow = ViewRow & { offer?: string | null; allowed_offers?: string[] };
+const canTick = (r: TickRow) => r.allowed_channels.length > 0 && (r.allowed_offers?.length ?? 1) > 0;
+
+/**
+ * Select all / Unselect all (30 Nov 2026). On: every lead that can be contacted is ticked (a skipped one gets every
+ * channel it allows and its first offer). Off: every lead is unticked, its choices kept. Pure.
+ */
+export function selectAll(rows: TickRow[], picks: Record<string, RowPick>, on: boolean): Record<string, RowPick> {
+  const out: Record<string, RowPick> = { ...picks };
+  for (const r of rows) {
+    const p = picks[r.lead_id] ?? { approved: r.approved, channels: r.channels, offer: r.offer ?? null };
+    if (!on) out[r.lead_id] = { ...p, approved: false };
+    else if (canTick(r)) out[r.lead_id] = { ...p, approved: true, channels: p.channels.length ? p.channels : r.allowed_channels, offer: p.offer ?? r.allowed_offers?.[0] ?? null };
+    else out[r.lead_id] = { ...p, approved: false };
+  }
+  return out;
+}
+
+/** Every lead that can be ticked is ticked (false when none can). */
+export function allSelected(rows: TickRow[], picks: Record<string, RowPick>): boolean {
+  const can = rows.filter(canTick);
+  return can.length > 0 && can.every((r) => picks[r.lead_id]?.approved);
+}

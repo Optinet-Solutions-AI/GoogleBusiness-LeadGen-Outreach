@@ -1,5 +1,6 @@
 /**
- * brain/PlanTable.tsx — the Brain's plan, one row per lead: tick it, pick the offer, tick the channels, read why.
+ * brain/PlanTable.tsx — Autopilot's plan, one row per lead: tick it (or all), pick the offer, tick the channels, read
+ * the AI's analysis of the lead (its score reasons when it was analysed, and Autopilot's own reason).
  *
  * Inputs:  rows (GET /api/brain/jobs/:id), the operator's ticks, onPick; `readOnly` once the job runs (the row's
  *          progress is shown instead of the tick-boxes); `preview` while it is still judging (every row so far, its
@@ -72,12 +73,17 @@ export function PlanTable({
   onPick,
   readOnly,
   preview = false,
+  allSelected = false,
+  onSelectAll,
 }: {
   rows: TableRow[];
   picks: Record<string, RowPick>;
   onPick: (leadId: string, pick: RowPick) => void;
   readOnly: boolean;
   preview?: boolean;
+  /** The header tick-box (review step): every lead that can be contacted is ticked / unticked. */
+  allSelected?: boolean;
+  onSelectAll?: (on: boolean) => void;
 }) {
   const shown = readOnly && !preview ? rows.filter((r) => r.approved) : rows;
   const ticks = !readOnly && !preview;
@@ -86,12 +92,16 @@ export function PlanTable({
       <table className="w-full text-[12px]">
         <thead className="bg-surface-alt text-left text-[11px] uppercase tracking-wide text-ink-muted">
           <tr>
-            {ticks && <th className="px-2 py-2 w-8" />}
+            {ticks && (
+              <th className="w-8 px-2 py-2">
+                {onSelectAll && <input type="checkbox" aria-label={allSelected ? "Unselect all" : "Select all"} title={allSelected ? "Unselect all" : "Select all"} checked={allSelected} onChange={(e) => onSelectAll(e.target.checked)} />}
+              </th>
+            )}
             <th className="px-2 py-2">Business</th>
             <th className="px-2 py-2">Website</th>
             <th className="px-2 py-2">Offer</th>
-            <th className="px-2 py-2">{readOnly && !preview ? "Progress" : "Contact by"}</th>
-            <th className="px-2 py-2">Why</th>
+            <th className="px-2 py-2">{readOnly && !preview ? "Progress" : "Channels"}</th>
+            <th className="px-2 py-2">AI analysis</th>
           </tr>
         </thead>
         <tbody>
@@ -102,7 +112,7 @@ export function PlanTable({
             const prog = readOnly && !preview ? progressText(r) : null;
             const muted = preview ? r.decision === "skip" : ticks && !on;
             return (
-              <tr key={r.lead_id} className={cx("border-t border-rule align-top", muted && "bg-surface-alt/50 text-ink-muted")}>
+              <tr key={r.lead_id} className={cx("ap-row border-t border-rule align-top transition-colors", muted && "bg-surface-alt/50 text-ink-muted")}>
                 {ticks && (
                   <td className="px-2 py-2">
                     <input
@@ -126,7 +136,7 @@ export function PlanTable({
                   <Link href={`/leads/${r.lead_id}`} target="_blank" className="hover:underline">
                     {r.business_name}
                   </Link>
-                  {r.score && <ScoreChip score={r.score} className="mt-1 flex w-fit" />}
+                  {r.score && r.score.score !== null && <ScoreChip score={r.score} className="mt-1 flex w-fit" />}
                   {r.testTo && <span className="mt-1 block text-[11px] text-action">Test → {r.testTo}</span>}
                 </td>
                 <td className="px-2 py-2 whitespace-nowrap">{r.site ?? (r.verdict ? VERDICT[r.verdict] ?? r.verdict : "—")}</td>
@@ -174,8 +184,18 @@ export function PlanTable({
                     </div>
                   )}
                 </td>
-                <td className="px-2 py-2 max-w-[320px]">
-                  {r.reason}
+                <td className="max-w-[340px] px-2 py-2">
+                  {r.score && r.score.score !== null && r.score.reasons.length > 0 && (
+                    <div className="mb-1 text-ink">
+                      <ul className="list-disc space-y-0.5 pl-4">
+                        {r.score.reasons.map((x) => (
+                          <li key={x}>{x}</li>
+                        ))}
+                      </ul>
+                      {r.score.holding_back && <p className="mt-0.5 text-ink-muted">Holding back: {r.score.holding_back}</p>}
+                    </div>
+                  )}
+                  <span className={r.score && r.score.score !== null && r.score.reasons.length > 0 ? "text-ink-muted" : undefined}>{r.reason}</span>
                   {r.source === "default" && <span className="ml-1 rounded bg-surface-alt px-1 py-0.5 text-[10px] text-ink-subtle" title="The AI's answer wasn't usable (or it wasn't asked), so the standard rule was used">standard rule</span>}
                 </td>
               </tr>

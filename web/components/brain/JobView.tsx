@@ -13,21 +13,21 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Loader2, Pause, Play } from "lucide-react";
+import { ClipboardList, Loader2, Mail, Pause, PhoneCall, Play } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
-import { serviceEmail, isServiceKey } from "@/lib/email/service-templates";
 import type { JobSettings, JobStatus } from "@/lib/brain/rules";
 import type { JobSetup } from "@/lib/brain/setup";
 import { cx } from "@/lib/cx";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import type { Progress } from "@/lib/progress";
 import { releasePlan } from "@/lib/brain/send-now";
-import { approvePayload, earlyControl, switchChannel, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, stepOf, type RowPick } from "@/lib/brain/view";
+import { allSelected, approvePayload, earlyControl, selectAll, switchChannel, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, stepOf, type RowPick } from "@/lib/brain/view";
 import { Stepper } from "./Stepper";
 import { SetupCard } from "./SetupCard";
-import { PlanTable, offerLabel, type TableRow } from "./PlanTable";
+import { PlanTable, type TableRow } from "./PlanTable";
+import { InfoTip } from "@/components/ui/InfoTip";
 import { attachmentsLine, type AttachmentNote } from "@/lib/brain/attachments";
 
 interface Job {
@@ -74,69 +74,72 @@ const CHIP: Partial<Record<JobStatus, string>> = {
   failed: "border-urgent/30 bg-urgent-soft text-ink",
 };
 
-/** How to contact the leads, chosen on the plan (Meny, 27 Nov 2026: "show me the leads first"). */
-type PlanContact = Pick<JobSettings, "channels" | "perDay" | "followUps">;
+/** How to contact the leads, chosen on the plan (Meny, 27 Nov 2026: "show me the leads first"). Autopilot paces itself:
+ *  no "how many a day" boxes since 30 Nov 2026 (the job's own numbers are used). */
+type PlanContact = Pick<JobSettings, "channels" | "followUps">;
 type Ch = keyof JobSettings["channels"];
 
-function ContactPanel({ value, busy, onChange }: { value: PlanContact; busy: boolean; onChange: (v: PlanContact, changed: Ch | null) => void }) {
-  const CH: { key: Ch; label: string }[] = [
-    { key: "email", label: "Email" },
-    { key: "form", label: "Contact form on their website" },
-    { key: "call", label: "AI call (2 days later)" },
-  ];
-  const PD: { key: keyof PlanContact["perDay"]; label: string }[] = [
-    { key: "emails", label: "emails" },
-    { key: "forms", label: "contact forms" },
-    { key: "calls", label: "calls" },
-  ];
+const CHANNELS: { key: Ch; label: string; Icon: typeof Mail }[] = [
+  { key: "email", label: "Email", Icon: Mail },
+  { key: "form", label: "Contact form", Icon: ClipboardList },
+  { key: "call", label: "AI call", Icon: PhoneCall },
+];
+
+function PlanToolbar({
+  value,
+  busy,
+  all,
+  onChange,
+  onSelectAll,
+}: {
+  value: PlanContact;
+  busy: boolean;
+  all: boolean;
+  onChange: (v: PlanContact, changed: Ch | null) => void;
+  onSelectAll: (on: boolean) => void;
+}) {
   return (
-    <div className={BOX}>
-      <p className="text-[13px] font-semibold text-ink">How to contact them</p>
-      <div className="flex flex-wrap gap-4 text-[13px] text-ink">
-        {CH.map((c) => (
-          <label key={c.key} className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={value.channels[c.key]}
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-rule pt-3 text-[13px] text-ink">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Channels">
+        {CHANNELS.map(({ key, label, Icon }) => {
+          const on = value.channels[key];
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={on}
               disabled={busy}
-              onChange={(e) => onChange({ ...value, channels: { ...value.channels, [c.key]: e.target.checked } }, c.key)}
-            />
-            {c.label}
-          </label>
-        ))}
+              title={on ? `${label} is on: click to switch it off for every lead` : `${label} is off: click to bring back Autopilot's picks`}
+              onClick={() => onChange({ ...value, channels: { ...value.channels, [key]: !on } }, key)}
+              className={cx(
+                "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors",
+                on ? "border-action bg-action/10 text-action" : "border-rule text-ink-subtle line-through hover:border-rule-strong",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+              {label}
+            </button>
+          );
+        })}
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink">
-        <span className="text-[12px] font-semibold">How many a day:</span>
-        {PD.map((d) => (
-          <label key={d.key} className="flex items-center gap-1">
-            <input
-              type="number"
-              min={0}
-              max={30}
-              value={value.perDay[d.key]}
-              disabled={busy}
-              onChange={(e) => onChange({ ...value, perDay: { ...value.perDay, [d.key]: Number(e.target.value) || 0 } }, null)}
-              className="h-8 w-16 rounded-md border border-rule-strong bg-white px-2"
-            />
-            {d.label}
-          </label>
-        ))}
-      </div>
-      <label className="flex items-center gap-2 text-[13px] text-ink">
-        <span className="text-[12px] font-semibold">Follow-up emails if they don&apos;t reply:</span>
+      <label className="flex items-center gap-1.5">
+        <span className="text-[12px] font-semibold">Follow-ups</span>
         <select
           value={value.followUps}
           disabled={busy}
           onChange={(e) => onChange({ ...value, followUps: Number(e.target.value) as PlanContact["followUps"] }, null)}
-          className="h-8 rounded-md border border-rule-strong bg-white px-2"
+          className="h-7 rounded-md border border-rule-strong bg-white px-1.5 text-[12px]"
+          aria-label="Follow-up emails if they don't reply"
         >
           <option value={0}>None</option>
           <option value={1}>1 (day 4)</option>
-          <option value={2}>2 (day 4 and 8)</option>
-          <option value={3}>3 (day 4, 8 and 12)</option>
+          <option value={2}>2 (day 4, 8)</option>
+          <option value={3}>3 (day 4, 8, 12)</option>
         </select>
       </label>
-      <p className="text-[11px] text-ink-muted">Switching a channel off here unticks it on every lead below; switching it back on restores my choice.</p>
+      <button type="button" className="ml-auto text-[12px] font-semibold text-action hover:underline disabled:opacity-50" disabled={busy} onClick={() => onSelectAll(!all)}>
+        {all ? "Unselect all" : "Select all"}
+      </button>
     </div>
   );
 }
@@ -164,7 +167,7 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
         setPicks(start);
         setOriginal(start);
         const st = r.data.job.settings;
-        setContact({ channels: { ...st.channels }, perDay: { ...st.perDay }, followUps: st.followUps });
+        setContact({ channels: { ...st.channels }, followUps: st.followUps });
       }
       if (prev && prev.job.status !== r.data.job.status) onChanged();
       return r.data;
@@ -205,16 +208,10 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
 
   const totals = useMemo(() => (data ? planTotals(data.rows, picks) : null), [data, picks]);
   const progress = useMemo(() => (data ? progressOf(data.rows) : null), [data]);
-  const offersUsed = useMemo(() => {
-    if (!data) return [];
-    const keys = new Set(data.rows.filter((r) => picks[r.lead_id]?.approved).map((r) => picks[r.lead_id]?.offer ?? r.offer).filter(Boolean) as string[]);
-    return [...keys];
-  }, [data, picks]);
 
   if (error) return <p className="rounded-lg border border-urgent/30 bg-urgent-soft px-3 py-2 text-[12px] text-ink">{error}</p>;
   if (!data) return <p className="flex items-center gap-2 text-[13px] text-ink-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p>;
   const { job } = data;
-  const sample = data.rows.find((r) => picks[r.lead_id]?.approved)?.business_name ?? "the business";
 
   return (
     <section className="space-y-4" aria-label="Autopilot job">
@@ -352,58 +349,59 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
 
       {job.status === "review" && totals && (
         <>
-          {contact && (
-            <ContactPanel
-              value={contact}
-              busy={busy}
-              onChange={(next, changed) => {
-                setContact(next);
-                if (changed) setPicks((cur) => switchChannel(cur, original, changed, next.channels[changed]));
-              }}
-            />
-          )}
           <div className={BOX}>
-            <p className="text-[13px] text-ink">
-              <span className="font-semibold">My plan:</span> {totals.leads} to contact ({totals.emails} emails · {totals.forms} contact forms · {totals.calls} calls), {totals.skipped} left out.
-              Nothing is sent until you approve. A call only goes out for a row whose phone box stays ticked.
-            </p>
-            <p className="text-[11px] text-ink-muted">
-              Order per lead: day 0 the email and the contact form, day 2 the AI call, then any follow-up emails. Everything stops for a lead as soon as they reply.
-            </p>
-            {offersUsed.length > 0 && (
-              <details className="text-[12px] text-ink">
-                <summary className="cursor-pointer font-semibold text-action">View the emails</summary>
-                <div className="mt-2 space-y-3">
-                  {offersUsed.filter(isServiceKey).map((o) => {
-                    const e = serviceEmail(o, { businessName: sample });
-                    return (
-                      <div key={o} className="rounded-md border border-rule p-2">
-                        <p className="font-semibold">{offerLabel(o)}</p>
-                        <p className="text-ink-muted">Subject: {e.subject}</p>
-                        <p className="mt-1 whitespace-pre-line">{e.body}</p>
-                      </div>
-                    );
-                  })}
-                  <p className="text-[11px] text-ink-muted">Shown for {sample}; each lead gets its own details and the sender&rsquo;s name. If you kept a saved template as an offer&rsquo;s starting email, that one is sent instead.</p>
-                </div>
-              </details>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                onClick={() =>
-                  void post("/approve", "POST", { rows: approvePayload(data.rows, picks), ...(contact ? { settings: contact } : {}) }, "Approved. It runs by itself now.")
-                }
-                loading={busy}
-                disabled={busy || !totals.leads}
-              >
-                Approve ticked ({totals.leads})
-              </Button>
-              <Button variant="ghost" onClick={() => window.confirm("Cancel this mission? Nothing was sent.") && void post("/control", "POST", { action: "cancel" }, "Mission cancelled.")} disabled={busy}>
-                Cancel
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] text-ink">
+                <span>
+                  <span className="font-semibold">Plan:</span> {totals.leads} to contact ({totals.emails} emails · {totals.forms} contact forms · {totals.calls} calls), {totals.skipped} left out.
+                </span>
+                <InfoTip label="How the plan runs">
+                  <span className="block">Nothing is sent until you approve. A call only goes out for a lead whose phone box stays ticked.</span>
+                  <span className="mt-1 block">Order per lead: day 0 the email and the contact form, day 2 the AI call, then any follow-up emails. Everything stops for a lead as soon as they reply.</span>
+                  <span className="mt-1 block">
+                    Autopilot paces itself: up to {job.settings.perDay.emails} emails, {job.settings.perDay.forms} contact forms and {job.settings.perDay.calls} calls a day.
+                  </span>
+                </InfoTip>
+              </p>
+              <div className="flex flex-none items-center gap-1">
+                <Button
+                  onClick={() => void post("/approve", "POST", { rows: approvePayload(data.rows, picks), ...(contact ? { settings: contact } : {}) }, "Approved. It runs by itself now.")}
+                  loading={busy}
+                  disabled={busy || !totals.leads}
+                >
+                  Approve ({totals.leads})
+                </Button>
+                <button
+                  type="button"
+                  className={TEXT_BUTTON}
+                  disabled={busy}
+                  onClick={() => window.confirm("Cancel this mission? Nothing was sent.") && void post("/control", "POST", { action: "cancel" }, "Mission cancelled.")}
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
+            {contact && (
+              <PlanToolbar
+                value={contact}
+                busy={busy}
+                all={allSelected(data.rows, picks)}
+                onChange={(next, changed) => {
+                  setContact(next);
+                  if (changed) setPicks((cur) => switchChannel(cur, original, changed, next.channels[changed]));
+                }}
+                onSelectAll={(on) => setPicks((cur) => selectAll(data.rows, cur, on))}
+              />
+            )}
           </div>
-          <PlanTable rows={data.rows} picks={picks} onPick={(id, p) => setPicks((cur) => ({ ...cur, [id]: p }))} readOnly={false} />
+          <PlanTable
+            rows={data.rows}
+            picks={picks}
+            onPick={(id, p) => setPicks((cur) => ({ ...cur, [id]: p }))}
+            readOnly={false}
+            allSelected={allSelected(data.rows, picks)}
+            onSelectAll={(on) => setPicks((cur) => selectAll(data.rows, cur, on))}
+          />
         </>
       )}
 

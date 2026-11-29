@@ -73,6 +73,14 @@ describe("approvePlan", () => {
     expect(d.startEmails).toHaveBeenCalledWith("B1", expect.objectContaining({ dailyLimit: 7, followUps: 1 }));
   });
 
+  it("no 'how many a day' sent (30 Nov 2026): the job keeps its own pace", async () => {
+    const { d } = deps([lead("A")], [row("A")], { getJob: vi.fn(async () => job({ settings: { ...DEFAULT_SETTINGS, perDay: { emails: 4, forms: 3, calls: 2 } } })) });
+    const r = await approvePlan("J1", [pick("A")], d, { channels: { email: true, form: true, call: true }, followUps: 2 });
+    expect(r).toMatchObject({ ok: true });
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ settings: expect.objectContaining({ perDay: { emails: 4, forms: 3, calls: 2 }, followUps: 2 }) }), ["running"]);
+    expect(d.startEmails).toHaveBeenCalledWith("B1", expect.objectContaining({ dailyLimit: 4, followUps: 2 }));
+  });
+
   it("leads without an email get their contact-form day highest score first (final review)", async () => {
     const noEmail = { email: null, verification_status: null };
     const leads = [lead("A", { ...noEmail, lead_score: 30 }), lead("B", { ...noEmail, lead_score: 90 }), lead("C", { ...noEmail, lead_score: null })];

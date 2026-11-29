@@ -97,7 +97,7 @@ const defaultDeps: ApproveDeps = {
 type Final = { leadId: string; offer: ServiceKey; channels: Channel[] };
 
 /** The plan-time settings Approve may change. */
-type PlanSettings = { channels: JobSettings["channels"]; perDay: JobSettings["perDay"]; followUps: JobSettings["followUps"] };
+type PlanSettings = { channels: JobSettings["channels"]; perDay?: JobSettings["perDay"]; followUps: JobSettings["followUps"] };
 
 export async function approvePlan(
   jobId: string,
@@ -126,7 +126,8 @@ export async function approvePlan(
     // The plan's choices win (budget and EU/UK stay as chosen before the search). Clamp, never re-judge: allowedMoves
     // below drops every switched-off channel from every row.
     if (chosen) {
-      job.settings = cleanSettings({ ...job.settings, ...chosen, budgetUsd: job.settings.budgetUsd, includeEu: job.settings.includeEu });
+      // No perDay sent (30 Nov 2026: no "how many a day" boxes) = the job's own pace stays.
+      job.settings = cleanSettings({ ...job.settings, ...chosen, perDay: chosen.perDay ?? job.settings.perDay, budgetUsd: job.settings.budgetUsd, includeEu: job.settings.includeEu });
       if (!(await deps.updateJob(jobId, { settings: job.settings }, ["running"]))) return await cancelledMeanwhile();
     }
     const [rows, leads] = await Promise.all([deps.rows(jobId), deps.loadLeads(job.batch_id)]);

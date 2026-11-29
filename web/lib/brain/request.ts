@@ -30,7 +30,8 @@ export const approveBody = z.object({
   settings: z
     .object({
       channels: z.object({ email: z.boolean(), form: z.boolean(), call: z.boolean() }),
-      perDay: z.object({ emails: z.number(), forms: z.number(), calls: z.number() }),
+      // Not sent since 30 Nov 2026 (Autopilot paces itself: the job's own numbers stay); accepted from an open old tab.
+      perDay: z.object({ emails: z.number(), forms: z.number(), calls: z.number() }).optional(),
       followUps: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
     })
     .optional(),

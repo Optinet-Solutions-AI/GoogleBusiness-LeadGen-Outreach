@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLOW, stepOf, approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
+import { FLOW, stepOf, selectAll, allSelected, approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
 import type { JobStatus } from "./rules";
 
 const job = (status: JobStatus, over: Partial<ViewJob> = {}): ViewJob => ({ status, notice: null, spent_usd: 3.1, settings: { budgetUsd: 20 }, ...over });
@@ -131,5 +131,30 @@ describe("the flow's step (30 Nov 2026)", () => {
     expect(stepOf("planning")).toBe(2);
     expect(stepOf("review")).toBe(3);
     for (const s of ["running", "paused", "done", "cancelled", "failed"] as const) expect(stepOf(s)).toBe(4);
+  });
+});
+
+describe("select all / unselect all (30 Nov 2026)", () => {
+  const offers = { allowed_offers: ["website_build", "seo"] };
+  const rows = [
+    { ...row("A"), ...offers },
+    { ...row("B", { decision: "skip", approved: false, channels: [], offer: null }), ...offers },
+    { ...row("C", { decision: "skip", approved: false, channels: [], allowed_channels: [], offer: null }), allowed_offers: [] },
+  ];
+  it("select all ticks every lead that can be contacted, with what it allows", () => {
+    const p = selectAll(rows, initialPicks(rows), true);
+    expect(p.A).toEqual({ approved: true, channels: ["email", "form", "call"], offer: "website_build" });
+    expect(p.B).toEqual({ approved: true, channels: ["email", "form", "call"], offer: "website_build" });
+    expect(p.C.approved).toBe(false);
+  });
+  it("unselect all unticks every lead and keeps its choices", () => {
+    const p = selectAll(rows, initialPicks(rows), false);
+    expect(p.A).toEqual({ approved: false, channels: ["email", "form", "call"], offer: "website_build" });
+    expect(p.B.approved).toBe(false);
+  });
+  it("knows when everything that can be ticked is ticked", () => {
+    expect(allSelected(rows, initialPicks(rows))).toBe(false);
+    expect(allSelected(rows, selectAll(rows, initialPicks(rows), true))).toBe(true);
+    expect(allSelected([rows[2]], initialPicks([rows[2]]))).toBe(false);
   });
 });
