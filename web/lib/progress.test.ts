@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { BATCH_STEPS, BRAIN_STEPS, brainProgress, progressAt, ProgressWriter, type Progress } from "./progress";
+import { BATCH_STEPS, BRAIN_STEPS, brainProgress, clockText, searchLine, progressAt, ProgressWriter, type Progress } from "./progress";
 
 const NOW = new Date("2026-11-27T10:00:00Z");
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -121,5 +121,21 @@ describe("Autopilot names (30 Nov 2026)", () => {
   });
   it("a search that hasn't reported yet says it is starting up", () => {
     expect(brainProgress("searching", null, null, NOW)?.line).toBe("starting up…");
+  });
+});
+
+describe("the search line (30 Nov 2026: it must never look stuck)", () => {
+  it("says how many it has found so far", () => {
+    expect(searchLine(23)).toBe("searching Google Maps… 23 found so far");
+    expect(searchLine(1)).toBe("searching Google Maps… 1 found so far");
+  });
+  it("before the first result it just says it is searching", () => {
+    expect(searchLine(0)).toBe("searching Google Maps…");
+  });
+  it("the clock reads minutes and seconds", () => {
+    expect(clockText(0)).toBe("0:00");
+    expect(clockText(65_000)).toBe("1:05");
+    expect(clockText(-5)).toBe("0:00");
+    expect(clockText(3_725_000)).toBe("62:05");
   });
 });

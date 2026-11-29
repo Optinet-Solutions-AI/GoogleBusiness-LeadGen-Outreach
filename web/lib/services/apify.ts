@@ -82,6 +82,8 @@ export async function searchGoogleMaps(opts: {
   limit?: number;
   language?: string;
   region?: string;
+  /** Called after each poll with how many places the run has found so far (the live "23 found so far" line). */
+  onFound?: (found: number) => void;
   /** Checked each poll; true = abort the run and return what it found so far. */
   shouldStop?: () => boolean;
 }): Promise<NormalizedLead[]> {
@@ -138,6 +140,16 @@ export async function searchGoogleMaps(opts: {
       if (s.ok) status = ((await s.json()) as { data?: { status?: string } }).data?.status ?? status;
     } catch {
       /* transient — keep polling */
+    }
+    // How many it has found so far, for the live line (a free read of the dataset's own counter; a miss is ignored).
+    if (opts.onFound) {
+      try {
+        const d = await fetch(`${BASE_URL}/datasets/${datasetId}?token=${env.APIFY_TOKEN}`);
+        const n = d.ok ? ((await d.json()) as { data?: { itemCount?: number } }).data?.itemCount : undefined;
+        if (typeof n === "number" && n >= 0) opts.onFound(n);
+      } catch {
+        /* progress is a nicety */
+      }
     }
   }
   if (!stopped && (status === "FAILED" || status === "ABORTED")) {

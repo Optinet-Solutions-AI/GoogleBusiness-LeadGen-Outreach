@@ -151,3 +151,14 @@ export class ProgressWriter {
       });
   }
 }
+
+/** The live line while the search itself runs (30 Nov 2026: it used to sit on "starting the search" for minutes). */
+export function searchLine(found: number): string {
+  return found > 0 ? `searching Google Maps… ${found} found so far` : "searching Google Maps…";
+}
+
+/** A running clock: "1:05" (minutes:seconds; never negative). */
+export function clockText(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}

@@ -50,18 +50,21 @@ export const GET = withApi(async (_req, { params }) => {
     let missing = !("progress" in (job as object));
     let batchProgress: Progress | null = null;
     let batchStatus: string | null = null;
+    // When the work started, for the running clock: a search / list batch is made at Start.
+    let workingSince: string | null = null;
     if (job.status === "searching" && job.batch_id && !missing) {
-      const { data, error } = await getDb().from("batches").select("progress,status").eq("id", job.batch_id).maybeSingle();
+      const { data, error } = await getDb().from("batches").select("progress,status,created_at").eq("id", job.batch_id).maybeSingle();
       if (error) missing = /progress/.test(error.message);
-      const b = data as { progress?: Progress | null; status?: string | null } | null;
+      const b = data as { progress?: Progress | null; status?: string | null; created_at?: string | null } | null;
       batchProgress = (b?.progress ?? null) as Progress | null;
       batchStatus = b?.status ?? null;
+      workingSince = b?.created_at ?? null;
     }
     const own = ((job as unknown as { progress?: Progress | null }).progress ?? null) as Progress | null;
     const progress = brainProgress(job.status, batchProgress, own, new Date(), { batchStatus, missing });
     // Test mode on: the plan says every send goes to the test list (28 Nov 2026).
     const testMode = (await getTestMode().catch(() => ({ on: true }))).on;
-    return ok({ ...(await jobAsk(job)), rows, progress, testMode, testCap: env.TEST_INBOX_DAILY_CAP });
+    return ok({ ...(await jobAsk(job)), rows, progress, workingSince, testMode, testCap: env.TEST_INBOX_DAILY_CAP });
   } catch (err) {
     if (missing074(err)) return fail(MISSING_074, 503);
     throw err;

@@ -45,6 +45,7 @@ import { searchTripAdvisor, TRIPADVISOR_TYPES, type TripAdvisorType } from "../s
 import { robotCapUsd } from "../pricing";
 import { PLATFORM_LABEL } from "../review-sites";
 import { chunk, splitRefound } from "./refound";
+import { searchLine } from "../progress";
 import { BatchSettingsSchema, batchAiCap, batchSiteCap, batchScoreCap, batchTimeBudgetMs, stopsNewRowsAtBudget } from "../batch-settings";
 import { isWrongCountryLead, isWrongState, addressState } from "../geo-check";
 import type { NormalizedLead, WebsiteKind } from "../services/types";
@@ -205,7 +206,7 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
   if (batch.scraper === "apify") {
     // Cancel aborts the paid run; Pause lets the scrape finish and holds before enrichment.
     // An "Any" batch is still ONE actor run (searchStringsArray), so it costs the same per lead.
-    raw = await apify.searchGoogleMaps({ query, queries: isAny ? anyQueries : undefined, limit, region, shouldStop: () => ctl?.stopRequested() === "cancel" });
+    raw = await apify.searchGoogleMaps({ query, queries: isAny ? anyQueries : undefined, limit, region, shouldStop: () => ctl?.stopRequested() === "cancel", onFound: (n) => ctl?.report?.("search", searchLine(n)) });
   } else if (batch.scraper === "outscraper" || batch.scraper === "google_places") {
     // One search per niche, each with its share of the limit.
     const qs = isAny ? anyQueries : [query];
