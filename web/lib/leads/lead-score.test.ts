@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCORE_INSTRUCTIONS, SCORE_NOT_READY_TEXT, WAIT_TEXT, scoreReady, bandLabel, bandOf, byScoreDesc, factsFromLead, parseScore, scoreInput, scoreWait, scrubContacts, type ScoreLead } from "./lead-score";
+import { SCORE_INSTRUCTIONS, SCORE_NOT_READY_TEXT, websiteCheckFailed, WAIT_TEXT, scoreReady, bandLabel, bandOf, byScoreDesc, factsFromLead, parseScore, scoreInput, scoreWait, scrubContacts, type ScoreLead } from "./lead-score";
 
 const LEAD: ScoreLead = {
   id: "L1", business_name: "A", category: "Plumber", address: "1 Main St, Austin, TX", country_code: "us", rating: 4.6, review_count: 30,
@@ -157,5 +157,18 @@ describe("Score again before the website check (29 Nov 2026)", () => {
 describe("factual reasons (Meny 27 Nov 2026: 'what call volume?')", () => {
   it("the score's instructions forbid guesses", () => {
     expect(SCORE_INSTRUCTIONS).toContain("Never guess what isn't in the facts (call volume, missed calls, revenue, staff, how busy they are).");
+  });
+});
+
+describe("review fixes (29 Nov 2026)", () => {
+  it("closing / exhibitor / review-site leads never get a website check, so they're always ready to score", () => {
+    expect(scoreReady({ website_kind: "real", website_url: "https://acme.com", website_review: null, signal_type: "closure" })).toEqual({ ready: true });
+    expect(scoreReady({ website_kind: "real", website_url: "https://acme.com", website_review: null, signal_type: "exhibitor" })).toEqual({ ready: true });
+  });
+  it("a check that never got a verdict is saved as failed, so the lead says so instead of waiting forever", () => {
+    const r = websiteCheckFailed("didnt_load", "2026-11-29T10:00:00Z");
+    expect(r).toEqual({ error: "Their website didn't load (or the AI check failed), so it couldn't be checked. Check website again.", checked_at: "2026-11-29T10:00:00Z" });
+    expect(scoreReady({ website_kind: "real", website_url: "https://joes.com", website_review: r })).toEqual({ ready: false, why: "failed" });
+    expect(websiteCheckFailed("not_run", "2026-11-29T10:00:00Z").error).toBe("The AI website check didn't run this time (its limit was reached or the AI was unavailable). Check website again.");
   });
 });

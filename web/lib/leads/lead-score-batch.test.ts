@@ -70,3 +70,11 @@ describe("claimBatchScoring (review fix: atomic, fails closed)", () => {
     expect(await claimBatchScoring("B", NOW, { insert: async () => { throw new Error("db down"); }, takeOver: async () => true })).toEqual({ ok: false });
   });
 });
+
+describe("Score this batch past leads waiting for their website check (review fix, 29 Nov 2026)", () => {
+  it("asks for more rows than the cap, so waiting leads can't crowd out ready ones", async () => {
+    const load = vi.fn(async () => []);
+    await scoreBatch("B", { cap: 5, load, score: async () => null, save: async () => undefined });
+    expect((load.mock.calls[0] as unknown[])[1]).toBeGreaterThanOrEqual(500);
+  });
+});

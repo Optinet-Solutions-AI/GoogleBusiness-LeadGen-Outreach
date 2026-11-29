@@ -53,7 +53,7 @@ import { reviewWebsite } from "../services/website-review";
 import { reviewFields, type WebsiteReview } from "../leads/website-review";
 import { SCORE_COLS, scoreFields, scoreLead } from "../leads/lead-score-run";
 import { checkLink } from "../services/link-check";
-import { scoreReady, type ScoreLead } from "../leads/lead-score";
+import { scoreReady, websiteCheckFailed, type ScoreLead } from "../leads/lead-score";
 import { BrainError } from "../services/openai-brain";
 import { findCompanyWebsite, findWebsitePhone } from "../services/company-website";
 import { findWebsiteContacts, findWebsiteEmail } from "../services/website-email";
@@ -799,7 +799,9 @@ async function enrichOne(
       row.audited_at = new Date().toISOString();
       // OpenAI looks at the homepage and decides No / Old / Good website (25 Nov 2026). Skipped for a parked or dead
       // site (the free check already knows); a failure keeps the free check's result.
+      let tried = false;
       if (site.left > 0 && Date.now() < site.until && !audit.parked && audit.reachability !== "dead") {
+        tried = true;
         site.left -= 1;
         // A check that comes back without a verdict (their site didn't load / the AI failed) is tried once more: the
         // lead score waits for it (Meny, 27 Nov 2026: no score for a website the AI hasn't seen).
@@ -832,6 +834,12 @@ async function enrichOne(
             log.warn({ err: String(err).slice(0, 200), attempt }, "stage_1.website_review_failed");
           }
         }
+      }
+      // No verdict (both tries failed, a parked / dead site, the limit reached or the AI down): saved as a failed check,
+      // so the lead says "Website check failed — Check website again" instead of waiting forever (review fix).
+      if (!(row.website_review as { verdict?: string | null } | null | undefined)?.verdict) {
+        const dead = audit.parked || audit.reachability === "dead";
+        row.website_review = websiteCheckFailed(dead || tried ? "didnt_load" : "not_run", new Date().toISOString());
       }
     } catch (err) {
       log.warn({ err: String(err).slice(0, 200) }, "stage_1.audit_failed");

@@ -20,8 +20,9 @@ type Row = {
   website_kind?: string | null;
   website_url?: string | null;
   website_review?: { verdict?: string | null; error?: string | null } | null;
+  signal_type?: string | null;
 };
-const COLS = "id,lead_score,lead_score_detail,website_kind,website_url,website_review";
+const COLS = "id,lead_score,lead_score_detail,website_kind,website_url,website_review,signal_type";
 
 export async function fetchLeadScores(scope: { batchId: string } | { ids: string[] }): Promise<Map<string, ScoreSummary>> {
   const out = new Map<string, ScoreSummary>();

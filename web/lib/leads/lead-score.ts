@@ -39,6 +39,20 @@ export interface ScoreSummary {
 
 export type ScoreWait = "check" | "failed";
 
+/**
+ * What scraping saves when a lead's website check ends without a verdict (review fix, 29 Nov 2026): the lead then says
+ * "Website check failed — Check website again" instead of waiting forever. Same shape "Check website again" writes.
+ */
+export function websiteCheckFailed(why: "didnt_load" | "not_run", at: string): { error: string; checked_at: string } {
+  return {
+    error:
+      why === "didnt_load"
+        ? "Their website didn't load (or the AI check failed), so it couldn't be checked. Check website again."
+        : "The AI website check didn't run this time (its limit was reached or the AI was unavailable). Check website again.",
+    checked_at: at,
+  };
+}
+
 /** Score again before the website check (29 Nov 2026). */
 export const SCORE_NOT_READY_TEXT = "Check the website first: the score needs the website check.";
 
@@ -57,7 +71,10 @@ export function scoreReady(l: {
   website_kind?: string | null;
   website_url?: string | null;
   website_review?: { verdict?: string | null; error?: string | null } | null;
+  /** Closing / exhibitor / review-site leads never get a website check (review fix): always ready. */
+  signal_type?: string | null;
 }): { ready: true } | { ready: false; why: ScoreWait } {
+  if (l.signal_type) return { ready: true };
   if (l.website_kind !== "real" || !l.website_url) return { ready: true };
   if (l.website_review?.verdict) return { ready: true };
   return { ready: false, why: l.website_review?.error ? "failed" : "check" };

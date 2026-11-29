@@ -106,7 +106,8 @@ export async function scoreBatch(batchId: string, deps: Deps = {}): Promise<{ sc
   const now = deps.now ?? Date.now;
   const until = now() + BUDGET_MS;
   // Only leads whose website the AI has checked (or that have none): no score for an unchecked site (29 Nov 2026).
-  const queue = (await (deps.load ?? loadUnscored)(batchId, cap)).filter((l) => scoreReady(l).ready).slice(0, cap);
+  // Read well past the cap: leads still waiting for their website check are skipped, and must not crowd out ready ones.
+  const queue = (await (deps.load ?? loadUnscored)(batchId, Math.max(cap * 5, 500))).filter((l) => scoreReady(l).ready).slice(0, cap);
   const score = deps.score ?? ((l: ScoreLead) => scoreLead(l));
   const save = deps.save ?? saveScore;
   const out = { scored: 0, failed: 0, usd: 0 };
