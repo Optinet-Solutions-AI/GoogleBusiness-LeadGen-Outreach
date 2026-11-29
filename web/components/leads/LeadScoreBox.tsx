@@ -15,9 +15,9 @@ import { useRouter } from "next/navigation";
 import { Gauge } from "lucide-react";
 import { ScoreChip } from "@/components/leads/ScoreChip";
 import { relativeTime } from "@/lib/format";
-import type { LeadScore } from "@/lib/leads/lead-score";
+import { WAIT_TEXT, type LeadScore, type ScoreWait } from "@/lib/leads/lead-score";
 
-export function LeadScoreBox({ leadId, score }: { leadId: string; score: LeadScore | null }) {
+export function LeadScoreBox({ leadId, score, waiting }: { leadId: string; score: LeadScore | null; waiting?: ScoreWait | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -41,9 +41,11 @@ export function LeadScoreBox({ leadId, score }: { leadId: string; score: LeadSco
     <section className="bg-surface border border-rule rounded-lg p-4 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="eyebrow">Lead score</p>
-        {score && <ScoreChip score={score} />}
+        {score && !waiting && <ScoreChip score={score} />}
       </div>
-      {score ? (
+      {waiting ? (
+        <p className="text-[13px] text-ink-muted">{WAIT_TEXT[waiting]}. The score needs the AI&apos;s look at their website first.</p>
+      ) : score ? (
         <>
           <p className="text-[12px] text-ink-muted">How likely they are to reply and buy what we&apos;d offer them.</p>
           <ul className="text-[13px] text-ink list-disc pl-4 space-y-0.5">

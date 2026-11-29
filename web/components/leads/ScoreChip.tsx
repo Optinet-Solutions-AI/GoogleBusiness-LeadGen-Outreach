@@ -8,7 +8,7 @@
  * Dumb.
  */
 import { cx } from "@/lib/cx";
-import { bandLabel, type ScoreBand, type ScoreSummary } from "@/lib/leads/lead-score";
+import { WAIT_TEXT, bandLabel, type ScoreBand, type ScoreSummary } from "@/lib/leads/lead-score";
 
 const TONE: Record<ScoreBand, string> = {
   hot: "bg-positive-soft text-positive",
@@ -23,6 +23,9 @@ export function scoreTitle(s: ScoreSummary): string {
 
 export function ScoreChip({ score, className }: { score: ScoreSummary | null | undefined; className?: string }) {
   if (!score) return <span className={cx("text-ink-subtle text-[13px]", className)}>—</span>;
+  // No number until the AI has checked their website (Meny, 27 Nov 2026).
+  if (score.score === null || !score.band)
+    return <span className={cx("text-[11px] text-ink-subtle whitespace-nowrap", className)}>{score.waiting ? WAIT_TEXT[score.waiting] : "—"}</span>;
   return (
     <span
       title={scoreTitle(score)}

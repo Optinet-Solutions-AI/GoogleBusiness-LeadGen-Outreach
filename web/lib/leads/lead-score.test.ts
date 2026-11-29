@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandLabel, bandOf, byScoreDesc, factsFromLead, parseScore, scoreInput, scoreWait, scrubContacts, type ScoreLead } from "./lead-score";
+import { WAIT_TEXT, scoreReady, bandLabel, bandOf, byScoreDesc, factsFromLead, parseScore, scoreInput, scoreWait, scrubContacts, type ScoreLead } from "./lead-score";
 
 const LEAD: ScoreLead = {
   id: "L1", business_name: "A", category: "Plumber", address: "1 Main St, Austin, TX", country_code: "us", rating: 4.6, review_count: 30,
@@ -132,5 +132,18 @@ describe("address trimming (review fix)", () => {
   it("keeps a 3-part address whole and the last three parts of a longer one", () => {
     expect(factsFromLead({ ...BASE, address: "Austin, TX 78701, USA" }).place).toBe("Austin, TX 78701, USA");
     expect(factsFromLead({ ...BASE, address: "Suite 4, 123 Main St, Austin, TX, USA" }).place).toBe("Austin, TX, USA");
+  });
+});
+
+describe("scoreReady (no score for a website the AI hasn't checked, Meny 27 Nov 2026)", () => {
+  it("a lead with no real website is ready; a real website needs the AI check's verdict", () => {
+    expect(scoreReady({ website_kind: "facebook", website_url: "https://facebook.com/x", website_review: null })).toEqual({ ready: true });
+    expect(scoreReady({ website_kind: "real", website_url: null, website_review: null })).toEqual({ ready: true });
+    expect(scoreReady({ website_kind: "real", website_url: "https://joes.com", website_review: { verdict: "old_website" } })).toEqual({ ready: true });
+    expect(scoreReady({ website_kind: "real", website_url: "https://joes.com", website_review: { error: "Their website didn't load" } })).toEqual({ ready: false, why: "failed" });
+    expect(scoreReady({ website_kind: "real", website_url: "https://joes.com", website_review: null })).toEqual({ ready: false, why: "check" });
+  });
+  it("what the lists say instead of a number", () => {
+    expect(WAIT_TEXT).toEqual({ check: "Waiting for the website check", failed: "Website check failed — Check website again" });
   });
 });

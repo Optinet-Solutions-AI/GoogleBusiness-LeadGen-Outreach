@@ -29,10 +29,35 @@ export interface LeadScore {
 
 /** What the lists show: the number, its band and why. */
 export interface ScoreSummary {
-  score: number;
-  band: ScoreBand;
+  /** null = not shown: the lead's website hasn't been checked by the AI yet (`waiting` says which). */
+  score: number | null;
+  band: ScoreBand | null;
+  waiting?: ScoreWait;
   reasons: string[];
   holding_back: string;
+}
+
+export type ScoreWait = "check" | "failed";
+
+/** What the lists and the lead page say instead of a number (Meny, 27 Nov 2026). */
+export const WAIT_TEXT: Record<ScoreWait, string> = {
+  check: "Waiting for the website check",
+  failed: "Website check failed — Check website again",
+};
+
+/**
+ * Can this lead be scored / its score be shown? (Meny, 27 Nov 2026: "ugly website but you still gave him a good
+ * score".) No real website → yes (nothing to check). A real website → only once the AI website check has a verdict; an
+ * error without a verdict = the check failed. Pure.
+ */
+export function scoreReady(l: {
+  website_kind?: string | null;
+  website_url?: string | null;
+  website_review?: { verdict?: string | null; error?: string | null } | null;
+}): { ready: true } | { ready: false; why: ScoreWait } {
+  if (l.website_kind !== "real" || !l.website_url) return { ready: true };
+  if (l.website_review?.verdict) return { ready: true };
+  return { ready: false, why: l.website_review?.error ? "failed" : "check" };
 }
 
 /** The lead fields scoring reads (SCORE_LEAD_COLS in lead-score-run.ts selects exactly these). */

@@ -33,6 +33,7 @@ import { isSocialKind, socialLabel } from "@/lib/social";
 import { WebsiteCheckButton } from "@/components/leads/WebsiteCheckButton";
 import type { LinkChecks } from "@/lib/leads/link-check";
 import { LeadScoreBox } from "@/components/leads/LeadScoreBox";
+import { scoreReady } from "@/lib/leads/lead-score";
 import type { LeadScore } from "@/lib/leads/lead-score";
 import { checkRows, PITCH_LABEL, VERDICT_LABEL, type WebsiteReview } from "@/lib/leads/website-review";
 import { OutreachLogTable, type OutreachEvent } from "@/components/OutreachLogTable";
@@ -314,7 +315,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
           />
           {/* Website verdict sits above Brand Brain; closure / exhibitor leads have no website to judge. */}
           {!isSignal && <WebsiteVerdictCard lead={lead as LeadWithSignal} review={websiteReview} />}
-          <LeadScoreBox leadId={lead.id} score={leadScore} />
+          <LeadScoreBox leadId={lead.id} score={leadScore} waiting={(() => { const r = scoreReady({ website_kind: lead.website_kind, website_url: lead.website_url, website_review: websiteReview as { verdict?: string | null; error?: string | null } | null }); return r.ready ? null : r.why; })()} />
           <section className="bg-surface border border-rule rounded-lg p-4">
             <p className="eyebrow mb-2">Brand Brain</p>
             <p className="text-[12px] text-ink-muted mb-3">
