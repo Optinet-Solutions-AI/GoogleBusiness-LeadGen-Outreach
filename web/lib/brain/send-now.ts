@@ -34,7 +34,19 @@ export function releasePlan(rows: ReleaseRow[], now: Date, testMode: boolean): {
   return out;
 }
 
-export function releasedForm(row: { first_touch_at: string | null }, sendNowAt: string | null | undefined): boolean {
+/** How long a "Send now" press skips the sending window (review fix, 29 Nov 2026): anything still waiting after it
+ *  (a daily limit, a mailbox cap) goes back to the normal window instead of going out at night. */
+export const SEND_NOW_GRACE_MS = 60 * 60_000;
+
+/** True while `now` is within the hour after the Send now press at `until`. */
+export function skipWindowActive(until: string | null | undefined, now: Date): boolean {
+  if (!until) return false;
+  const t = Date.parse(until);
+  if (!Number.isFinite(t)) return false;
+  return now.getTime() >= t && now.getTime() - t <= SEND_NOW_GRACE_MS;
+}
+
+export function releasedForm(row: { first_touch_at: string | null }, sendNowAt: string | null | undefined, now: Date = new Date()): boolean {
   if (!row.first_touch_at || !sendNowAt) return false;
-  return Date.parse(row.first_touch_at) <= Date.parse(sendNowAt);
+  return Date.parse(row.first_touch_at) <= Date.parse(sendNowAt) && skipWindowActive(sendNowAt, now);
 }

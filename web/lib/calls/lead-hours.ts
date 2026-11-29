@@ -26,6 +26,15 @@ const US_STATE_TZ: Record<string, string> = {
   WY: "America/Denver", PR: "America/Puerto_Rico",
 };
 
+/** The zones a lead must be open in: a US lead with no state in its address must be open on both coasts. */
+function leadZones(l: { address?: string | null; country_code?: string | null }): string[] {
+  const cc = (l.country_code ?? "").toLowerCase();
+  if ((cc === "us" || cc === "") && !(addressState(l.address) && US_STATE_TZ[addressState(l.address)!])) {
+    if (cc === "us") return ["America/New_York", "America/Los_Angeles"];
+  }
+  return [leadTimezone(l)];
+}
+
 export function leadTimezone(l: { address?: string | null; country_code?: string | null }): string {
   const cc = (l.country_code ?? "").toLowerCase();
   if (cc === "us" || cc === "") {
@@ -52,11 +61,12 @@ const QUARTER = 15 * 60_000;
 
 /** Is it calling time for this lead now? When not, the next quarter hour that is (within 8 days). */
 export function callOpen(l: { address?: string | null; country_code?: string | null }, now: Date, hours: { start: number; end: number }): { open: true } | { open: false; nextAt: string } {
-  const tz = leadTimezone(l);
-  if (openAt(now, tz, hours)) return { open: true };
+  const zones = leadZones(l);
+  const open = (at: Date) => zones.every((tz) => openAt(at, tz, hours));
+  if (open(now)) return { open: true };
   let t = Math.ceil(now.getTime() / QUARTER) * QUARTER;
   for (let i = 0; i < 8 * 96; i++, t += QUARTER) {
-    if (openAt(new Date(t), tz, hours)) return { open: false, nextAt: new Date(t).toISOString() };
+    if (open(new Date(t))) return { open: false, nextAt: new Date(t).toISOString() };
   }
   return { open: false, nextAt: new Date(now.getTime() + 86_400_000).toISOString() };
 }

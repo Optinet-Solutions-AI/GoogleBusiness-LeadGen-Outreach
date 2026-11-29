@@ -43,7 +43,9 @@ export function addressCountry(address: string | null | undefined): string | nul
 
 /** The US state an address ends in ("…, Houston, TX 77043" → "TX"), or null. Pure. */
 export function addressState(address: string | null | undefined): string | null {
-  return (address ?? "").trim().match(/,\s*(?:[^,]*\s)?([A-Z]{2})\s+\d{5}(?:-\d{4})?\s*$/)?.[1] ?? null;
+  // Also without a zip, and with ", USA" / ", United States" / ", US" at the end (review fix, 29 Nov 2026).
+  const s = (address ?? "").trim().replace(/,\s*(?:USA|US|United States(?: of America)?)\.?\s*$/i, "");
+  return s.match(/,\s*(?:[^,]*\s)?([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?\s*$/)?.[1] ?? null;
 }
 
 /**

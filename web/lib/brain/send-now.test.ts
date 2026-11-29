@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { releasePlan, releasedForm } from "./send-now";
+import { releasePlan, releasedForm, skipWindowActive } from "./send-now";
 
 const NOW = new Date("2026-11-29T16:00:00Z");
 const row = (id: string, over: Record<string, unknown> = {}) => ({
@@ -43,5 +43,17 @@ describe("releasedForm", () => {
     expect(releasedForm({ first_touch_at: "2026-11-29T16:00:00Z" }, "2026-11-29T16:00:00Z")).toBe(true);
     expect(releasedForm({ first_touch_at: "2026-11-30T08:20:00Z" }, "2026-11-29T16:00:00Z")).toBe(false);
     expect(releasedForm({ first_touch_at: "2026-11-29T16:00:00Z" }, null)).toBe(false);
+  });
+});
+
+describe("Send now wears off after an hour (review fix, 29 Nov 2026)", () => {
+  it("a release skips the window only within the hour after the press", () => {
+    expect(skipWindowActive("2026-11-29T16:00:00Z", new Date("2026-11-29T16:40:00Z"))).toBe(true);
+    expect(skipWindowActive("2026-11-29T16:00:00Z", new Date("2026-11-29T17:30:00Z"))).toBe(false);
+    expect(skipWindowActive(null, new Date("2026-11-29T16:40:00Z"))).toBe(false);
+  });
+  it("a form left over the next day goes back to the sending window", () => {
+    expect(releasedForm({ first_touch_at: "2026-11-29T16:00:00Z" }, "2026-11-29T16:00:00Z", new Date("2026-11-30T03:00:00Z"))).toBe(false);
+    expect(releasedForm({ first_touch_at: "2026-11-29T16:00:00Z" }, "2026-11-29T16:00:00Z", new Date("2026-11-29T16:20:00Z"))).toBe(true);
   });
 });

@@ -31,6 +31,7 @@ import { resolveLanguageCode, languageName, translateOutreachEmail } from "../se
 import { pickSender } from "../campaigns/sender-rotation";
 import { buildCampaignConfig } from "../campaigns/lead-campaign-config";
 import { nextSlot, isWithinWindow, type SendWindow } from "../campaigns/send-window";
+import { skipWindowActive } from "../brain/send-now";
 import { campaignTimezone } from "../call-hours";
 import { verifyLead } from "../verify/verify-lead";
 import type { EmailUsed } from "../email/email-results";
@@ -360,7 +361,7 @@ export interface EnrollResult {
  * A batch email ("Email this batch", lib/campaigns/batch-email.ts, 24 Nov 2026) adds to each step its campaign_id,
  * and to step 1 the campaign's daily_limit and which email it is (used, for the Templates page Results).
  */
-export type LeadCopy = Record<string, { subject: string; body: string; campaign_id?: string; daily_limit?: number; used?: EmailUsed; ignore_window?: boolean }>;
+export type LeadCopy = Record<string, { subject: string; body: string; campaign_id?: string; daily_limit?: number; used?: EmailUsed; ignore_window?: boolean; released_at?: string }>;
 type PlanCopyStep = LeadCopy[string];
 
 /** What a send from a written plan adds to its email_sent event (scoreboard + campaign). Pure. */
@@ -703,8 +704,10 @@ export async function runSequenceTick(opts?: { limit?: number }): Promise<TickSu
 
     // Window gate: hold if we're outside the campaign's allowed day/hour window.
     // Applies to step 1 (first send) and corrects any drift on later steps.
-    // "Send now" (29 Nov 2026) marks a first email to go regardless of the window: everything else below still applies.
-    if (!planned?.ignore_window && !isWithinWindow(new Date(), slot.window)) {
+    // "Send now" (29 Nov 2026) marks a first email to go regardless of the window for an hour after the press (held
+    // longer by a cap → back to the window): everything else below still applies.
+    const released = !!planned?.ignore_window && skipWindowActive(planned.released_at, new Date());
+    if (!released && !isWithinWindow(new Date(), slot.window)) {
       const nextAt = nextSlot({
         after: new Date(),
         window: slot.window,

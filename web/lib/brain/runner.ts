@@ -285,7 +285,7 @@ async function runJob(job: BrainJob, now: number, deps: RunnerDeps, state: { for
     const dueAll = open.filter((r) => formDue(r, now));
     // Outside the sending window only the forms "Send now" released go (29 Nov 2026).
     const windowOpen = dueAll.length ? await deps.inWindow(job.batch_id, now) : false;
-    const due = windowOpen ? dueAll : dueAll.filter((r) => releasedForm(r, job.settings.sendNowAt));
+    const due = windowOpen ? dueAll : dueAll.filter((r) => releasedForm(r, job.settings.sendNowAt, new Date(now)));
     if (due.length) {
       let today = await deps.formsToday(job.id);
       let spent = job.spent_usd;

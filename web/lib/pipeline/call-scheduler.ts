@@ -248,8 +248,9 @@ async function claimNext(campaignId: string | undefined, summary: CallTickSummar
     }
 
     // Our own calling hours (29 Nov 2026: Voizo dials our shadow calls 24/7): live, only Mon–Fri in the lead's local
-    // business hours; outside them the call waits for the next open time. Test mode: any time (it rings a tester).
-    if (!testMode.on) {
+    // business hours; outside them the call waits for the next open time. Test mode, or a typed test number: any time
+    // (it rings a tester).
+    if (!testMode.on && !testPhone) {
       const hours = callOpen(lead as { address?: string | null; country_code?: string | null }, now, { start: env.CALL_START_HOUR, end: env.CALL_END_HOUR });
       if (!hours.open) {
         await db.from("campaign_leads").update({ next_call_at: hours.nextAt }).eq("campaign_id", member.campaign_id).eq("lead_id", member.lead_id);
