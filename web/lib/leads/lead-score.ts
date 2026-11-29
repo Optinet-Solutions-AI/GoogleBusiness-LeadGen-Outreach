@@ -155,6 +155,9 @@ export const SCORE_INSTRUCTIONS = [
   "Use ONLY the facts given. Never assume a fact that isn't there. A fact marked unknown lowers your confidence: keep the score nearer the middle instead of guessing.",
   "Give 2 or 3 short reasons. Each reason must name a fact from the input (for example the rating, the website check, whether an email was found).",
   "Never guess what isn't in the facts (call volume, missed calls, revenue, staff, how busy they are).",
+  'Write in plain words, the way a salesperson would say it to a colleague. Never use our internal words (segment, signal, input, facts, "on file", "contact path").',
+  'Never give "wasn\'t checked" or "unknown" as a reason: a reason is something we know about this business and why it makes them more or less likely to buy THIS offer. What we don\'t know may only appear in holding_back.',
+  "Don't repeat the same point in two reasons, and don't restate the offer as a reason.",
   "holding_back = the one thing that lowers the score most, in a few words.",
   "Write everything in English.",
   "70–100 = very promising, 40–69 = worth a try, 0–39 = unlikely.",
@@ -196,9 +199,17 @@ function emailFact(l: ScoreLead): EmailFact {
   return l.verification_status === "valid" || l.verification_status === "catch-all" || l.verification_status === "likely" ? "own_verified" : "own_unchecked";
 }
 
+/** A page that isn't the business's own website. */
+const NOT_OWN_SITE: Record<string, string> = { facebook: "a Facebook page", instagram: "an Instagram page" };
+
 function websiteLine(l: ScoreLead): string {
   const w = l.website_review;
-  if (!w?.verdict) return l.website_url ? "not checked by AI (has a website on file)" : "not checked (no website on file)";
+  if (!w?.verdict) {
+    // Said as what we know, never as "not checked" (30 Nov 2026: a Facebook page was called "a website on file").
+    if (!l.website_url || l.website_kind === "none") return "no website";
+    if (l.website_kind && l.website_kind !== "real") return `no website of its own (only ${NOT_OWN_SITE[l.website_kind] ?? "a listing page"})`;
+    return "has its own website (not looked at by the AI)";
+  }
   const reasons = w.reasons?.length ? ` Reasons: ${w.reasons.map((r) => clip(r, 120)).slice(0, 4).join("; ")}.` : "";
   return scrubContacts(`${w.verdict.replace(/_/g, " ")}${typeof w.score === "number" ? `, score ${w.score}/100` : ""}. ${clip(w.summary, 300)}${reasons}`.trim());
 }
@@ -251,6 +262,16 @@ const EMAIL_TEXT: Record<EmailFact, string> = {
   none: "none found",
 };
 
+/** The lead's kind, in words a person would use (the AI repeats what it reads: never our word "segment"). */
+const SITUATION: Record<string, string> = {
+  no_website: "has no website",
+  old_website: "has an old or weak website",
+  has_website: "has a good website",
+  liquidation: "is closing or laying off staff",
+  exhibitor: "had a stand at a trade show",
+  reputation: "has a low rating on a review site",
+};
+
 /** The text the AI reads about one lead. */
 export function scoreInput(f: ScoreFacts): string {
   return [
@@ -258,7 +279,7 @@ export function scoreInput(f: ScoreFacts): string {
     `Type: ${f.category ?? "unknown"}`,
     `Place: ${f.place ?? "unknown"}`,
     `Google rating: ${f.rating ?? "unknown"}${f.review_count != null ? ` (${f.review_count} reviews)` : ""}`,
-    `Segment: ${f.segment.replace(/_/g, " ")}`,
+    `Their situation: ${SITUATION[f.segment] ?? f.segment.replace(/_/g, " ")}`,
     `Offer we would pitch: ${f.offer_label}`,
     `Website check: ${f.website}`,
     `Research summary: ${f.research ?? "none"}`,

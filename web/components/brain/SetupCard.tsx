@@ -14,7 +14,7 @@ import { useState } from "react";
 import { cx } from "@/lib/cx";
 import { Button } from "@/components/ui/Button";
 import { InfoTip } from "@/components/ui/InfoTip";
-import { costShort, initialSetup, leadsForBudget, minBudget, setupEstimate, withBudget, withCheck, withLeads, type AiChecks, type JobSetup, type SetupState } from "@/lib/brain/setup";
+import { costShort, initialSetup, leadsForBudget, minBudget, setupEstimate, withAllChecks, withBudget, withCheck, withLeads, type AiChecks, type JobSetup, type SetupState } from "@/lib/brain/setup";
 
 const INPUT = "h-9 w-24 rounded-lg border border-rule-strong bg-white px-3 text-[14px] font-semibold text-ink outline-none focus:border-action focus:ring-2 focus:ring-action/20";
 const cents = (usd: number) => (usd < 0.1 ? `${(usd * 100).toFixed(usd * 100 < 1 ? 1 : 0)}¢` : `$${usd.toFixed(2)}`);
@@ -125,12 +125,20 @@ export function SetupCard({ setup, busy, onStart }: { setup: JobSetup; busy: boo
 
       {setup.showChecks && (
         <fieldset className="space-y-1.5">
-          <legend className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+          <legend className="flex w-full items-center gap-1.5 text-[12px] font-semibold text-ink">
             AI checks
             <InfoTip label="About the AI checks">
               Off unless you tick them. Without AI Lookup only the contacts Google and the business&rsquo;s own website show are used. The analysis reads the other two, so
               ticking it ticks them too.
             </InfoTip>
+            {(() => {
+              const all = s.checks.website && s.checks.lookup && s.checks.analysis;
+              return (
+                <button type="button" className="ml-2 text-[12px] font-semibold text-action hover:underline" onClick={() => setS((cur) => withAllChecks(cur, !all, p))}>
+                  {all ? "Uncheck all" : "Check all"}
+                </button>
+              );
+            })()}
           </legend>
           <div className="grid gap-1.5 sm:grid-cols-3">
             {CHECKS.map((c) => (

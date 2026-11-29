@@ -23,10 +23,11 @@ import { cx } from "@/lib/cx";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import type { Progress } from "@/lib/progress";
 import { releasePlan } from "@/lib/brain/send-now";
-import { allSelected, approvePayload, earlyControl, selectAll, switchChannel, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, stepOf, type RowPick } from "@/lib/brain/view";
+import { allSelected, approvePayload, approveSummary, earlyControl, selectAll, switchChannel, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, stepOf, type RowPick } from "@/lib/brain/view";
 import { Stepper } from "./Stepper";
 import { SetupCard } from "./SetupCard";
-import { PlanTable, type TableRow } from "./PlanTable";
+import { PlanTable, offerLabel, type TableRow } from "./PlanTable";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { InfoTip } from "@/components/ui/InfoTip";
 import { attachmentsLine, type AttachmentNote } from "@/lib/brain/attachments";
 
@@ -157,6 +158,8 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
   const [answer, setAnswer] = useState("");
   const [batchId, setBatchId] = useState("");
   const [newBudget, setNewBudget] = useState("");
+  // Approve asks first, with a summary of what will go out (30 Nov 2026).
+  const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async () => {
     const r = await fetchJson<JobData>(`/api/brain/jobs/${jobId}`);
@@ -366,11 +369,7 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
                 </InfoTip>
               </p>
               <div className="flex flex-none items-center gap-1">
-                <Button
-                  onClick={() => void post("/approve", "POST", { rows: approvePayload(data.rows, picks), ...(contact ? { settings: contact } : {}) }, "Approved. It runs by itself now.")}
-                  loading={busy}
-                  disabled={busy || !totals.leads}
-                >
+                <Button onClick={() => setConfirming(true)} loading={busy} disabled={busy || !totals.leads}>
                   Approve ({totals.leads})
                 </Button>
                 <button
@@ -396,6 +395,29 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
               />
             )}
           </div>
+          {(() => {
+            const sum = approveSummary(data.rows, picks, { followUps: contact?.followUps ?? job.settings.followUps, perDay: job.settings.perDay }, offerLabel);
+            return (
+              <ConfirmModal
+                open={confirming}
+                title={sum.title}
+                confirm="Approve and start"
+                cancel="Back to the plan"
+                busy={busy}
+                onCancel={() => setConfirming(false)}
+                onConfirm={() =>
+                  void post("/approve", "POST", { rows: approvePayload(data.rows, picks), ...(contact ? { settings: contact } : {}) }, "Approved. It runs by itself now.").then(() => setConfirming(false))
+                }
+              >
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-ink">
+                  {sum.lines.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-[12px] text-ink-muted">Nothing has been sent yet. After this it runs by itself; you can pause or cancel at any time.</p>
+              </ConfirmModal>
+            );
+          })()}
           <PlanTable
             rows={data.rows}
             picks={picks}

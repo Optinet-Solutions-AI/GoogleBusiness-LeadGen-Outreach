@@ -11,7 +11,7 @@
  *
  * Thin: zod → lib/brain/jobs.ts. Start is the only paid step here (the search), and only after the budget check.
  */
-import { getTestMode, testRecipient } from "@/lib/test-mode";
+import { getTestMode } from "@/lib/test-mode";
 import { planOffers } from "@/lib/brain/compose-load";
 import { env } from "@/lib/config";
 import { withApi } from "@/lib/api-wrap";
@@ -34,18 +34,8 @@ export const GET = withApi(async (_req, { params }) => {
   try {
     const job = await getJob(params.id);
     if (!job) return fail("Job not found", 404);
-    const planRows = job.status === "asking" || job.status === "searching" ? [] : await loadPlan(job.id);
-    // Test mode: which test address each lead's email goes to instead of theirs (29 Nov 2026).
-    const tmode = await getTestMode().catch(() => null);
-    let rows: (typeof planRows[number] & { testTo?: string | null })[] = planRows;
-    if (tmode?.on && planRows.length) {
-      const { data: le } = await getDb().from("leads").select("id,email").in("id", planRows.map((r) => r.lead_id).slice(0, 1000));
-      const emailOf = new Map(((le ?? []) as { id: string; email: string | null }[]).map((l) => [l.id, l.email]));
-      rows = planRows.map((r) => {
-        const t = testRecipient(tmode, "email", emailOf.get(r.lead_id) ?? null);
-        return { ...r, testTo: t?.redirected ? t.to : null };
-      });
-    }
+    // (The per-row "Test → address" mark was removed on 30 Nov 2026: operator, "it is common sense in Test mode".)
+    const rows = job.status === "asking" || job.status === "searching" ? [] : await loadPlan(job.id);
     // Live progress (migration 079): while searching it's the batch's, while judging the job's own.
     // Without 079 the job row has no progress column at all: the page then keeps its older one-line status.
     let missing = !("progress" in (job as object));

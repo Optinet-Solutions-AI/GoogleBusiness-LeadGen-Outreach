@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLOW, stepOf, selectAll, allSelected, pickOffer, tickRow, approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
+import { FLOW, stepOf, selectAll, allSelected, pickOffer, tickRow, approveSummary, approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
 import type { JobStatus } from "./rules";
 
 const job = (status: JobStatus, over: Partial<ViewJob> = {}): ViewJob => ({ status, notice: null, spent_usd: 3.1, settings: { budgetUsd: 20 }, ...over });
@@ -194,5 +194,41 @@ describe("ticking a row keeps what was chosen for it (review fix, 30 Nov 2026)",
   });
   it("a skipped lead ticked in starts with everything it allows", () => {
     expect(tickRow({ approved: false, channels: [], offer: null }, r, true)).toEqual({ approved: true, channels: ["email", "form", "call"], offer: "website_build" });
+  });
+});
+
+describe("the summary shown before Approve (30 Nov 2026)", () => {
+  const rows = [
+    { ...row("A"), business_name: "A" },
+    { ...row("B", { offer: "seo" }), business_name: "B" },
+    { ...row("C", { decision: "skip", approved: false, channels: [], offer: null }), business_name: "C" },
+  ];
+  const picks = {
+    A: { approved: true, channels: ["email", "form", "call"] as ("email" | "form" | "call")[], offer: "website_build", email: { subject: "s", body: "b" } },
+    B: { approved: true, channels: ["email"] as ("email" | "form" | "call")[], offer: "seo" },
+    C: { approved: false, channels: [] as ("email" | "form" | "call")[], offer: null },
+  };
+  const label = (k: string) => ({ website_build: "New website", seo: "SEO" })[k] ?? k;
+  it("says who is contacted, how, with which offers, and what was left out", () => {
+    const s = approveSummary(rows, picks, { followUps: 2, perDay: { emails: 10, forms: 10, calls: 5 } }, label);
+    expect(s.title).toBe("Contact 2 leads?");
+    expect(s.lines).toEqual([
+      "2 emails, 1 contact form, 1 AI call (2 days after the first contact).",
+      "Offers: New website (1), SEO (1).",
+      "1 email was edited by you and is sent as you left it.",
+      "2 follow-up emails if they don't reply (day 4 and 8).",
+      "Up to 10 emails, 10 contact forms and 5 calls a day; everything stops for a lead as soon as they reply.",
+      "1 lead is left out.",
+    ]);
+  });
+  it("leaves out the lines that don't apply", () => {
+    const s = approveSummary([rows[1]], { B: picks.B }, { followUps: 0, perDay: { emails: 10, forms: 10, calls: 5 } }, label);
+    expect(s.title).toBe("Contact 1 lead?");
+    expect(s.lines).toEqual([
+      "1 email.",
+      "Offers: SEO (1).",
+      "No follow-up emails.",
+      "Up to 10 emails, 10 contact forms and 5 calls a day; everything stops for a lead as soon as they reply.",
+    ]);
   });
 });

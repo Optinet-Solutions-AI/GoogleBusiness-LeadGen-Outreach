@@ -84,6 +84,6 @@ Campaigns page and the Brain first and pause anything started during testing tha
 - **Test list page → "Sent in Test mode"**: every email the app redirected (business, its real address, the test
   address, mailbox), every contact form filled on the test form, every AI call to a test phone, last 7 days; plus
   **Coming up** (next 48 hours, and where each goes). A live send never appears there. `lib/test-mode-activity{,-load}.ts`.
-- The Brain plan shows "Test → <address>" per lead; the batch email preview "Emails go to: a@ (N), b@ (M)".
+- The batch email preview says "Emails go to: a@ (N), b@ (M)". (The Autopilot plan's per-lead "Test → address" mark was removed on 30 Nov 2026.)
 - **Send now** (Brain job / batch email) skips business hours; in Test mode it also rings the test phone right away.
 - To test 5–10 leads in a day: each test email gets 5 a day (`TEST_INBOX_DAILY_CAP`) — add more test emails or raise it.

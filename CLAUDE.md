@@ -138,7 +138,7 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    "Send now" on a running Brain job (`{action: send_now}`, lib/brain/send-now{,-run}.ts) and a running batch email
    (`POST /api/campaigns/:id/send-now`) releases first emails (+ Brain contact forms; + AI calls in Test mode only) now,
    ignoring business hours (`ignore_window` on the first email's plan, `settings.sendNowAt`), and starts the email /
-   automation ticks at once. Test list page "Sent in Test mode" (lib/test-mode-activity{,-load}.ts); plan rows "Test →".
+   automation ticks at once. Test list page "Sent in Test mode" (lib/test-mode-activity{,-load}.ts).
    Least-used mailbox first for batch / Brain emails and Send email (lib/email/mailbox-pick.ts, mailbox-usage.ts).
    AI text always English (reply drafts follow their language). Our own calling hours for live AI calls: Mon–Fri
    CALL_START_HOUR–CALL_END_HOUR (9–17) in the lead's local time (lib/calls/lead-hours.ts); Voizo dials shadow calls 24/7.
@@ -195,7 +195,13 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    sent as approved and used by its contact form (lib/brain/compose{,-load}.ts, `brain_job_leads.email`,
    startBatchEmail `overrides`), "AI analysis" column. TEST MODE SWITCH: the blue strip is now a small chip with a
    switch + (i) on every page (components/TestModeChip.tsx, `POST /api/test-mode {action: set, on}`), a confirm
-   window before either direction (operator decision). Not built: Autopilot building sample websites (next round).
+   window before either direction (operator decision). Second pass the same day: Check all / Uncheck all on the AI
+   checks, the AI analysis and the Approve summary in windows (components/brain/AnalysisWindow.tsx, view.ts
+   approveSummary), no per-row "Test →" mark. AI WEBSITE CHECK FIX: it opens the site DIRECTLY now; the proxy is
+   only a second try for a site that couldn't be reached at all (lib/leads/website-review.ts retryThroughProxy);
+   through the proxy only, every check had failed for days (no verdict → no score). The score is told the website
+   situation in plain words (lead-score.ts websiteLine / SITUATION). Next: Autopilot builds a sample website at
+   Approve for "New website" and "Website redesign" leads; a failed build holds the lead (operator decisions).
    THE BRAIN (26 Nov 2026, migration 074, workflow run_brain_job.md, spec docs/superpowers/specs/2026-11-26-brain-jobs-design.md):
    `/brain` = give a job in plain words ("get me 100 plumbers in Texas and work them" → a new Apify search, ≤300; or
    "work the Austin dentists batch") → OpenAI reads it (lib/services/openai-brain.ts, OPENAI_BRAIN_MODEL) → questions as

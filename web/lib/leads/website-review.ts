@@ -246,3 +246,13 @@ export function verdictBadge(v: VerdictSummary): { label: string; tone: "success
     .join(" ");
   return { label: `${SHORT_LABEL[v.verdict]}${score}`, tone: BADGE_TONE[v.verdict], title };
 }
+
+/**
+ * The AI check opens the business's homepage directly first (30 Nov 2026: it used to go only through the paid proxy,
+ * and when the proxy refused connections every check failed). After a failed direct visit, try once through the proxy
+ * ONLY when the site could not be reached at all (a timeout, no connection). A site that answered with a refusal or
+ * an error (403, 429, 500…) is never retried another way: we don't get around a block.
+ */
+export function retryThroughProxy(direct: { threw: boolean; status: number }, proxyConfigured: boolean): boolean {
+  return proxyConfigured && direct.threw;
+}

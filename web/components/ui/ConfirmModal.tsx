@@ -1,19 +1,21 @@
 /**
  * ui/ConfirmModal.tsx — a small "are you sure" window: title, one paragraph, Proceed / Cancel (30 Nov 2026).
  *
- * Inputs:  open, title, body, the confirm button's word, busy (the action is running), tone ("warning" for a risky one)
+ * Inputs:  open, title, body and / or children (a summary), the confirm button's word, busy (the action is running),
+ *          tone ("warning" for a risky one)
  * Outputs: onConfirm / onCancel (Esc and a click outside cancel, unless busy)
  * Used by: components/TestModeChip.tsx, components/brain/JobView.tsx
  */
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 
 export function ConfirmModal({
   open,
   title,
   body,
+  children,
   confirm = "Proceed",
   cancel = "Cancel",
   busy = false,
@@ -23,7 +25,9 @@ export function ConfirmModal({
 }: {
   open: boolean;
   title: string;
-  body: string;
+  body?: string;
+  /** More than one paragraph (a summary list). */
+  children?: ReactNode;
   confirm?: string;
   cancel?: string;
   busy?: boolean;
@@ -51,7 +55,8 @@ export function ConfirmModal({
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-[16px] font-semibold text-ink">{title}</h2>
-        <p className="mt-2 text-[13px] leading-relaxed text-ink">{body}</p>
+        {body && <p className="mt-2 text-[13px] leading-relaxed text-ink">{body}</p>}
+        {children}
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onCancel} disabled={busy}>
             {cancel}

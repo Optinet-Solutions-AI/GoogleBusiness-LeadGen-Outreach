@@ -45,7 +45,21 @@ The Brain page is now **Autopilot** (sidebar → Outreach; the address is still 
   row's own email: `lib/brain/compose{,-load}.ts`, `GET /api/brain/jobs/:id/email`, `brain_job_leads.email` (082;
   without it the email still goes out as approved, only the contact form uses the standard text),
   `startBatchEmail({ overrides })`; who may pick what: `lib/brain/rules.ts` operatorOffers.
-- Not built yet: Autopilot building sample websites by itself (next round).
+- 30 Nov 2026, second pass (operator's review of the live page):
+  - **Check all / Uncheck all** beside "AI checks" in setup.
+  - The **AI analysis** opens in a window (**View** in the row) instead of making every row tall.
+  - **Approve** asks first: a window with what will go out (emails / contact forms / calls, the offers, edited
+    emails, follow-ups, the pace, who is left out) → **Approve and start** / Back to the plan.
+  - The per-row "Test → address" mark is gone (the Test list page still shows where everything went).
+  - **The AI website check opens the site directly** (it went only through the paid proxy, and every check failed
+    while the proxy refused connections: no verdict, no score, a blind plan). The proxy is now only a second try for
+    a site that couldn't be reached at all, never for one that refused us; the real error is logged
+    (`website_review.no_page` with `via`, `status`, `err`).
+  - The analysis is told the website situation in plain words ("no website of its own (only a Facebook page)",
+    never "a website on file, not checked") and is told not to use our internal words or give "wasn't checked" as a
+    reason (`lib/leads/lead-score.ts`).
+- Next: Autopilot building a sample website at Approve for leads offered a new website or a redesign, adding its
+  link to the email; a build that fails holds the lead for the operator (operator decisions, 30 Nov 2026).
 
 ## What it is
 
@@ -108,7 +122,7 @@ A running job shows **Send now** beside Pause while something is still waiting: 
 right away, ignoring the leads' business hours and timezone; **in Test mode the AI calls too** (they ring the test
 phone). Live, calls keep their 2-days-later slot and our calling hours. The confirm says how many of each. Every other
 rule still applies. `{action: "send_now"}` → `lib/brain/send-now-run.ts` (rows due now, `settings.sendNowAt`, the email
-tick and the automation tick run at once). In Test mode each plan row shows "Test → <address>" (where its email goes).
+tick and the automation tick run at once).
 
 ## Lead score (27 Nov 2026)
 

@@ -7,7 +7,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { bookingFrom, checkRows, verdictBadge, parseReview, platformFrom, reviewFields, reviewPrompt, PITCH_LABEL, VERDICT_LABEL, type SiteSignals } from "./website-review";
+import { bookingFrom, checkRows, verdictBadge, parseReview, platformFrom, reviewFields, reviewPrompt, PITCH_LABEL, VERDICT_LABEL, type SiteSignals, retryThroughProxy } from "./website-review";
 
 const signals: SiteSignals = {
   final_url: "https://joesplumbing.com/",
@@ -149,5 +149,17 @@ describe("the website badge on the leads lists (Meny, 25 Nov 2026: decide from t
   });
   it("reads the stored values as they come from the database (score as text)", () => {
     expect(verdictBadge({ verdict: "good_website", score: "71" as unknown as number, summary: null, pitch_why: null }).label).toBe("Good website · 71");
+  });
+});
+
+describe("opening the site for the AI check (30 Nov 2026: the proxy was failing every check)", () => {
+  it("a site that couldn't be reached directly is tried once through the proxy, when there is one", () => {
+    expect(retryThroughProxy({ threw: true, status: 0 }, true)).toBe(true);
+    expect(retryThroughProxy({ threw: true, status: 0 }, false)).toBe(false);
+  });
+  it("a site that answered with a refusal or an error is never retried another way", () => {
+    expect(retryThroughProxy({ threw: false, status: 403 }, true)).toBe(false);
+    expect(retryThroughProxy({ threw: false, status: 429 }, true)).toBe(false);
+    expect(retryThroughProxy({ threw: false, status: 500 }, true)).toBe(false);
   });
 });

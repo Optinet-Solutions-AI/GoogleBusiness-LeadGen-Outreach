@@ -12,7 +12,7 @@
  * strict JSON schema. About 1 cent a site. Rules and the answer format: lib/leads/website-review.ts.
  */
 import "@/lib/server-guard";
-import type { BrowserContext } from "playwright";
+import type { BrowserContext, Page } from "playwright";
 import { env } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
@@ -27,8 +27,7 @@ import {
   platformFrom,
   reviewPrompt,
   type SiteSignals,
-  type WebsiteReview,
-} from "@/lib/leads/website-review";
+  type WebsiteReview, retryThroughProxy } from "@/lib/leads/website-review";
 
 const log = getLogger("website-review");
 const URL_RESPONSES = "https://api.openai.com/v1/responses";
@@ -47,20 +46,38 @@ async function capture(url: string, countryCode: string | null): Promise<Capture
   try {
     const browser = await getBrowser();
     const proxy = buildProxyOptions(countryCode);
-    context = await browser.newContext({
-      userAgent: UA,
-      viewport: { width: 1280, height: 1600 },
-      locale: "en-US",
-      ...(proxy ? { proxy } : {}),
-    });
-    const page = await context.newPage();
-    const started = Date.now();
-    const nav = await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch(() => null);
-    const status = nav?.status() ?? 0;
-    if (!nav || status < 200 || status >= 400) {
-      log.info({ url, status }, "website_review.no_page");
-      return null;
+    // Directly first (30 Nov 2026: through the proxy only, every check failed when the proxy refused connections).
+    // The proxy is a second try only for a site that couldn't be reached at all, never for one that refused us
+    // (lib/leads/website-review.ts retryThroughProxy).
+    let page: Page | null = null;
+    let started = Date.now();
+    for (const via of ["direct", "proxy"] as const) {
+      if (via === "proxy" && !proxy) break;
+      context = await browser.newContext({
+        userAgent: UA,
+        viewport: { width: 1280, height: 1600 },
+        locale: "en-US",
+        ...(via === "proxy" && proxy ? { proxy } : {}),
+      });
+      const tab = await context.newPage();
+      started = Date.now();
+      let err: string | null = null;
+      const nav = await tab.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS }).catch((e) => {
+        err = String(e).slice(0, 200);
+        return null;
+      });
+      const status = nav?.status() ?? 0;
+      if (nav && status >= 200 && status < 400) {
+        page = tab;
+        break;
+      }
+      // The real reason is logged (it used to be thrown away, which hid the proxy failure for days).
+      log.info({ url, via, status, err }, "website_review.no_page");
+      await context.close().catch(() => undefined);
+      context = null;
+      if (via === "direct" && !retryThroughProxy({ threw: !nav, status }, !!proxy)) break;
     }
+    if (!page) return null;
     const loadSeconds = Math.round((Date.now() - started) / 100) / 10;
     // Let images and late layout settle a little before the screenshot.
     await page.waitForLoadState("load", { timeout: 5_000 }).catch(() => undefined);

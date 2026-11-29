@@ -22,6 +22,7 @@ import { SERVICES } from "@/lib/email/service-templates";
 import { operatorOffers, templateFits, type Channel } from "@/lib/brain/rules";
 import { pickOffer, tickRow, type RowPick } from "@/lib/brain/view";
 import { EmailWindow } from "./EmailWindow";
+import { AnalysisWindow } from "./AnalysisWindow";
 import type { ScoreSummary } from "@/lib/leads/lead-score";
 import { ScoreChip } from "@/components/leads/ScoreChip";
 
@@ -99,6 +100,9 @@ export function PlanTable({
   // The lead whose Email window is open.
   const [emailFor, setEmailFor] = useState<string | null>(null);
   const open = emailFor ? rows.find((r) => r.lead_id === emailFor) : undefined;
+  // The lead whose AI analysis window is open (30 Nov 2026: in the row it made every row too tall).
+  const [analysisFor, setAnalysisFor] = useState<string | null>(null);
+  const analysed = analysisFor ? rows.find((r) => r.lead_id === analysisFor) : undefined;
   const openPick = open ? (picks[open.lead_id] ?? { approved: open.approved, channels: open.channels, offer: open.offer }) : null;
   return (
     <>
@@ -146,7 +150,6 @@ export function PlanTable({
                     {r.business_name}
                   </Link>
                   {r.score && r.score.score !== null && <ScoreChip score={r.score} className="mt-1 flex w-fit" />}
-                  {r.testTo && <span className="mt-1 block text-[11px] text-action">Test → {r.testTo}</span>}
                 </td>
                 <td className="px-2 py-2 whitespace-nowrap">{r.site ?? (r.verdict ? VERDICT[r.verdict] ?? r.verdict : "—")}</td>
                 <td className="px-2 py-2">
@@ -239,19 +242,10 @@ export function PlanTable({
                     )}
                   </td>
                 )}
-                <td className="max-w-[340px] px-2 py-2">
-                  {r.score && r.score.score !== null && r.score.reasons.length > 0 && (
-                    <div className="mb-1 text-ink">
-                      <ul className="list-disc space-y-0.5 pl-4">
-                        {r.score.reasons.map((x) => (
-                          <li key={x}>{x}</li>
-                        ))}
-                      </ul>
-                      {r.score.holding_back && <p className="mt-0.5 text-ink-muted">Holding back: {r.score.holding_back}</p>}
-                    </div>
-                  )}
-                  <span className={r.score && r.score.score !== null && r.score.reasons.length > 0 ? "text-ink-muted" : undefined}>{r.reason}</span>
-                  {r.source === "default" && <span className="ml-1 rounded bg-surface-alt px-1 py-0.5 text-[10px] text-ink-subtle" title="The AI's answer wasn't usable (or it wasn't asked), so the standard rule was used">standard rule</span>}
+                <td className="px-2 py-2 whitespace-nowrap">
+                  <button type="button" className="font-semibold text-action hover:underline" onClick={() => setAnalysisFor(r.lead_id)} aria-label={`View the AI analysis of ${r.business_name}`}>
+                    View
+                  </button>
                 </td>
               </tr>
             );
@@ -266,6 +260,7 @@ export function PlanTable({
         </tbody>
       </table>
     </div>
+      {analysed && <AnalysisWindow businessName={analysed.business_name} score={analysed.score ?? null} reason={analysed.reason} standardRule={analysed.source === "default"} onClose={() => setAnalysisFor(null)} />}
       {/* Outside the table's box: a window must not be clipped or moved by it. */}
       {open && openPick && jobId && openPick.offer && (
         <EmailWindow

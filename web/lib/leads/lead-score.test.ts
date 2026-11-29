@@ -196,3 +196,30 @@ describe("a website check the batch didn't choose (review fix, 30 Nov 2026)", ()
     expect(scoreReady({ ...l, website_review: null })).toEqual({ ready: false, why: "check" });
   });
 });
+
+describe("what the score is told about the website (30 Nov 2026)", () => {
+  const noCheck = { ...LEAD, website_review: null };
+  it("a business with only a Facebook page has no website of its own", () => {
+    const f = factsFromLead({ ...noCheck, website_kind: "facebook", website_url: "https://facebook.com/joes", has_website: false });
+    expect(f.website).toBe("no website of its own (only a Facebook page)");
+    expect(f.website).not.toMatch(/not checked/);
+  });
+  it("another kind of page that isn't its own site reads the same way", () => {
+    expect(factsFromLead({ ...noCheck, website_kind: "instagram", website_url: "https://instagram.com/joes", has_website: false }).website).toBe("no website of its own (only an Instagram page)");
+    expect(factsFromLead({ ...noCheck, website_kind: "directory", website_url: "https://yelp.com/joes", has_website: false }).website).toBe("no website of its own (only a listing page)");
+  });
+  it("no website at all, and a real website the AI hasn't looked at", () => {
+    expect(factsFromLead({ ...noCheck, website_kind: "none", website_url: null, has_website: false }).website).toBe("no website");
+    expect(factsFromLead({ ...noCheck, website_kind: "real", website_url: "https://joes.com", has_website: true }).website).toBe("has its own website (not looked at by the AI)");
+  });
+  it("the AI is given the situation in plain words, never our word 'segment'", () => {
+    const text = scoreInput(factsFromLead({ ...noCheck, website_kind: "none", website_url: null, has_website: false, call_segment: "no_website" }));
+    expect(text).not.toMatch(/segment/i);
+    expect(text).toContain("Their situation: has no website");
+  });
+  it("the instructions ask for plain words and forbid our internal ones", () => {
+    expect(SCORE_INSTRUCTIONS).toMatch(/plain words/);
+    expect(SCORE_INSTRUCTIONS).toMatch(/segment/);
+    expect(SCORE_INSTRUCTIONS).toMatch(/Never give "wasn't checked"/);
+  });
+});

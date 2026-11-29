@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_CHECKS, initialSetup, withBudget, withCheck, withLeads, cleanAiChecks, costShort, leadsForBudget, minBudget, setupEstimate, toggleCheck, type AiChecks, type SetupPrices } from "./setup";
+import { NO_CHECKS, initialSetup, withAllChecks, withBudget, withCheck, withLeads, cleanAiChecks, costShort, leadsForBudget, minBudget, setupEstimate, toggleCheck, type AiChecks, type SetupPrices } from "./setup";
 
 const ALL: AiChecks = { website: true, lookup: true, analysis: true };
 const P: SetupPrices = {
@@ -93,5 +93,17 @@ describe("the setup card's numbers follow each other", () => {
   it("ticking a check raises a budget that is now too small", () => {
     expect(withCheck({ leads: 100, budgetUsd: 7, checks: NO_CHECKS }, "analysis", true, P)).toEqual({ leads: 100, budgetUsd: 10, checks: ALL });
     expect(withCheck({ leads: 100, budgetUsd: 10, checks: ALL }, "lookup", false, P)).toEqual({ leads: 100, budgetUsd: 8, checks: { website: true, lookup: false, analysis: false } });
+  });
+});
+
+describe("Check all / Uncheck all (30 Nov 2026)", () => {
+  it("check all ticks the three AI checks and raises a budget that is now too small", () => {
+    expect(withAllChecks({ leads: 100, budgetUsd: 7, checks: NO_CHECKS }, true, P)).toEqual({ leads: 100, budgetUsd: 10, checks: ALL });
+  });
+  it("uncheck all clears them and lowers a budget that sat on the minimum", () => {
+    expect(withAllChecks({ leads: 100, budgetUsd: 10, checks: ALL }, false, P)).toEqual({ leads: 100, budgetUsd: 7, checks: NO_CHECKS });
+  });
+  it("a roomy budget stays", () => {
+    expect(withAllChecks({ leads: 10, budgetUsd: 20, checks: NO_CHECKS }, true, P).budgetUsd).toBe(20);
   });
 });

@@ -155,3 +155,8 @@ export function withBudget(s: SetupState, budgetUsd: number, p: SetupPrices, lea
   // Even one lead may not fit a tiny budget: then the budget is that one lead's minimum.
   return { ...s, leads, budgetUsd: Math.max(b, floorOf({ leads, checks: s.checks }, p)) };
 }
+
+/** Check all / Uncheck all on the AI checks (30 Nov 2026). The budget follows as for one box. */
+export function withAllChecks(s: SetupState, on: boolean, p: SetupPrices): SetupState {
+  return follow(s, { leads: s.leads, checks: on ? { website: true, lookup: true, analysis: true } : NO_CHECKS }, p);
+}

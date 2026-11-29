@@ -228,3 +228,39 @@ export function allSelected(rows: TickRow[], picks: Record<string, RowPick>): bo
   const can = rows.filter(canTick);
   return can.length > 0 && can.every((r) => picks[r.lead_id]?.approved);
 }
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * What the window shown before Approve says (30 Nov 2026): who is contacted and how, the offers, what was edited, the
+ * follow-ups, the pace, what is left out. The same counting as planTotals. Pure.
+ */
+export function approveSummary(
+  rows: ViewRow[],
+  picks: Record<string, RowPick>,
+  settings: { followUps: number; perDay: { emails: number; forms: number; calls: number } },
+  offerLabel: (key: string) => string,
+): { title: string; lines: string[] } {
+  const t = planTotals(rows, picks);
+  const offers = new Map<string, number>();
+  let edited = 0;
+  for (const r of rows) {
+    const p = picks[r.lead_id];
+    const channels = (p?.channels ?? []).filter((c) => r.allowed_channels.includes(c));
+    if (!p?.approved || !channels.length) continue;
+    const name = p.emailKey ? "Saved template" : p.offer ? offerLabel(p.offer) : "No offer";
+    offers.set(name, (offers.get(name) ?? 0) + 1);
+    if (p.email && (channels.includes("email") || channels.includes("form"))) edited++;
+  }
+  const how = [t.emails ? plural(t.emails, "email") : null, t.forms ? plural(t.forms, "contact form") : null, t.calls ? plural(t.calls, "AI call") : null].filter(Boolean);
+  const lines: string[] = [`${how.join(", ") || "Nothing to send"}${t.calls ? " (2 days after the first contact)" : ""}.`];
+  if (offers.size) lines.push(`Offers: ${[...offers.entries()].map(([k, n]) => `${k} (${n})`).join(", ")}.`);
+  if (edited) lines.push(`${plural(edited, "email was", "emails were")} edited by you and ${edited === 1 ? "is" : "are"} sent as you left ${edited === 1 ? "it" : "them"}.`);
+  if (t.emails) {
+    const days = ["4", "4 and 8", "4, 8 and 12"][settings.followUps - 1];
+    lines.push(settings.followUps > 0 ? `${plural(settings.followUps, "follow-up email")} if they don't reply (day ${days}).` : "No follow-up emails.");
+  }
+  lines.push(`Up to ${settings.perDay.emails} emails, ${settings.perDay.forms} contact forms and ${settings.perDay.calls} calls a day; everything stops for a lead as soon as they reply.`);
+  if (t.skipped) lines.push(`${plural(t.skipped, "lead is", "leads are")} left out.`);
+  return { title: `Contact ${plural(t.leads, "lead")}?`, lines };
+}
