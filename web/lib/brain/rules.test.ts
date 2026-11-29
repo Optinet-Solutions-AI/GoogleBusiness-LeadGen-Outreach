@@ -132,3 +132,17 @@ describe("cleanSettings keeps Send now's moment (29 Nov 2026)", () => {
     expect(cleanSettings({}).sendNowAt).toBeUndefined();
   });
 });
+
+describe("cleanSettings keeps the setup choices (30 Nov 2026)", () => {
+  it("clamps the leads to 1–300 and cleans the AI checks", () => {
+    expect(cleanSettings({ leads: 5000 }).leads).toBe(300);
+    expect(cleanSettings({ leads: 0 }).leads).toBe(1);
+    expect(cleanSettings({ leads: 12.7 }).leads).toBe(12);
+    expect(cleanSettings({ aiChecks: { website: true, lookup: false, analysis: true } }).aiChecks).toEqual({ website: true, lookup: false, analysis: false });
+  });
+  it("leaves them out when they were not sent", () => {
+    const s = cleanSettings({});
+    expect("leads" in s).toBe(false);
+    expect("aiChecks" in s).toBe(false);
+  });
+});

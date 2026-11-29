@@ -9,6 +9,10 @@ import { describe, expect, it, vi } from "vitest";
 import { MISSING_074, createJob, forBrowser, isMissingTable, refineJob, startJob, type BrainJob, type JobsDeps } from "./jobs";
 import { WHAT_I_CAN_DO, type Ask } from "./command";
 import { DEFAULT_SETTINGS } from "./rules";
+import { NO_CHECKS, type SetupPrices } from "./setup";
+
+// 100 leads: search 0.96, picking 1.00, contact forms 4.00 → 5.96 with no AI check.
+const PRICES: SetupPrices = { searchPerLead: 0.0096, judgePerLead: 0.01, formPerLead: 0.04, websitePerLead: 0.01, lookupPerLead: 0.02, analysisPerLead: 0.005, checkCap: 100, maxLeads: 300 };
 import type { ImportRow } from "./attachments";
 import { batchCap, batchTimeBudgetMs } from "@/lib/batch-settings";
 
@@ -31,7 +35,7 @@ function deps(over: Partial<JobsDeps> = {}): JobsDeps {
     batches: vi.fn(async () => [{ id: "B1", niche: "dentists", city: "Austin, TX", status: "done", country_code: "us" }]),
     batchLeadCount: vi.fn(async () => 40),
     batchBusy: vi.fn(async () => null),
-    searchUsd: () => 0.96,
+    prices: (intent) => (intent === "find_and_work" ? PRICES : { ...PRICES, searchPerLead: 0, ...(intent === "work_batch" ? { websitePerLead: 0, lookupPerLead: 0, analysisPerLead: 0 } : {}) }),
     callsAvailable: () => true,
     createBatch: vi.fn(async () => ({ id: "B9" })),
     dropBatch: vi.fn(async () => {}),
@@ -50,14 +54,15 @@ describe("createJob", () => {
     expect(d.insertJob).not.toHaveBeenCalled();
   });
 
-  it("makes a job in 'asking' with the questions and the estimate", async () => {
+  it("makes a job in 'asking' with the setup and the estimate", async () => {
     const d = deps();
     const r = await createJob("Get me 100 plumbers in Texas and work them", d);
     if (r.kind !== "job") throw new Error("expected a job");
     expect(r.job).toMatchObject({ status: "asking", intent: "find_and_work" });
-    // search 0.96 + judging 100 x 1c + forms (40% of 100) x 10c = 5.96 → $10
-    expect(r.estimate).toEqual({ searchUsd: 0.96, judgeUsd: 1, formsUsd: 4, totalUsd: 5.96 });
-    expect(r.questions!.find((q) => q.key === "budget")!.value).toBe(10);
+    // search 0.96 + picking 100 x 1c + forms 100 x 4c = 5.96, no AI check ticked
+    expect(r.setup).toMatchObject({ leads: 100, leadsEditable: true, showChecks: true, showEu: false, checks: NO_CHECKS });
+    expect(r.setup!.estimate).toEqual({ searchUsd: 0.96, judgeUsd: 1, formsUsd: 4, totalUsd: 5.96 });
+    expect("questions" in r).toBe(false);
     expect(d.createBatch).not.toHaveBeenCalled();
   });
 
@@ -66,7 +71,7 @@ describe("createJob", () => {
     const r = await createJob("Get me 100 plumbers", d);
     if (r.kind !== "job") throw new Error("expected a job");
     expect(r.job.ask.missing).toBe("Which city or state should I search in?");
-    expect(r.questions).toBeUndefined();
+    expect(r.setup).toBeUndefined();
   });
 
   it("matches 'work this batch' to the finished batch, or offers a list", async () => {
@@ -74,7 +79,8 @@ describe("createJob", () => {
     const r = await createJob("Work the Austin dentists batch", d);
     if (r.kind !== "job") throw new Error("expected a job");
     expect(r.job).toMatchObject({ intent: "work_batch", batch_id: "B1" });
-    expect(r.estimate).toMatchObject({ searchUsd: 0, judgeUsd: 0.4 });
+    expect(r.setup).toMatchObject({ leads: 40, leadsEditable: false, showChecks: false });
+    expect(r.setup!.estimate).toMatchObject({ searchUsd: 0, judgeUsd: 0.4 });
     const none = deps({
       understand: vi.fn(async () => ({ ask: { ...ASK, intent: "work_batch" as const, batchHint: "miami lawyers" }, usd: 0 })),
     });
@@ -82,7 +88,7 @@ describe("createJob", () => {
     if (r2.kind !== "job") throw new Error("expected a job");
     expect(r2.job.batch_id).toBeNull();
     expect(r2.candidates).toEqual([{ id: "B1", label: "dentists · Austin, TX" }]);
-    expect(r2.questions).toBeUndefined();
+    expect(r2.setup).toBeUndefined();
   });
 
   it("says to run 074 when the tables are missing", async () => {
@@ -97,7 +103,7 @@ describe("refineJob", () => {
     const r = await refineJob("J1", { missing: "Texas" }, d);
     expect(d.understand).toHaveBeenCalledWith("Get me 100 plumbers in Texas and work them. Texas");
     expect(r).toMatchObject({ ok: true });
-    if (r.ok) expect(r.questions).toBeDefined();
+    if (r.ok) expect(r.setup).toBeDefined();
   });
 
   it("takes the batch picked from the list (finished ones only)", async () => {
@@ -109,12 +115,40 @@ describe("refineJob", () => {
 });
 
 describe("startJob", () => {
-  it("refuses a budget below the search and the judging, with the numbers", async () => {
+  it("refuses a budget below the estimate, with the number", async () => {
     const d = deps();
     const r = await startJob("J1", { settings: { ...DEFAULT_SETTINGS, budgetUsd: 1 }, oidcToken: null }, d);
     expect(r).toMatchObject({ ok: false });
-    if (!r.ok) expect(r.message).toMatch(/\$1\.96/);
+    if (!r.ok) expect(r.message).toMatch(/\$5\.96/);
     expect(d.createBatch).not.toHaveBeenCalled();
+  });
+
+  it("setup (30 Nov 2026): the leads and the AI checks chosen there go to the search", async () => {
+    const d = deps();
+    // 10 leads: search 0.096 + AI Lookup 0.20 = 0.30, picking 0.10, forms 0.40 → 0.80
+    const r = await startJob("J1", { settings: { ...DEFAULT_SETTINGS, budgetUsd: 1, leads: 10, aiChecks: { lookup: true, website: false, analysis: true } }, oidcToken: null }, d);
+    expect(r).toMatchObject({ ok: true });
+    const input = (d.createBatch as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(input.limit).toBe(10);
+    expect(input.settings).toEqual({ ai_lookup: true, ai_checks: { website: false, lookup: true, analysis: false } });
+    const patch = (d.updateJob as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(patch.spent_usd).toBe(0.3);
+    expect(patch.ask.count).toBe(10);
+    expect(patch.settings.aiChecks).toEqual({ website: false, lookup: true, analysis: false });
+  });
+
+  it("setup: a budget below what the chosen leads and checks need starts nothing", async () => {
+    const d = deps();
+    const r = await startJob("J1", { settings: { ...DEFAULT_SETTINGS, budgetUsd: 1, leads: 50 }, oidcToken: null }, d); // 50 leads need about $2.98
+    expect(r).toMatchObject({ ok: false });
+    expect(d.createBatch).not.toHaveBeenCalled();
+  });
+
+  it("setup: a batch we already have needs a budget for picking its leads", async () => {
+    const d = deps({ getJob: vi.fn(async () => job({ intent: "work_batch", batch_id: "B1", ask: { ...ASK, intent: "work_batch" } })) });
+    // 40 leads: picking 0.40 + forms 1.60 = 2.00
+    expect(await startJob("J1", { settings: { ...DEFAULT_SETTINGS, budgetUsd: 1 }, oidcToken: null }, d)).toMatchObject({ ok: false });
+    expect(d.startPlan).not.toHaveBeenCalled();
   });
 
   it("starts the search: one tagged batch, never auto-emailed, the estimate counted as spent", async () => {
@@ -124,7 +158,8 @@ describe("startJob", () => {
     expect(d.createBatch).toHaveBeenCalledOnce();
     const input = (d.createBatch as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(input).toMatchObject({ niche: "plumbers", city: "Texas", scraper: "apify", limit: 100, country_code: "us", extra: { brain_job_id: "J1" } });
-    expect(input.settings).toEqual({ ai_lookup: true });
+    // No AI check unless ticked in setup (operator, 30 Nov 2026).
+    expect(input.settings).toEqual({ ai_lookup: false, ai_checks: NO_CHECKS });
     expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "searching", batch_id: "B9", spent_usd: 0.96 }), ["asking"]);
     expect(d.startBatch).toHaveBeenCalledWith("B9", "tok");
   });
@@ -206,7 +241,7 @@ describe("a job from an attached list or brief (27 Nov 2026)", () => {
     expect(d.insertJob).not.toHaveBeenCalled();
   });
 
-  it("Start: an import batch with every lead checked, the rows saved as leads, the rows cleared from the job", async () => {
+  it("Start: an import batch, the rows saved as leads, the rows cleared from the job", async () => {
     const rows = [row(1), row(2)];
     const d = deps({ getJob: vi.fn(async () => job({ intent: "work_list", ask: { ...ASK, niche: "Dentists", place: "Austin", count: 2 }, import_rows: rows })) });
     const r = await startJob("J1", { settings: { ...DEFAULT_SETTINGS, budgetUsd: 20 }, oidcToken: null }, d);

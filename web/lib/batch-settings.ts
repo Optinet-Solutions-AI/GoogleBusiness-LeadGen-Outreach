@@ -37,6 +37,11 @@ export const BatchSettingsSchema = z.object({
    */
   import_caps: z.number().int().min(0).max(1000).optional(),
   /**
+   * Autopilot's setup step (30 Nov 2026): which paid AI checks this batch runs. A check that is `false` runs on no
+   * lead. Absent (every other batch) = as before: the env caps and `ai_lookup` decide.
+   */
+  ai_checks: z.object({ website: z.boolean(), lookup: z.boolean(), analysis: z.boolean() }).optional(),
+  /**
    * "Email this batch automatically" (24 Nov 2026, workflow run_automation.md): its batch email starts by itself 24 h
    * after the batch finishes, with the batch email defaults (cancellable on the batch page). Off unless chosen.
    */
@@ -48,7 +53,23 @@ export type BatchSettings = z.infer<typeof BatchSettingsSchema>;
 /** How many leads of this batch get AI Lookup: the global per-batch cap, or 0 when the operator unticked it. Pure. */
 export function batchAiCap(envCap: number, settings: unknown): number {
   const off = !!settings && typeof settings === "object" && (settings as { ai_lookup?: unknown }).ai_lookup === false;
-  return off ? 0 : batchCap(envCap, settings);
+  return off || checkOff(settings, "lookup") ? 0 : batchCap(envCap, settings);
+}
+
+/** Autopilot switched this check off for the batch (`ai_checks.<key> === false`). Absent = not switched off. */
+function checkOff(settings: unknown, key: "website" | "lookup" | "analysis"): boolean {
+  const c = !!settings && typeof settings === "object" ? (settings as { ai_checks?: unknown }).ai_checks : undefined;
+  return !!c && typeof c === "object" && (c as Record<string, unknown>)[key] === false;
+}
+
+/** How many leads of this batch get the AI website check: 0 when Autopilot's setup left it unticked. Pure. */
+export function batchSiteCap(envCap: number, settings: unknown): number {
+  return checkOff(settings, "website") ? 0 : batchCap(envCap, settings);
+}
+
+/** How many leads of this batch get the lead score: 0 when Autopilot's setup left the analysis unticked. Pure. */
+export function batchScoreCap(envCap: number, settings: unknown): number {
+  return checkOff(settings, "analysis") ? 0 : batchCap(envCap, settings);
 }
 
 /**

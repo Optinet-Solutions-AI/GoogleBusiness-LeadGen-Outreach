@@ -19,7 +19,7 @@ import { getDb } from "../db";
 import { getLogger } from "../logger";
 import { estimate, type Scraper } from "../pricing";
 import { env } from "../config";
-import { BatchSettingsSchema, batchAiCap, batchCap, type BatchSettings } from "../batch-settings";
+import { BatchSettingsSchema, batchAiCap, batchSiteCap, batchScoreCap, type BatchSettings } from "../batch-settings";
 import { BATCH_STEPS, ProgressWriter, progressAt } from "@/lib/progress";
 import * as stage1 from "./stage-1-scrape";
 import { armAutoEmail } from "../automation/auto-email";
@@ -51,8 +51,8 @@ export async function createBatch(input: CreateBatchInput): Promise<{
   const id = crypto.randomUUID();
   const est = estimate(input.scraper, input.limit, {
     aiCap: batchAiCap(env.CONTACT_AI_MAX_PER_BATCH, input.settings),
-    siteCap: batchCap(env.WEBSITE_AI_MAX_PER_BATCH, input.settings),
-    scoreCap: batchCap(env.LEAD_SCORE_MAX_PER_BATCH, input.settings),
+    siteCap: batchSiteCap(env.WEBSITE_AI_MAX_PER_BATCH, input.settings),
+    scoreCap: batchScoreCap(env.LEAD_SCORE_MAX_PER_BATCH, input.settings),
   });
   const { error } = await getDb()
     .from("batches")

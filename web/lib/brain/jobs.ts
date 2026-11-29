@@ -14,16 +14,17 @@ import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/config";
 import { getLogger } from "@/lib/logger";
-import { estimate } from "@/lib/pricing";
-import { batchAiCap, batchJobTimeoutS } from "@/lib/batch-settings";
+import { AI_RESEARCH_USD_PER_LEAD, APIFY_PER_1K, LEAD_SCORE_USD_PER_LEAD, WEBSITE_AI_USD_PER_LEAD } from "@/lib/pricing";
+import { batchJobTimeoutS } from "@/lib/batch-settings";
 import { templateForNiche } from "@/lib/data/niches";
 import { createBatch, type CreateBatchInput } from "@/lib/pipeline/orchestrator";
 import { triggerBatchJob, triggerJob } from "@/lib/services/cloud-run";
 import { brainJson } from "@/lib/services/openai-brain";
 import { isVoizoConfigured } from "@/lib/services/voizo";
 import { isNoCallCountry } from "@/lib/leads/contact-readiness";
-import { COMMAND_SCHEMA, WHAT_I_CAN_DO, buildQuestions, commandInstructions, matchBatch, parseAsk, type Ask, type Question } from "./command";
-import { cleanSettings, jobEstimate, type JobSettings, type JobStatus } from "./rules";
+import { COMMAND_SCHEMA, WHAT_I_CAN_DO, commandInstructions, matchBatch, parseAsk, type Ask } from "./command";
+import { cleanSettings, FORM_USD, JUDGE_USD_PER_LEAD, MAX_COUNT, type JobSettings, type JobStatus } from "./rules";
+import { NO_CHECKS, setupEstimate, type AiChecks, type SetupPrices } from "./setup";
 import { createHash } from "node:crypto";
 import { filterKnown, importEstimate, importLeadRow, phoneKey, siteKey, type AttachmentNote, type ImportRow, type KnownContacts } from "./attachments";
 
@@ -67,7 +68,22 @@ export interface JobFiles {
 export const MISSING_081 = "Run database update 081 first (Autopilot's files).";
 
 type BatchLite = { id: string; niche: string | null; city: string | null; status: string; country_code: string | null };
-export type JobEstimate = ReturnType<typeof jobEstimate>;
+export type JobEstimate = ReturnType<typeof setupEstimate>;
+
+/** What the setup step shows (30 Nov 2026): the leads, the prices behind the estimate, which boxes to offer. */
+export interface JobSetup {
+  leads: number;
+  /** A new search: the operator may change how many. A batch we have / an attached list: fixed. */
+  leadsEditable: boolean;
+  prices: SetupPrices;
+  /** The AI check boxes (not for a batch we already have: it has what it has). */
+  showChecks: boolean;
+  /** The EU / UK box: only when the place is there. */
+  showEu: boolean;
+  /** The boxes as they start: all off. */
+  checks: AiChecks;
+  estimate: JobEstimate;
+}
 
 export interface JobsDeps {
   understand: (command: string) => Promise<{ ask: Ask; usd: number }>;
@@ -80,8 +96,8 @@ export interface JobsDeps {
   batchLeadCount: (batchId: string) => Promise<number>;
   /** Why this batch can't be given to the Brain right now (plain words), or null. */
   batchBusy: (batchId: string) => Promise<string | null>;
-  /** The search + AI checks estimate for this many leads. */
-  searchUsd: (count: number) => number;
+  /** The per-lead prices behind the estimate, for this kind of job and this many leads. */
+  prices: (intent: BrainJob["intent"], leads: number) => SetupPrices;
   callsAvailable: () => boolean;
   createBatch: (input: CreateBatchInput) => Promise<{ id: string }>;
   /** A batch that was created but never ran. */
@@ -198,8 +214,20 @@ const defaultDeps: JobsDeps = {
     }
     return null;
   },
-  searchUsd: (count) =>
-    estimate("apify", count, { aiCap: batchAiCap(env.CONTACT_AI_MAX_PER_BATCH, { ai_lookup: true }), siteCap: env.WEBSITE_AI_MAX_PER_BATCH, scoreCap: env.LEAD_SCORE_MAX_PER_BATCH }).scrape.subtotal_usd,
+  prices: (intent, leads) => {
+    const base = { judgePerLead: JUDGE_USD_PER_LEAD, formPerLead: FORM_USD * FORM_SHARE, maxLeads: MAX_COUNT };
+    // A batch we already have: nothing is searched or checked again.
+    if (intent === "work_batch") return { ...base, searchPerLead: 0, websitePerLead: 0, lookupPerLead: 0, analysisPerLead: 0, checkCap: 0 };
+    return {
+      ...base,
+      searchPerLead: intent === "find_and_work" ? APIFY_PER_1K / 1000 : 0,
+      websitePerLead: WEBSITE_AI_USD_PER_LEAD,
+      lookupPerLead: AI_RESEARCH_USD_PER_LEAD,
+      analysisPerLead: LEAD_SCORE_USD_PER_LEAD,
+      // A search runs each check on at most the per-batch cap; an attached list checks every row.
+      checkCap: intent === "work_list" ? leads : Math.min(env.CONTACT_AI_MAX_PER_BATCH, env.WEBSITE_AI_MAX_PER_BATCH, env.LEAD_SCORE_MAX_PER_BATCH),
+    };
+  },
   callsAvailable: isVoizoConfigured,
   createBatch,
   dropBatch: async (batchId) => {
@@ -221,8 +249,7 @@ const defaultDeps: JobsDeps = {
 export interface JobAsk {
   job: BrainJob;
   /** Present once nothing is missing (and, for an existing batch, the batch is known). */
-  questions?: Question[];
-  estimate?: JobEstimate;
+  setup?: JobSetup;
   /** "Work this batch" with no single match: the finished batches to pick from. */
   candidates?: { id: string; label: string }[];
 }
@@ -242,15 +269,16 @@ export async function jobAsk(job: BrainJob, deps: JobsDeps = defaultDeps): Promi
 
 async function askFor(job: BrainJob, deps: JobsDeps): Promise<JobAsk> {
   if (job.status !== "asking") return { job };
+  const setup = (leads: number, o: { editable: boolean; checks: boolean; eu: boolean }): JobSetup => {
+    const prices = deps.prices(job.intent, leads);
+    return { leads, leadsEditable: o.editable, prices, showChecks: o.checks, showEu: o.eu, checks: NO_CHECKS, estimate: setupEstimate(leads, NO_CHECKS, prices) };
+  };
   if (job.intent === "work_list") {
-    const n = job.ask.count ?? 0;
-    const est = jobEstimate({ searchUsd: importEstimate(n), leads: n, formLeads: Math.ceil(n * FORM_SHARE) });
-    return { job, estimate: est, questions: buildQuestions({ ask: job.ask, estimate: est, callsAvailable: deps.callsAvailable(), isEuPlace: isNoCallCountry(job.ask.countryCode) }) };
+    return { job, setup: setup(job.ask.count ?? 0, { editable: false, checks: true, eu: isNoCallCountry(job.ask.countryCode) }) };
   }
   if (job.intent === "find_and_work") {
     if (job.ask.missing || !job.ask.count) return { job };
-    const est = jobEstimate({ searchUsd: deps.searchUsd(job.ask.count), leads: job.ask.count, formLeads: Math.ceil(job.ask.count * FORM_SHARE) });
-    return { job, estimate: est, questions: buildQuestions({ ask: job.ask, estimate: est, callsAvailable: deps.callsAvailable(), isEuPlace: isNoCallCountry(job.ask.countryCode) }) };
+    return { job, setup: setup(job.ask.count, { editable: true, checks: true, eu: isNoCallCountry(job.ask.countryCode) }) };
   }
   const batches = await deps.batches();
   if (!job.batch_id) {
@@ -258,9 +286,14 @@ async function askFor(job: BrainJob, deps: JobsDeps): Promise<JobAsk> {
     return { job, candidates: "candidates" in m ? m.candidates : [] };
   }
   const leads = await deps.batchLeadCount(job.batch_id);
-  const est = jobEstimate({ searchUsd: 0, leads, formLeads: Math.ceil(leads * FORM_SHARE) });
   const batch = batches.find((b) => b.id === job.batch_id);
-  return { job, estimate: est, questions: buildQuestions({ ask: job.ask, estimate: est, callsAvailable: deps.callsAvailable(), isEuPlace: isNoCallCountry(batch?.country_code ?? null) }) };
+  return { job, setup: setup(leads, { editable: false, checks: false, eu: isNoCallCountry(batch?.country_code ?? null) }) };
+}
+
+/** The budget must cover the estimate (setup never offers less; this is the server's own check). */
+function tooLow(budgetUsd: number, est: JobEstimate): string | null {
+  if (budgetUsd + 0.0001 >= est.totalUsd) return null;
+  return `The budget is below what this job needs: about $${est.totalUsd.toFixed(2)}. Raise the budget or ask for fewer leads.`;
 }
 
 /* ---------------------------------------------------------------- create / refine / start ---------------------- */
@@ -368,6 +401,11 @@ export async function startJob(
     if (!job.batch_id) return { ok: false, message: "Pick the batch first." };
     const busy = await deps.batchBusy(job.batch_id);
     if (busy) return { ok: false, message: busy };
+    const n = await deps.batchLeadCount(job.batch_id);
+    const low = tooLow(settings.budgetUsd, setupEstimate(n, NO_CHECKS, deps.prices("work_batch", n)));
+    if (low) return { ok: false, message: low };
+    delete settings.leads;
+    delete settings.aiChecks;
     if (!(await deps.updateJob(id, { status: "planning", settings, notice: null }, ["asking"]))) return { ok: false, message: "This job has already started." };
     try {
       await deps.startPlan(id, input.oidcToken);
@@ -383,27 +421,27 @@ export async function startJob(
 
   const { ask } = job;
   if (ask.missing || !ask.niche || !ask.place || !ask.count) return { ok: false, message: ask.missing ?? "The job isn't complete yet." };
-  const est = jobEstimate({ searchUsd: deps.searchUsd(ask.count), leads: ask.count, formLeads: 0 });
-  const floor = est.searchUsd + est.judgeUsd;
-  if (settings.budgetUsd < floor) {
-    return {
-      ok: false,
-      message: `The budget is below what the search and the judging need: about $${floor.toFixed(2)} (search and AI checks $${est.searchUsd.toFixed(2)}, judging $${est.judgeUsd.toFixed(2)}). Raise the budget or ask for fewer leads.`,
-    };
-  }
+  // Setup (30 Nov 2026): how many leads and which AI checks were chosen there (none ticked = none run).
+  const leads = settings.leads ?? ask.count;
+  const checks = settings.aiChecks ?? NO_CHECKS;
+  settings.leads = leads;
+  settings.aiChecks = checks;
+  const est = setupEstimate(leads, checks, deps.prices("find_and_work", leads));
+  const low = tooLow(settings.budgetUsd, est);
+  if (low) return { ok: false, message: low };
   const batch = await deps.createBatch({
     niche: ask.niche,
     city: ask.place,
     template_slug: templateForNiche(ask.niche),
     scraper: "apify",
-    limit: ask.count,
+    limit: leads,
     country_code: ask.countryCode ?? "us",
-    // AI Lookup on; never "email this batch automatically": the Brain plans it instead.
-    settings: { ai_lookup: true } as CreateBatchInput["settings"],
+    // Only the AI checks ticked in setup; never "email this batch automatically": Autopilot plans it instead.
+    settings: { ai_lookup: checks.lookup, ai_checks: checks } as CreateBatchInput["settings"],
     extra: { brain_job_id: id },
   });
   // The search counts toward the budget at its estimate (the app records no actual search cost).
-  if (!(await deps.updateJob(id, { status: "searching", settings, batch_id: batch.id, spent_usd: est.searchUsd, notice: null }, ["asking"]))) {
+  if (!(await deps.updateJob(id, { status: "searching", settings, ask: { ...ask, count: leads }, batch_id: batch.id, spent_usd: est.searchUsd, notice: null }, ["asking"]))) {
     await deps.dropBatch(batch.id);
     return { ok: false, message: "This job has already started." };
   }
@@ -415,7 +453,7 @@ export async function startJob(
     await deps.updateJob(id, { status: "failed", batch_id: null, spent_usd: 0, notice: "Couldn't start the search. Nothing was spent. Give me the job again." });
     return { ok: false, message: "Couldn't start the search. Nothing was spent. Try again." };
   }
-  log.info({ job_id: id, batch_id: batch.id, count: ask.count, budget: settings.budgetUsd }, "brain.search_started");
+  log.info({ job_id: id, batch_id: batch.id, count: leads, checks, budget: settings.budgetUsd }, "brain.search_started");
   return { ok: true, job: { ...job, status: "searching", settings, batch_id: batch.id, spent_usd: est.searchUsd } };
 }
 
@@ -431,14 +469,12 @@ async function startListJob(
 ): Promise<{ ok: true; job: BrainJob } | { ok: false; message: string }> {
   const rows = job.import_rows ?? [];
   if (!rows.length) return { ok: false, message: "The list is empty now. Give me the job again with the file." };
-  const est = jobEstimate({ searchUsd: importEstimate(rows.length), leads: rows.length, formLeads: 0 });
-  const floor = est.searchUsd + est.judgeUsd;
-  if (settings.budgetUsd < floor) {
-    return {
-      ok: false,
-      message: `The budget is below what checking and judging these ${rows.length} businesses needs: about $${floor.toFixed(2)} (checks $${est.searchUsd.toFixed(2)}, judging $${est.judgeUsd.toFixed(2)}). Raise the budget.`,
-    };
-  }
+  const checks = settings.aiChecks ?? NO_CHECKS;
+  settings.aiChecks = checks;
+  delete settings.leads;
+  const est = setupEstimate(rows.length, checks, deps.prices("work_list", rows.length));
+  const low = tooLow(settings.budgetUsd, est);
+  if (low) return { ok: false, message: low };
   const niche = job.ask.niche ?? "Imported list";
   const batch = await deps.createBatch({
     niche,
@@ -447,7 +483,7 @@ async function startListJob(
     scraper: "import",
     limit: rows.length,
     country_code: job.ask.countryCode ?? "us",
-    settings: { ai_lookup: true, import_caps: rows.length } as CreateBatchInput["settings"],
+    settings: { ai_lookup: checks.lookup, ai_checks: checks, import_caps: rows.length } as CreateBatchInput["settings"],
     extra: { brain_job_id: job.id },
   });
   try {

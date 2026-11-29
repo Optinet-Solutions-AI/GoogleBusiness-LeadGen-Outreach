@@ -45,7 +45,7 @@ import { searchTripAdvisor, TRIPADVISOR_TYPES, type TripAdvisorType } from "../s
 import { robotCapUsd } from "../pricing";
 import { PLATFORM_LABEL } from "../review-sites";
 import { chunk, splitRefound } from "./refound";
-import { BatchSettingsSchema, batchAiCap, batchCap, batchTimeBudgetMs, stopsNewRowsAtBudget } from "../batch-settings";
+import { BatchSettingsSchema, batchAiCap, batchSiteCap, batchScoreCap, batchTimeBudgetMs, stopsNewRowsAtBudget } from "../batch-settings";
 import { isWrongCountryLead, isWrongState, addressState } from "../geo-check";
 import type { NormalizedLead, WebsiteKind } from "../services/types";
 import { auditWebsite } from "../services/website-auditor";
@@ -432,7 +432,7 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
         log.warn({ err: String(err).slice(0, 200) }, "stage_1.early_save_failed");
       }
     };
-    const caps = { site: batchCap(env.WEBSITE_AI_MAX_PER_BATCH, batch.settings), score: batchCap(env.LEAD_SCORE_MAX_PER_BATCH, batch.settings), budgetMs: batchTimeBudgetMs(batch.scraper) };
+    const caps = { site: batchSiteCap(env.WEBSITE_AI_MAX_PER_BATCH, batch.settings), score: batchScoreCap(env.LEAD_SCORE_MAX_PER_BATCH, batch.settings), budgetMs: batchTimeBudgetMs(batch.scraper) };
     const { rows: enriched, ai } = await enrichInParallel(qualifiedRows, batch.scraper, region, ctl, saveEach, aiCap, 0, caps);
     ctl?.report?.("save", `saving ${enriched.length} checked lead${enriched.length === 1 ? "" : "s"}…`);
     // Only the leads whose early save failed: saving the rest again would undo what the operator did to them meanwhile
@@ -518,7 +518,7 @@ export async function resumeEnrichment(
       ({ error: uErr } = await db.from("leads").update(saveFields).eq("id", id as string));
     }
     if (uErr) log.warn({ lead_id: id, err: uErr.message }, "stage_1.resume.save_failed");
-  }, resumeCap, scoredAlready ?? 0, { site: batchCap(env.WEBSITE_AI_MAX_PER_BATCH, batch.settings), score: batchCap(env.LEAD_SCORE_MAX_PER_BATCH, batch.settings), budgetMs: batchTimeBudgetMs(batch.scraper) });
+  }, resumeCap, scoredAlready ?? 0, { site: batchSiteCap(env.WEBSITE_AI_MAX_PER_BATCH, batch.settings), score: batchScoreCap(env.LEAD_SCORE_MAX_PER_BATCH, batch.settings), budgetMs: batchTimeBudgetMs(batch.scraper) });
   await saveAiNotices(batch.id, ai, resumeCap, resumeCap === 0 && env.CONTACT_AI_MAX_PER_BATCH > 0);
   const pending = rows.length - enriched.length;
   const stopped = pending > 0 ? (ctl?.stopRequested() ?? null) : null;

@@ -11,6 +11,7 @@
  * workflows/run_brain_job.md.
  */
 import type { ServiceKey } from "@/lib/email/service-templates";
+import { cleanAiChecks, type AiChecks } from "./setup";
 
 export type Channel = "email" | "form" | "call";
 export const CHANNELS: readonly Channel[] = ["email", "form", "call"];
@@ -25,6 +26,9 @@ export interface JobSettings {
   includeEu: boolean;
   /** When "Send now" was pressed (29 Nov 2026): forms released then skip the sending window. */
   sendNowAt?: string;
+  /** Setup (30 Nov 2026): how many leads to find (a new search only) and which AI checks to pay for. */
+  leads?: number;
+  aiChecks?: AiChecks;
 }
 
 /** The operator's defaults (26 Nov 2026): $20, every channel, 10 emails / 10 forms / 5 calls a day, no follow-ups, EU/UK out. */
@@ -67,6 +71,8 @@ export function cleanSettings(raw: unknown): JobSettings {
     followUps: Math.round(clamp(r.followUps, 0, 3, DEFAULT_SETTINGS.followUps)) as 0 | 1 | 2 | 3,
     includeEu: r.includeEu === true,
     ...(typeof r.sendNowAt === "string" && Number.isFinite(Date.parse(r.sendNowAt)) ? { sendNowAt: r.sendNowAt } : {}),
+    ...(typeof r.leads === "number" && Number.isFinite(r.leads) ? { leads: Math.floor(clamp(r.leads, 1, MAX_COUNT, 1)) } : {}),
+    ...(r.aiChecks && typeof r.aiChecks === "object" ? { aiChecks: cleanAiChecks(r.aiChecks) } : {}),
   };
 }
 
