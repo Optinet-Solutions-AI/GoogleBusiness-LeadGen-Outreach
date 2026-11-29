@@ -23,6 +23,8 @@ import { campaignTimezone } from "@/lib/call-hours";
 import { staggerSends, type SendWindow } from "@/lib/campaigns/send-window";
 import { byScoreDesc } from "@/lib/leads/lead-score";
 import { fetchLeadScores } from "@/lib/leads/lead-score-load";
+import { countMailboxSends } from "@/lib/email/mailbox-usage";
+import { leastUsed } from "@/lib/email/mailbox-pick";
 import { SERVICES, type ServiceKey } from "@/lib/email/service-templates";
 import { listTemplates } from "@/lib/email/template-library";
 import { listTests, runningWithCounts, winnersByOffer } from "@/lib/email/email-tests";
@@ -314,6 +316,8 @@ export async function startBatchEmail(
   const schedule = staggerSends({ ids: eligible.map((l) => l.id), window, after: new Date(), gapMinutes });
 
   const picker = makeEmailPicker({ tests: ctx.tests, winners: ctx.winners });
+  // Least-used mailbox first per lead, counting as it assigns (29 Nov 2026: "why is it always Grace").
+  const sentToday: Record<string, number> = await countMailboxSends(ctx.mailboxes.map((m) => m.email)).catch(() => ({}));
   const turn = new Map<ServiceKey, number>();
   const enrolledIds: string[] = [];
   let failed = 0;
@@ -323,7 +327,8 @@ export async function startBatchEmail(
       const pool = poolFor(offer, ctx.mailboxes);
       const n = turn.get(offer) ?? 0;
       turn.set(offer, n + 1);
-      const box = pool[n % pool.length];
+      const box = leastUsed(pool, sentToday);
+      sentToday[box.email.toLowerCase()] = (sentToday[box.email.toLowerCase()] ?? 0) + 1;
       const picked = picker.pick(offer, o.choices[offer] ?? "auto");
       const email = emailFor(picked.key, offer, l, { city: ctx.batch.city, senderName: box.from_name }, ctx.saved);
       const plan = buildLeadPlan({

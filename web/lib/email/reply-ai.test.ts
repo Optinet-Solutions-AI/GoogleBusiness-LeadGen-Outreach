@@ -127,3 +127,8 @@ describe("prefillDraft (the Inbox reading pane and the thread page, QA A03 28 No
     expect(prefillDraft(null, null)).toBeNull();
   });
 });
+
+describe("English summaries (29 Nov 2026)", () => {
+  it("the summary is English; the draft follows their language", () =>
+    expect(replyInstructions()).toContain("Write the summary in English; write the draft in the language of their reply."));
+});

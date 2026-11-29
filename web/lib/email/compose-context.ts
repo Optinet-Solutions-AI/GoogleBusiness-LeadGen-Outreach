@@ -10,6 +10,8 @@
  * Read-only, no paid calls. Tolerates migrations 049 (signals) and 060 (seq_max_step) not being applied.
  */
 import "@/lib/server-guard";
+import { countMailboxSends } from "@/lib/email/mailbox-usage";
+import { leastUsed } from "@/lib/email/mailbox-pick";
 import { getDb } from "@/lib/db";
 import { fetchSignals } from "@/lib/lead-signal-data";
 import { resolveSegment } from "@/lib/segment";
@@ -107,7 +109,8 @@ export async function loadComposeContext(leadId: string): Promise<ComposeContext
   const r = contactReadiness({ ...lead, signal_type: signal?.signal_type ?? null });
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const platform = str(meta.platform);
-  const preferredSender = segment === "reputation" ? await optiRateSender(db).catch(() => null) : null;
+  // Reputation leads: an OptiRate mailbox; everyone else: the least-used active mailbox (29 Nov 2026: "always Grace").
+  const preferredSender = segment === "reputation" ? await optiRateSender(db).catch(() => null) : await leastUsedSender(db).catch(() => null);
   return {
     leadId: lead.id,
     businessName: lead.business_name,
@@ -138,6 +141,14 @@ export async function loadComposeContext(leadId: string): Promise<ComposeContext
 }
 
 const PLATFORM_NAME: Record<string, string> = { trustpilot: "Trustpilot", tripadvisor: "TripAdvisor" };
+
+/** The active mailbox with the fewest sends in the last 24 hours (Send email's starting mailbox). */
+async function leastUsedSender(db: ReturnType<typeof getDb>): Promise<string | null> {
+  const { data } = await db.from("email_accounts").select("email").eq("status", "active").not("smtp_host", "is", null).order("created_at", { ascending: true });
+  const boxes = (data ?? []) as { email: string }[];
+  if (!boxes.length) return null;
+  return leastUsed(boxes, await countMailboxSends(boxes.map((b) => b.email))).email;
+}
 
 /** The OptiRate mailbox with the most of today's warm-up allowance left (sends counted over the last 24 hours). */
 async function optiRateSender(db: ReturnType<typeof getDb>): Promise<string | null> {

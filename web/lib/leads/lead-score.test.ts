@@ -172,3 +172,7 @@ describe("review fixes (29 Nov 2026)", () => {
     expect(websiteCheckFailed("not_run", "2026-11-29T10:00:00Z").error).toBe("The AI website check didn't run this time (its limit was reached or the AI was unavailable). Check website again.");
   });
 });
+
+describe("English only (29 Nov 2026)", () => {
+  it("the score writes in English", () => expect(SCORE_INSTRUCTIONS).toContain("Write everything in English."));
+});

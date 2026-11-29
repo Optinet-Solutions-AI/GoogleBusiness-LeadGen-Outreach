@@ -107,3 +107,7 @@ describe("factual reasons (Meny 27 Nov 2026)", () => {
     expect(judgeInstructions()).toContain("Never guess what isn't in the facts (call volume, missed calls, revenue, staff, how busy they are).");
   });
 });
+
+describe("English only (29 Nov 2026: a reason ended in Arabic)", () => {
+  it("the judge writes in English", () => expect(judgeInstructions()).toContain("Write everything in English."));
+});

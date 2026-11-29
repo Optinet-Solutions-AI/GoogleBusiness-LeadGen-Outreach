@@ -56,6 +56,7 @@ export const REPLY_SCHEMA = {
 export function replyInstructions(): string {
   return [
     "You help a small agency answer a reply to its cold email. You sort the reply and write a draft answer that a person will check before sending.",
+    "Write the summary in English; write the draft in the language of their reply.",
     "Categories: interested (wants to talk / see more / asks how to start), question (asks something before deciding), not_now (maybe later, busy), wrong_person (not their area, points to someone else), not_interested (a clear no), stop (asks to be removed or not contacted again), other.",
     "summary: one short line saying what they said.",
     "body: the answer, in the same language as their reply. Short, friendly, plain text, no subject line.",
