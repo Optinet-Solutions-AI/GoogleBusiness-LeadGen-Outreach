@@ -245,3 +245,26 @@ export function dialTarget(m: TestMode, testPhone: string | null, real: string |
   if (!r) return null;
   return { phone: r.to, isTest: Boolean(testPhone) || r.redirected };
 }
+
+/**
+ * Like testRecipient, with a daily cap per test inbox (Meny, 27 Nov 2026: "you're going to kill the domain"). The usual
+ * test inbox while it's under `cap` sends in the last 24 h, else another test inbox under the cap (list order); every
+ * inbox full → "full" (automatic emails wait, a hand send is refused). A lead whose own address is a test address is
+ * never capped. No test email → null.
+ */
+export function testInbox(m: TestMode, real: string, sentToday: Record<string, number>, cap: number): { to: string; redirected: boolean } | "full" | null {
+  const r = testRecipient(m, "email", real);
+  if (!r || !r.redirected) return r;
+  const under = (a: string) => (sentToday[cleanEmail(a)] ?? 0) < cap;
+  if (under(r.to)) return r;
+  const other = m.emails.find((a) => a !== r.to && under(a));
+  return other ? { to: other, redirected: true } : "full";
+}
+
+export function TEST_INBOX_FULL_TEXT(addr: string, cap: number): string {
+  return `Test mode: ${addr} already got ${cap} test emails today, so this one wasn't sent. Try tomorrow, or add another test address.`;
+}
+
+export function TEST_CAP_TEXT(cap: number): string {
+  return `Each test inbox gets at most ${cap} emails a day; the rest wait for the next day.`;
+}

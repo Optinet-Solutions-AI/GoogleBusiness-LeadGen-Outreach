@@ -18,9 +18,10 @@
 
 import "@/lib/server-guard";
 import { getDb } from "../db";
+import { env } from "../config";
 import { getLogger } from "../logger";
 import { isOngageConfigured, sendEmailOngage } from "./ongage";
-import { TEST_MODE_TEXT, getTestMode, testRecipient, testSubject } from "@/lib/test-mode";
+import { TEST_INBOX_FULL_TEXT, TEST_MODE_TEXT, getTestMode, testInbox, testRecipient, testSubject } from "@/lib/test-mode";
 
 const log = getLogger("email-sender");
 
@@ -117,6 +118,26 @@ async function countSentLast24h(fromAddr: string): Promise<number> {
   return count ?? 0;
 }
 
+/** Emails sent to each test address in the last 24 hours (the test inbox cap, 29 Nov 2026). An error counts as none. */
+async function countTestSends(addrs: string[]): Promise<Record<string, number>> {
+  if (!addrs.length) return {};
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const { data, error } = await getDb()
+    .from("email_messages")
+    .select("to_addr")
+    .eq("direction", "outbound")
+    .eq("status", "sent")
+    .in("to_addr", addrs)
+    .gte("created_at", since);
+  if (error) return {};
+  const out: Record<string, number> = {};
+  for (const r of (data ?? []) as { to_addr: string | null }[]) {
+    const k = (r.to_addr ?? "").trim().toLowerCase();
+    if (k) out[k] = (out[k] ?? 0) + 1;
+  }
+  return out;
+}
+
 /**
  * Send one email from a mailbox's address through Ongage. Ongage links the
  * screenshot by URL (no attachments) and doesn't send the threading headers.
@@ -132,10 +153,17 @@ export async function sendFromAccount(
   html: string,
   options: { screenshotPath?: string; inReplyTo?: string; references?: string[] },
 ): Promise<{ success: true; messageId: string; to: string; subject: string } | { success: false; error: string }> {
-  const r = testRecipient(await getTestMode(), "email", to);
-  if (!r) {
+  const tm = await getTestMode();
+  const first = testRecipient(tm, "email", to);
+  if (!first) {
     log.warn({ to }, "email_sender.test_mode_no_test_address");
     return { success: false, error: TEST_MODE_TEXT };
+  }
+  // The daily cap per test inbox (29 Nov 2026): another test inbox under the cap, or refused when every one is full.
+  const r = first.redirected ? testInbox(tm, to, await countTestSends(tm.emails), env.TEST_INBOX_DAILY_CAP) : first;
+  if (r === "full" || !r) {
+    log.warn({ to, test_to: first.to }, "email_sender.test_inbox_full");
+    return { success: false, error: TEST_INBOX_FULL_TEXT(first.to, env.TEST_INBOX_DAILY_CAP) };
   }
   const sendSubject = r.redirected ? testSubject(subject, to) : subject;
   if (r.redirected) log.info({ to, test_to: r.to }, "email_sender.test_mode_redirected");
@@ -164,8 +192,15 @@ export async function sendOutreachEmail(input: {
 
   // Test mode with no test address on the list (or the setting unreadable): the email WAITS, held like the kill
   // switch, so its sequence / campaign is never stopped as "failed" (review fix, 28 Nov 2026).
-  if (!testRecipient(await getTestMode(), "email", input.to)) {
+  const tm = await getTestMode();
+  const testTo = testRecipient(tm, "email", input.to);
+  if (!testTo) {
     log.warn({ to: input.to }, "email_sender.test_mode_held_no_test_address");
+    return { sent: false, noop: false, messageId: null, reason: "paused" };
+  }
+  // Every test inbox at its daily cap: the email waits for tomorrow (held, never failed / stopped).
+  if (testTo.redirected && testInbox(tm, input.to, await countTestSends(tm.emails), env.TEST_INBOX_DAILY_CAP) === "full") {
+    log.warn({ to: input.to }, "email_sender.test_inbox_full_held");
     return { sent: false, noop: false, messageId: null, reason: "paused" };
   }
 

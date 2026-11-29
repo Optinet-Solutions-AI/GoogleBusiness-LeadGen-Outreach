@@ -16,6 +16,7 @@
  */
 import "@/lib/server-guard";
 import { getTestMode } from "@/lib/test-mode";
+import { env } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
 import { campaignTimezone } from "@/lib/call-hours";
@@ -75,6 +76,8 @@ export interface BatchEmailPlan {
   formLeads: number;
   /** Test mode is on: every email goes to the test list instead of the business (28 Nov 2026). */
   testMode: boolean;
+  /** Test mode's daily cap per test inbox (29 Nov 2026). */
+  testCap: number;
 }
 
 const LEAD_COLS =
@@ -229,6 +232,7 @@ export async function loadBatchEmailPlan(batchId: string, o: { includeEu: boolea
     running: ctx.running,
     formLeads: formLeadCount(ctx, o.includeEu),
     testMode: ctx.testMode.on,
+    testCap: env.TEST_INBOX_DAILY_CAP,
   };
 }
 

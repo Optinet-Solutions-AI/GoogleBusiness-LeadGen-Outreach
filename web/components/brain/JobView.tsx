@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
-import { TEST_BANNER_TEXT } from "@/lib/test-mode-rules";
+import { TEST_BANNER_TEXT, TEST_CAP_TEXT } from "@/lib/test-mode-rules";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
@@ -53,6 +53,8 @@ interface JobData {
   progress?: Progress | null;
   /** Test mode is on: every send goes to the test list instead of the business (28 Nov 2026). */
   testMode?: boolean;
+  /** Test mode's daily cap per test inbox (TEST_INBOX_DAILY_CAP). */
+  testCap?: number;
 }
 
 const INPUT = "h-9 px-3 text-[13px] text-ink border border-rule-strong rounded-lg bg-white focus:ring-2 focus:ring-action/20 focus:border-action outline-none";
@@ -429,7 +431,11 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
 
       {job.status === "review" && totals && (
         <>
-          {data.testMode && <p className="rounded-lg border border-action/30 bg-action/5 px-3 py-2 text-[12px] text-ink">{TEST_BANNER_TEXT}</p>}
+          {data.testMode && (
+            <p className="rounded-lg border border-action/30 bg-action/5 px-3 py-2 text-[12px] text-ink">
+              {TEST_BANNER_TEXT} {TEST_CAP_TEXT(data.testCap ?? 5)}
+            </p>
+          )}
           {contact && (
             <ContactPanel
               value={contact}

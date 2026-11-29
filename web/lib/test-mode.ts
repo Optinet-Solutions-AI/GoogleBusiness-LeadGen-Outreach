@@ -15,7 +15,7 @@ import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
 import { CLOSED, addContact, parseTestMode, removeContact, withHistory, type ContactKind, type TestMode } from "./test-mode-rules";
 
-export { TEST_MODE_TEXT, TEST_FORM_TEXT, TEST_BANNER_TEXT, allowEmail, allowPhone, allowUrl, testRecipient, testSubject, testTagAddress, isTestSender, isTesterReply, dialTarget, testFormUrl, type TestMode } from "./test-mode-rules";
+export { TEST_MODE_TEXT, TEST_FORM_TEXT, TEST_BANNER_TEXT, allowEmail, allowPhone, allowUrl, testRecipient, testSubject, testTagAddress, isTestSender, isTesterReply, dialTarget, testFormUrl, testInbox, TEST_INBOX_FULL_TEXT, TEST_CAP_TEXT, type TestMode } from "./test-mode-rules";
 
 const log = getLogger("test-mode");
 const KEY = "test_mode";

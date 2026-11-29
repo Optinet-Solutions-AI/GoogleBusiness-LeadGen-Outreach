@@ -181,6 +181,8 @@ const Schema = z.object({
   //   LEAD_SCORE_MAX_PER_BATCH — most leads one scrape batch (or "Score this batch") scores (0 = off).
   OPENAI_SCORE_MODEL: z.string().default("gpt-5.4-mini"),
   LEAD_SCORE_MAX_PER_BATCH: z.coerce.number().int().min(0).default(100),
+  //   TEST_INBOX_DAILY_CAP — Test mode: most emails one test inbox gets in 24 hours (29 Nov 2026, protects the domain).
+  TEST_INBOX_DAILY_CAP: z.coerce.number().int().min(1).default(5),
 
   // AI reply handling (lib/email/reply-ai*.ts, workflows/handle_replies_with_ai.md, 27 Nov 2026): sort each human
   // reply and write a draft answer a person sends from the Inbox. ~1 cent a reply (OPENAI_CONTACT_USD_PER_MTOK_* rates).

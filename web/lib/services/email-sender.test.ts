@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   row: null as Record<string, unknown> | null,
   /** When set, each maybeSingle() takes the next row from here (getSenderAccount, then mailboxStatus). */
   rows: null as (Record<string, unknown> | null)[] | null,
+  /** Test sends in the last 24 h (the test inbox cap counts these). */
+  sent: [] as { to_addr: string }[],
   // Test mode (075): switched off unless a test switches it on.
   testMode: { on: false, emails: [] as string[], phones: [] as string[], hosts: [] as string[] },
 }));
@@ -24,7 +26,8 @@ vi.mock("./ongage", () => ({ sendEmailOngage: mocks.sendEmailOngage, isOngageCon
 vi.mock("../db", () => {
   // Chainable query stub: every builder call returns itself; maybeSingle yields the mailbox row.
   const q: Record<string, unknown> = {};
-  for (const m of ["from", "select", "eq", "not", "limit", "gte"]) q[m] = () => q;
+  for (const m of ["from", "select", "eq", "not", "limit", "gte", "in"]) q[m] = () => q;
+  q.then = (ok: (r: { data: unknown; error: null }) => unknown) => Promise.resolve({ data: mocks.sent, error: null }).then(ok);
   q.maybeSingle = async () => ({ data: mocks.rows ? (mocks.rows.shift() ?? null) : mocks.row });
   return { getDb: () => q };
 });
@@ -153,5 +156,30 @@ describe("a paused mailbox (auto-pause, 27 Nov 2026)", () => {
   it("with no mailbox at all it stays the old dev no-op", async () => {
     mocks.rows = [null, null];
     expect(await sendOutreachEmail({ to: "joe@example.com", subject: "s", html: "h", senderEmail: "gone@x.com" })).toMatchObject({ sent: true, noop: true });
+  });
+});
+
+describe("the test inbox cap (29 Nov 2026)", () => {
+  beforeEach(() => {
+    mocks.sendEmailOngage.mockReset();
+    mocks.sendEmailOngage.mockResolvedValue({ success: true, messageId: "m1" });
+    mocks.testMode = { on: true, emails: ["qa@test.example"], phones: [], hosts: [] };
+    mocks.sent = Array.from({ length: 5 }, () => ({ to_addr: "qa@test.example" }));
+  });
+
+  it("a hand send to a full test inbox is refused, Ongage never called", async () => {
+    const r = await sendFromAccount(account, "owner@realplumber.com", "Hi", "<p>x</p>", {});
+    expect(r).toEqual({ success: false, error: "Test mode: qa@test.example already got 5 test emails today, so this one wasn't sent. Try tomorrow, or add another test address." });
+    expect(mocks.sendEmailOngage).not.toHaveBeenCalled();
+  });
+
+  it("an automatic email to a full test inbox waits (held)", async () => {
+    mocks.row = mailbox;
+    mocks.rows = null;
+    mocks.isOngageConfigured.mockReturnValue(true);
+    const r = await sendOutreachEmail({ to: "owner@realplumber.com", subject: "Hi", html: "<p>x</p>" });
+    expect(r).toEqual({ sent: false, noop: false, messageId: null, reason: "paused" });
+    expect(mocks.sendEmailOngage).not.toHaveBeenCalled();
+    mocks.sent = [];
   });
 });

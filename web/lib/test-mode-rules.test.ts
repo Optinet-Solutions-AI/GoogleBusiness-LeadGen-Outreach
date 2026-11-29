@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, isTesterReply, outsideTestPeriods, dialTarget, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
+import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, isTesterReply, testInbox, TEST_INBOX_FULL_TEXT, outsideTestPeriods, dialTarget, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
 
 const ON = parseTestMode({ on: true, emails: ["QA@Example.com"], phones: ["+1 512 555 0123"], hosts: ["www.rateup-app.test"] });
 
@@ -210,5 +210,23 @@ describe("review fixes (28 Nov 2026)", () => {
   it("testModeGap: contact forms need the app's address in Test mode", () => {
     expect(testModeGap(m(["a@t.com"]), ["email", "form"], { formsReady: false })).toBe("Test mode is on but the app's address isn't set (PUBLIC_BASE_URL), so contact forms can't go to the test page. Untick contact forms, or set it first.");
     expect(testModeGap(m(["a@t.com"]), ["email", "form"], { formsReady: true })).toBeNull();
+  });
+});
+
+describe("testInbox: a daily cap per test inbox (Meny 27 Nov 2026: don't flood one inbox)", () => {
+  const m = parseTestMode({ on: true, emails: ["a@t.com", "b@t.com"], phones: [], hosts: [] });
+  const usual = testRecipient(m, "email", "info@joes.com")!.to;
+  const other = usual === "a@t.com" ? "b@t.com" : "a@t.com";
+  it("the usual test inbox while it's under the cap; the other one when it's full; 'full' when both are", () => {
+    expect(testInbox(m, "info@joes.com", {}, 5)).toEqual({ to: usual, redirected: true });
+    expect(testInbox(m, "info@joes.com", { [usual]: 5 }, 5)).toEqual({ to: other, redirected: true });
+    expect(testInbox(m, "info@joes.com", { [usual]: 5, [other]: 7 }, 5)).toBe("full");
+  });
+  it("a lead whose own address is a test address is never capped; no test address → null", () => {
+    expect(testInbox(m, "a@t.com", { "a@t.com": 99 }, 5)).toEqual({ to: "a@t.com", redirected: false });
+    expect(testInbox(parseTestMode({ on: true, emails: [], phones: [], hosts: [] }), "info@joes.com", {}, 5)).toBeNull();
+  });
+  it("the hand-send refusal", () => {
+    expect(TEST_INBOX_FULL_TEXT("a@t.com", 5)).toBe("Test mode: a@t.com already got 5 test emails today, so this one wasn't sent. Try tomorrow, or add another test address.");
   });
 });
