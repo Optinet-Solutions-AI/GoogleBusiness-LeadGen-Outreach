@@ -45,6 +45,17 @@ export function EmailCampaignControls({
   const isActive = status === "active";
   const isPaused = status === "paused";
 
+  // "Send now" (29 Nov 2026): the first emails still waiting go now, ignoring their business hours and timezone.
+  async function sendNow() {
+    if (!window.confirm("Send now ignores the leads' business hours and timezone. Send the first emails that are still waiting now?")) return;
+    setBusy(true);
+    const res = await fetchJson<{ emails: number }>(`/api/campaigns/${campaignId}/send-now`, { method: "POST" });
+    setBusy(false);
+    if (!res.success) return toast.error(res.error, { title: "Not sent" });
+    toast.success(`${res.data.emails} first email${res.data.emails === 1 ? "" : "s"} going out now (within a few minutes).`);
+    router.refresh();
+  }
+
   async function setStatus(next: "paused" | "active", label: string) {
     setBusy(true);
     const res = await fetchJson(`/api/campaigns/${campaignId}`, {
@@ -78,6 +89,9 @@ export function EmailCampaignControls({
             </span>{" "}
             <span className="text-ink-muted">sending within caps + the send window, rotating across your mailboxes.</span>
           </p>
+          <button type="button" className="btn btn-sm" onClick={() => void sendNow()} disabled={busy} title="Send the waiting first emails now, ignoring business hours">
+            Send now
+          </button>
           <Button variant="secondary" onClick={() => setStatus("paused", "Campaign paused.")} loading={busy}>
             {!busy && <Pause strokeWidth={2} />} Pause
           </Button>

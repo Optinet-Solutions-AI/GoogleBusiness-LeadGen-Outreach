@@ -27,6 +27,7 @@ function deps(j: BrainJob, over: Partial<ControlDeps> = {}): ControlDeps {
     batchStatus: vi.fn(async () => "done"),
     resumeBatch: vi.fn(async () => {}),
     startPlan: vi.fn(async () => {}),
+    sendNow: vi.fn(async () => ({ ok: true as const, emails: 0, forms: 0, calls: 0 })),
     ...over,
   };
 }
@@ -174,5 +175,17 @@ describe("pause / cancel while it searches or judges (27 Nov 2026)", () => {
     const e = deps(working("planning"), y);
     expect(await controlJob("J1", { kind: "cancel" }, e)).toMatchObject({ ok: true, job: { status: "cancelled" } });
     expect(y.cancelBatch).not.toHaveBeenCalled();
+  });
+});
+
+describe("send now (29 Nov 2026)", () => {
+  it("only a running job; a running one hands over to the send-now step", async () => {
+    const sendNow = vi.fn(async () => ({ ok: true as const, emails: 1, forms: 1, calls: 0 }));
+    const paused = await controlJob("J1", { kind: "send_now", oidcToken: null }, deps(job({ status: "review" }), { sendNow }));
+    expect(paused).toMatchObject({ ok: false, message: "Only a running job can send now." });
+    expect(sendNow).not.toHaveBeenCalled();
+    const r = await controlJob("J1", { kind: "send_now", oidcToken: "T" }, deps(job({ status: "running" }), { sendNow }));
+    expect(r).toMatchObject({ ok: true });
+    expect(sendNow).toHaveBeenCalledWith("J1", "T");
   });
 });

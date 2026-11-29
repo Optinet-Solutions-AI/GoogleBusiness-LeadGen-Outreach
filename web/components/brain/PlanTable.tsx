@@ -40,6 +40,9 @@ export interface TableRow {
   call_state: string | null;
   outcome: string | null;
   outcome_reason: string | null;
+  /** When the first email / form is due, and when the call is due (Send now counts what is still waiting). */
+  first_touch_at?: string | null;
+  call_due_at?: string | null;
 }
 
 const CHANNEL: Record<Channel, { label: string; Icon: typeof Mail }> = {

@@ -41,4 +41,5 @@ export const controlBody = z.discriminatedUnion("action", [
   z.object({ action: z.literal("resume") }),
   z.object({ action: z.literal("cancel") }),
   z.object({ action: z.literal("raise_budget"), budgetUsd: z.number().positive().max(500) }),
+  z.object({ action: z.literal("send_now") }),
 ]);

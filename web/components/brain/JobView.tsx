@@ -24,6 +24,7 @@ import type { JobSettings, JobStatus } from "@/lib/brain/rules";
 import { DEFAULT_SETTINGS } from "@/lib/brain/rules";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import type { Progress } from "@/lib/progress";
+import { releasePlan } from "@/lib/brain/send-now";
 import { approvePayload, earlyControl, switchChannel, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, type RowPick } from "@/lib/brain/view";
 import { PlanTable, offerLabel, type TableRow } from "./PlanTable";
 import { attachmentsLine, type AttachmentNote } from "@/lib/brain/attachments";
@@ -514,6 +515,29 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
             )}
             {isLive(job.status) && (
               <div className="flex flex-wrap items-center gap-2">
+                {job.status === "running" && (() => {
+                  // "Send now" (29 Nov 2026): what is still waiting goes now, ignoring business hours and timezone.
+                  const waiting = releasePlan(
+                    data.rows.filter((r) => r.approved).map((r) => ({ ...r, first_touch_at: r.first_touch_at ?? null, call_due_at: r.call_due_at ?? null })),
+                    new Date(),
+                    !!data.testMode,
+                  );
+                  const total = waiting.emails.length + waiting.forms.length + waiting.calls.length;
+                  if (!total) return null;
+                  const parts = [`${waiting.emails.length} first email${waiting.emails.length === 1 ? "" : "s"}`, `${waiting.forms.length} contact form${waiting.forms.length === 1 ? "" : "s"}`];
+                  if (data.testMode) parts.push(`${waiting.calls.length} AI call${waiting.calls.length === 1 ? "" : "s"} (Test mode: they ring the test phone)`);
+                  return (
+                    <Button
+                      onClick={() =>
+                        window.confirm(`Send now ignores the leads' business hours and timezone. Send ${parts.join(", ")} now?`) &&
+                        void post("/control", "POST", { action: "send_now" }, "Sending now: emails and forms go out within a few minutes.")
+                      }
+                      disabled={busy}
+                    >
+                      Send now
+                    </Button>
+                  );
+                })()}
                 {job.status === "running" ? (
                   <Button variant="secondary" onClick={() => void post("/control", "POST", { action: "pause" }, "Paused. Emails, forms and new calls wait.")} disabled={busy}>
                     Pause

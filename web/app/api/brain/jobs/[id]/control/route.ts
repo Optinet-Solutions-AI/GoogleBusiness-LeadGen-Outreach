@@ -22,7 +22,11 @@ export const POST = withApi(async (req, { params }) => {
   // Resume of a job paused during its search or judging starts Cloud Run again: it needs the Vercel OIDC token.
   const oidcToken = req.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN || null;
   const action: ControlAction =
-    b.action === "raise_budget" ? { kind: "raise_budget", budgetUsd: b.budgetUsd } : b.action === "resume" ? { kind: "resume", oidcToken } : { kind: b.action };
+    b.action === "raise_budget"
+      ? { kind: "raise_budget", budgetUsd: b.budgetUsd }
+      : b.action === "resume" || b.action === "send_now"
+        ? { kind: b.action, oidcToken }
+        : { kind: b.action };
   const r = await controlJob(params.id, action);
-  return r.ok ? ok({ job: forBrowser(r.job) }) : fail(r.message, 409);
+  return r.ok ? ok({ job: forBrowser(r.job), ...("sent" in r && r.sent ? { sent: r.sent } : {}) }) : fail(r.message, 409);
 });

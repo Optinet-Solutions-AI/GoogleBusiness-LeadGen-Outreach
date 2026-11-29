@@ -21,6 +21,7 @@ import { BatchControlError, controlBatch } from "@/lib/pipeline/batch-control";
 import { triggerBatchJob, triggerJob } from "@/lib/services/cloud-run";
 import { batchJobTimeoutS } from "@/lib/batch-settings";
 import { getJob, updateJob, type BrainJob } from "./jobs";
+import { sendNowJob } from "./send-now-run";
 import { FORM_USD, canSpend, cleanSettings, type JobStatus } from "./rules";
 
 const log = getLogger("brain-control");
@@ -29,7 +30,8 @@ export type ControlAction =
   | { kind: "pause" }
   | { kind: "resume"; oidcToken?: string | null }
   | { kind: "cancel" }
-  | { kind: "raise_budget"; budgetUsd: number };
+  | { kind: "raise_budget"; budgetUsd: number }
+  | { kind: "send_now"; oidcToken?: string | null };
 
 export interface ControlDeps {
   getJob: (id: string) => Promise<BrainJob | null>;
@@ -47,6 +49,8 @@ export interface ControlDeps {
   resumeBatch: (batchId: string, oidcToken: string | null) => Promise<void>;
   /** Run the judging on Cloud Run (MODE=brain STEP=plan). */
   startPlan: (jobId: string, oidcToken: string | null) => Promise<void>;
+  /** "Send now" (29 Nov 2026): lib/brain/send-now-run.ts. */
+  sendNow: (jobId: string, oidcToken: string | null) => Promise<{ ok: true; emails: number; forms: number; calls: number } | { ok: false; message: string }>;
 }
 
 /** What to do with a lead's place in the call queue when its job no longer wants the call. Pure. */
@@ -115,6 +119,7 @@ const defaultDeps: ControlDeps = {
   startPlan: async (jobId, oidcToken) => {
     await triggerJob({ MODE: "brain", STEP: "plan", JOB_ID: jobId }, { oidcToken, timeoutSeconds: 1800 });
   },
+  sendNow: (jobId, oidcToken) => sendNowJob(jobId, { oidcToken }),
   setEmails: async (campaignId, status) => {
     await setCampaignStatus(campaignId, status);
   },
@@ -144,10 +149,20 @@ const PAUSE_NOTICE: Partial<Record<JobStatus, string>> = {
 /** Paused before Approve (during the search or the judging): nothing was sent, no email campaign exists. */
 const pausedBeforeApproval = (job: BrainJob) => job.status === "paused" && !job.approved_at && !job.email_campaign_id;
 
-export async function controlJob(jobId: string, action: ControlAction, deps: ControlDeps = defaultDeps): Promise<{ ok: true; job: BrainJob } | { ok: false; message: string }> {
+export async function controlJob(
+  jobId: string,
+  action: ControlAction,
+  deps: ControlDeps = defaultDeps,
+): Promise<{ ok: true; job: BrainJob; sent?: { emails: number; forms: number; calls: number } } | { ok: false; message: string }> {
   const job = await deps.getJob(jobId);
   if (!job) return { ok: false, message: "Job not found." };
   const done = (patch: Partial<BrainJob>) => ({ ok: true as const, job: { ...job, ...patch } });
+
+  if (action.kind === "send_now") {
+    if (job.status !== "running") return { ok: false, message: "Only a running job can send now." };
+    const r = await deps.sendNow(jobId, action.oidcToken ?? null);
+    return r.ok ? { ok: true, job, sent: { emails: r.emails, forms: r.forms, calls: r.calls } } : r;
+  }
 
   if (action.kind === "pause") {
     const patch = { status: "paused" as const, notice: PAUSE_NOTICE[job.status] ?? "Paused by you." };
