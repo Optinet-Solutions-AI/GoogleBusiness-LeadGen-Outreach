@@ -94,6 +94,16 @@ export interface Question {
 const BUDGETS = [10, 20, 50];
 
 /** The questions asked before a job starts, each with its suggested answer preselected. */
+/** The cost shown next to Start (Meny, 27 Nov 2026: "show me how much it costs before it starts"). */
+export function costLine(estimateUsd: number, budgetUsd: number): string {
+  return `About $${estimateUsd.toFixed(2)} for this job (it stops at your $${budgetUsd} budget).`;
+}
+
+/**
+ * The questions before Start: only what the search needs (the budget, and EU/UK when the place is there: it decides
+ * which leads are judged and paid for). How to contact the leads is chosen on the plan, after they're shown (Meny,
+ * 27 Nov 2026: "show me the leads first").
+ */
 export function buildQuestions(o: { ask: Ask; estimate: ReturnType<typeof jobEstimate>; callsAvailable: boolean; isEuPlace: boolean }): Question[] {
   const d: JobSettings = DEFAULT_SETTINGS;
   const need = o.estimate.totalUsd;
@@ -109,41 +119,6 @@ export function buildQuestions(o: { ask: Ask; estimate: ReturnType<typeof jobEst
         `About $${need.toFixed(2)} if everything goes out: search and AI checks $${o.estimate.searchUsd.toFixed(2)}, ` +
         `judging the leads $${o.estimate.judgeUsd.toFixed(2)}, contact forms up to $${o.estimate.formsUsd.toFixed(2)}. ` +
         "AI calls are limited by number, not money. I stop when the budget is reached.",
-    },
-    {
-      key: "channels",
-      label: "How may I contact them?",
-      kind: "ticks",
-      options: [
-        { value: "email", label: "Email" },
-        { value: "form", label: "Contact form on their website" },
-        { value: "call", label: "AI call (2 days later)" },
-      ],
-      value: { ...d.channels, call: o.callsAvailable && d.channels.call },
-      ...(o.callsAvailable ? {} : { note: "AI calls aren't connected (no Voizo key), so calls are off for this job." }),
-    },
-    {
-      key: "perDay",
-      label: "How many a day?",
-      kind: "numbers",
-      options: [
-        { value: "emails", label: "emails" },
-        { value: "forms", label: "contact forms" },
-        { value: "calls", label: "calls" },
-      ],
-      value: { ...d.perDay },
-    },
-    {
-      key: "followUps",
-      label: "Follow-up emails if they don't reply",
-      kind: "choice",
-      options: [
-        { value: "0", label: "None" },
-        { value: "1", label: "1 (day 4)" },
-        { value: "2", label: "2 (day 4 and 8)" },
-        { value: "3", label: "3 (day 4, 8 and 12)" },
-      ],
-      value: d.followUps,
     },
   ];
   if (o.isEuPlace) {

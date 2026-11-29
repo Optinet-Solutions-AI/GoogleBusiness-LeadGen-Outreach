@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
 import { serviceEmail, isServiceKey } from "@/lib/email/service-templates";
-import type { Question } from "@/lib/brain/command";
+import { costLine, type Question } from "@/lib/brain/command";
 import type { JobSettings, JobStatus } from "@/lib/brain/rules";
 import { DEFAULT_SETTINGS } from "@/lib/brain/rules";
 import { ProgressSteps } from "@/components/ProgressSteps";
@@ -70,7 +70,7 @@ function settingsFrom(questions: Question[]): JobSettings {
 }
 
 /** The settings as choices and tick-boxes, the suggested answers preselected. */
-function Questions({ questions, busy, onStart }: { questions: Question[]; busy: boolean; onStart: (s: JobSettings) => void }) {
+function Questions({ questions, busy, estimateUsd, onStart }: { questions: Question[]; busy: boolean; estimateUsd?: number; onStart: (s: JobSettings) => void }) {
   const [s, setS] = useState<JobSettings>(() => settingsFrom(questions));
   const [otherBudget, setOtherBudget] = useState(false);
   const q = (key: Question["key"]) => questions.find((x) => x.key === key);
@@ -164,9 +164,13 @@ function Questions({ questions, busy, onStart }: { questions: Question[]; busy: 
           </span>
         </label>
       )}
-      <Button onClick={() => onStart(s)} loading={busy} disabled={busy}>
-        Start
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={() => onStart(s)} loading={busy} disabled={busy}>
+          Start
+        </Button>
+        {typeof estimateUsd === "number" && <span className="text-[14px] font-semibold text-ink">{costLine(estimateUsd, s.budgetUsd)}</span>}
+      </div>
+      <p className="text-[11px] text-ink-muted">You choose how to contact them (email, contact form, AI call) on the plan, after you&apos;ve seen the leads.</p>
     </div>
   );
 }
@@ -287,7 +291,7 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
       )}
 
       {job.status === "asking" && data.questions && (
-        <Questions questions={data.questions} busy={busy} onStart={(settings) => void post("", "PATCH", { action: "start", settings }, job.intent === "find_and_work" ? "Searching now. This takes a few minutes." : job.intent === "work_list" ? "Checking the list now. A long list can take an hour or more." : "Judging the leads now.")} />
+        <Questions questions={data.questions} busy={busy} estimateUsd={data.estimate?.totalUsd} onStart={(settings) => void post("", "PATCH", { action: "start", settings }, job.intent === "find_and_work" ? "Searching now. This takes a few minutes." : job.intent === "work_list" ? "Checking the list now. A long list can take an hour or more." : "Judging the leads now.")} />
       )}
 
       {isWorking(job.status) && data.progress && (
