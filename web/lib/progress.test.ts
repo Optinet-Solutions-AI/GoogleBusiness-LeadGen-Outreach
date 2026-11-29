@@ -35,7 +35,7 @@ describe("brainProgress (what the Brain page shows)", () => {
   it("searching before the batch reported anything: the search step runs", () => {
     const p = brainProgress("searching", null, null, NOW)!;
     expect(p.steps.find((s) => s.key === "search")!.state).toBe("running");
-    expect(p.line).toBe("starting the search…");
+    expect(p.line).toBe("starting up…");
   });
   it("planning before any lead is judged; nothing for other statuses", () => {
     expect(brainProgress("planning", null, null, NOW)!.steps.find((s) => s.key === "judge")!.state).toBe("running");
@@ -112,5 +112,14 @@ describe("review fixes (27 Nov 2026)", () => {
     expect(p).toMatchObject({ paused: true, line: "search paused: resume it on the batch page" });
     expect(brainProgress("searching", null, null, NOW, { missing: true })).toBeNull();
     expect(brainProgress("planning", null, null, NOW, { missing: true })).toBeNull();
+  });
+});
+
+describe("Autopilot names (30 Nov 2026)", () => {
+  it("the steps carry the new labels", () => {
+    expect(BRAIN_STEPS.map((x) => x.label)).toEqual(["Mission received", "Find businesses", "Check each business", "Pick the best leads", "Plan ready"]);
+  });
+  it("a search that hasn't reported yet says it is starting up", () => {
+    expect(brainProgress("searching", null, null, NOW)?.line).toBe("starting up…");
   });
 });

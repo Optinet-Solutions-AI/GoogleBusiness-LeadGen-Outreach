@@ -10,14 +10,14 @@ const row = (lead_id: string, over: Partial<ViewRow & { offer: string | null }> 
 
 describe("statusText", () => {
   it("says each status in plain words", () => {
-    expect(statusText(job("asking"))).toBe("Waiting for your answers");
-    expect(statusText(job("searching"))).toBe("Searching for leads…");
-    expect(statusText(job("planning"))).toBe("Judging each lead…");
-    expect(statusText(job("review"))).toBe("Plan ready: check it and approve");
-    expect(statusText(job("running"))).toBe("Running by itself");
-    expect(statusText(job("done"))).toBe("Finished");
+    expect(statusText(job("asking"))).toBe("Setting up");
+    expect(statusText(job("searching"))).toBe("Finding businesses");
+    expect(statusText(job("planning"))).toBe("Picking the best leads");
+    expect(statusText(job("review"))).toBe("Ready for you");
+    expect(statusText(job("running"))).toBe("Running");
+    expect(statusText(job("done"))).toBe("Done");
     expect(statusText(job("cancelled"))).toBe("Cancelled");
-    expect(statusText(job("failed"))).toBe("Stopped: something went wrong");
+    expect(statusText(job("failed"))).toBe("Stopped");
   });
 
   it("a pause at the budget says so", () => {

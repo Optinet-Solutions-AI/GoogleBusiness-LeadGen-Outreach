@@ -34,15 +34,15 @@ export interface RowPick {
 }
 
 const STATUS: Record<JobStatus, string> = {
-  asking: "Waiting for your answers",
-  searching: "Searching for leads…",
-  planning: "Judging each lead…",
-  review: "Plan ready: check it and approve",
-  running: "Running by itself",
+  asking: "Setting up",
+  searching: "Finding businesses",
+  planning: "Picking the best leads",
+  review: "Ready for you",
+  running: "Running",
   paused: "Paused",
-  done: "Finished",
+  done: "Done",
   cancelled: "Cancelled",
-  failed: "Stopped: something went wrong",
+  failed: "Stopped",
 };
 
 /** The job's status for a person; a pause at the budget says so. */

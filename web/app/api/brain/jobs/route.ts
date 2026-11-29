@@ -69,7 +69,7 @@ export const POST = withApi(async (req) => {
     if (err instanceof BrainError) {
       return fail(
         err.code === "not_configured"
-          ? "The Brain isn't switched on (the OpenAI key is missing). Ask the admin."
+          ? "Autopilot isn't switched on (the OpenAI key is missing). Ask the admin."
           : err.code === "no_credit"
             ? "The OpenAI account is out of credit, so I can't read the job. Ask the admin."
             : err.code === "key_invalid"

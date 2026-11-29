@@ -218,7 +218,7 @@ const defaultDeps: RunnerDeps = {
     const db = getDb();
     const ids = new Set<string>(job.email_campaign_id ? [job.email_campaign_id] : []);
     if (job.batch_id) {
-      const { data } = await db.from("call_campaigns").select("id").eq("batch_id", job.batch_id).eq("channel", "email").like("name", "Brain ·%").in("status", ["building", "active", "paused"]);
+      const { data } = await db.from("call_campaigns").select("id").eq("batch_id", job.batch_id).eq("channel", "email").or("name.like.Brain ·%,name.like.Autopilot ·%").in("status", ["building", "active", "paused"]);
       for (const c of (data ?? []) as { id: string }[]) ids.add(c.id);
       // A campaign still "building" has no members yet: stop its leads by the campaign id written in their plan.
       const { data: leads } = await db.from("leads").select("id,seq_copy_overrides").eq("batch_id", job.batch_id).eq("seq_status", "active").limit(2000);
@@ -262,7 +262,7 @@ async function runJob(job: BrainJob, now: number, deps: RunnerDeps, state: { for
       ...(row.form_state === "pending" ? { form_state: "skipped" } : {}),
       ...(row.call_state === "pending" ? { call_state: "skipped" } : {}),
     });
-    await deps.stopEmails(row.lead_id, `brain job: ${stop.reason}`);
+    await deps.stopEmails(row.lead_id, `Autopilot job: ${stop.reason}`);
     await deps.dropCall(row.lead_id);
     if (stop.kind === "win") out.wins++;
   }

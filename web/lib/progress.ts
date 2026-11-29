@@ -37,16 +37,16 @@ type StepDef = { key: string; label: string };
 
 export const BATCH_STEPS: StepDef[] = [
   { key: "search", label: "Find businesses" },
-  { key: "check", label: "Check each business (website, contacts, score)" },
+  { key: "check", label: "Check each business" },
   { key: "save", label: "Save the leads" },
 ];
 
 export const BRAIN_STEPS: StepDef[] = [
-  { key: "understand", label: "Understand the job" },
+  { key: "understand", label: "Mission received" },
   { key: "search", label: "Find businesses" },
-  { key: "check", label: "Check each business (website, contacts, score)" },
-  { key: "judge", label: "Judge each lead (offer, channels)" },
-  { key: "plan", label: "Plan ready for you" },
+  { key: "check", label: "Check each business" },
+  { key: "judge", label: "Pick the best leads" },
+  { key: "plan", label: "Plan ready" },
 ];
 
 export function progressAt(steps: StepDef[], current: string, line: string, now: Date, counts: { done?: number; total?: number } = {}): Progress {
@@ -78,12 +78,12 @@ export function brainProgress(
     if (opts.batchStatus && opts.batchStatus !== "running" && opts.batchStatus !== "queued") {
       return { ...progressAt(BRAIN_STEPS, "search", "search paused: resume it on the batch page", now), paused: true };
     }
-    if (!batch) return progressAt(BRAIN_STEPS, "search", "starting the search…", now);
+    if (!batch) return progressAt(BRAIN_STEPS, "search", "starting up…", now);
     // The batch's "save" step is part of checking for the Brain; its "finished" means judging is next.
     const current = batch.current === "save" ? "check" : batch.current === "finished" ? "judge" : batch.current;
     return { ...progressAt(BRAIN_STEPS, current, batch.line, now, { done: batch.done, total: batch.total }), at: batch.at };
   }
-  if (status === "planning") return own ?? progressAt(BRAIN_STEPS, "judge", "starting to judge the leads…", now);
+  if (status === "planning") return own ?? progressAt(BRAIN_STEPS, "judge", "picking the best leads…", now);
   return null;
 }
 

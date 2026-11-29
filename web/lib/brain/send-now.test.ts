@@ -40,8 +40,8 @@ describe("releasePlan", () => {
 
 describe("releasedForm", () => {
   it("a form whose first touch is at or before Send now skips the sending window", () => {
-    expect(releasedForm({ first_touch_at: "2026-11-29T16:00:00Z" }, "2026-11-29T16:00:00Z")).toBe(true);
-    expect(releasedForm({ first_touch_at: "2026-11-30T08:20:00Z" }, "2026-11-29T16:00:00Z")).toBe(false);
+    expect(releasedForm({ first_touch_at: "2026-11-29T16:00:00Z" }, "2026-11-29T16:00:00Z", new Date("2026-11-29T16:10:00Z"))).toBe(true);
+    expect(releasedForm({ first_touch_at: "2026-11-30T08:20:00Z" }, "2026-11-29T16:00:00Z", new Date("2026-11-29T16:10:00Z"))).toBe(false);
     expect(releasedForm({ first_touch_at: "2026-11-29T16:00:00Z" }, null)).toBe(false);
   });
 });

@@ -176,7 +176,7 @@ export async function approvePlan(
         dailyLimit: job.settings.perDay.emails,
         followUps: job.settings.followUps,
         includeEu: job.settings.includeEu,
-        name: `Brain · ${job.command.slice(0, 60)}`,
+        name: `Autopilot · ${job.command.slice(0, 60)}`,
       });
       campaignId = started.campaignId;
       slots = started.slots;

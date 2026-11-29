@@ -206,8 +206,8 @@ export async function buildPlan(jobId: string, deps: PlanDeps = defaultDeps): Pr
   const progress = new ProgressWriter((p) => deps.setProgress?.(jobId, p) ?? Promise.resolve());
   let judged = 0;
   const report = (name: string) =>
-    progress.set(progressAt(BRAIN_STEPS, "judge", `judging ${name.slice(0, 60)}… ${judged} of ${toJudge.length}`, new Date(), { done: judged, total: toJudge.length }));
-  progress.set(progressAt(BRAIN_STEPS, "judge", toJudge.length ? `judging ${toJudge.length} leads…` : "nothing to judge: the rules decided every lead", new Date(), { done: 0, total: toJudge.length }));
+    progress.set(progressAt(BRAIN_STEPS, "judge", `looking at ${name.slice(0, 60)}… ${judged} of ${toJudge.length}`, new Date(), { done: judged, total: toJudge.length }));
+  progress.set(progressAt(BRAIN_STEPS, "judge", toJudge.length ? `picking the best of ${toJudge.length} leads…` : "the rules decided every lead", new Date(), { done: 0, total: toJudge.length }));
 
   const rowFor = (l: JudgeLead): SavedRow => {
     const x = decisions.get(l.id)!;

@@ -17,7 +17,7 @@ export default async function BrainPage() {
     <div>
       <PageHeader
         eyebrow="Outreach"
-        title="Brain"
+        title="Autopilot"
         subtitle="Tell it what you want in plain words. It asks a few settings, finds the leads, decides who to contact and how, shows you one plan to approve, then emails, sends contact forms and queues AI calls by itself."
       />
       {missing ? (

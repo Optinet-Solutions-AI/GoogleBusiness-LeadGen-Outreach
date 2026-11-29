@@ -30,7 +30,7 @@ import { filterKnown, importEstimate, importLeadRow, phoneKey, siteKey, type Att
 const log = getLogger("brain-jobs");
 const TABLE = "brain_jobs";
 
-export const MISSING_074 = "The Brain needs database update 074 (run db/migrations/074_brain_jobs.sql in Supabase).";
+export const MISSING_074 = "Autopilot needs database update 074 (run db/migrations/074_brain_jobs.sql in Supabase).";
 /** Share of a job's leads assumed to get a contact form, for the estimate shown before the search. */
 const FORM_SHARE = 0.4;
 
@@ -64,7 +64,7 @@ export interface JobFiles {
   usd: number;
 }
 
-export const MISSING_081 = "Run database update 081 first (the Brain's files).";
+export const MISSING_081 = "Run database update 081 first (Autopilot's files).";
 
 type BatchLite = { id: string; niche: string | null; city: string | null; status: string; country_code: string | null };
 export type JobEstimate = ReturnType<typeof jobEstimate>;

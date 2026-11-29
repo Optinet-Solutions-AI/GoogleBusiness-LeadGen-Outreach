@@ -54,7 +54,7 @@ describe("allowedMoves", () => {
   });
 
   it("says why a lead is skipped", () => {
-    expect(allowedMoves(facts({ inOtherJob: true }), S).skip).toBe("Already in another brain job");
+    expect(allowedMoves(facts({ inOtherJob: true }), S).skip).toBe("Already in another Autopilot job");
     expect(allowedMoves(facts({ segment: null }), S).skip).toBe("No offer fits this lead");
     const none = allowedMoves(facts({ emailSkip: "No email address", hasForm: false, callBlock: "No phone number on this lead." }), S);
     expect(none.channels).toEqual([]);
@@ -98,7 +98,7 @@ describe("validateDecision", () => {
   it("a lead the code skipped stays skipped whatever the AI says", () => {
     const f = facts({ inOtherJob: true });
     const d = validateDecision({ contact: true, offer: "website_build", channels: ["email"], reason: "x" }, allowedMoves(f, S), f);
-    expect(d).toEqual({ contact: false, offer: null, channels: [], reason: "Already in another brain job", source: "rule" });
+    expect(d).toEqual({ contact: false, offer: null, channels: [], reason: "Already in another Autopilot job", source: "rule" });
   });
 
   it("cuts a long reason to 240 characters", () => {

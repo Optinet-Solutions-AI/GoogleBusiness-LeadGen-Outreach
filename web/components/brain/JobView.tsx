@@ -321,7 +321,7 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
   const sample = data.rows.find((r) => picks[r.lead_id]?.approved)?.business_name ?? "the business";
 
   return (
-    <section className="space-y-4" aria-label="Brain job">
+    <section className="space-y-4" aria-label="Autopilot job">
       <header className="space-y-1">
         <p className="text-[13px] text-ink">
           <span className="font-semibold">You:</span> {job.command}

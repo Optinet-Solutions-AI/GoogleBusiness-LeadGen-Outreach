@@ -81,7 +81,7 @@ export const PATCH = withApi(async (req, { params }) => {
       void _ok;
       return ok(data);
     }
-    if (!isCloudRunConfigured()) return fail("The Brain needs the Cloud Run worker (not available locally).", 503);
+    if (!isCloudRunConfigured()) return fail("Autopilot needs the Cloud Run worker (not available locally).", 503);
     const oidcToken = req.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN || null;
     const s = await startJob(params.id, { settings: body.settings, oidcToken });
     return s.ok ? ok({ job: forBrowser(s.job) }, { status: 202 }) : fail(s.message, 409);

@@ -57,7 +57,7 @@ describe("approvePlan", () => {
     const { d, saved } = deps([lead("A"), lead("B")], [row("A"), row("B")]);
     const r = await approvePlan("J1", [pick("A"), pick("B", { approved: false })], d);
     expect(r).toMatchObject({ ok: true, emails: 1, forms: 1, calls: 1 });
-    expect(d.startEmails).toHaveBeenCalledWith("B1", expect.objectContaining({ only: { A: "website_build" }, dailyLimit: 10, followUps: 0, includeEu: false, name: "Brain · Get me 100 plumbers in Texas and work them" }));
+    expect(d.startEmails).toHaveBeenCalledWith("B1", expect.objectContaining({ only: { A: "website_build" }, dailyLimit: 10, followUps: 0, includeEu: false, name: "Autopilot · Get me 100 plumbers in Texas and work them" }));
     expect(saved.get("A")).toMatchObject({ approved: true, offer: "website_build", channels: ["email", "form", "call"], first_touch_at: "2026-11-27T16:10:00.000Z", call_due_at: "2026-11-29T16:10:00.000Z", form_state: "pending", call_state: "pending" });
     expect(saved.get("B")).toMatchObject({ approved: false });
     expect(d.updateJob).toHaveBeenLastCalledWith("J1", expect.objectContaining({ email_campaign_id: "C1", approved_at: expect.any(String) }), ["running"]);

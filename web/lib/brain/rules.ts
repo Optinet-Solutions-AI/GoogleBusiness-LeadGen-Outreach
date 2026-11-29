@@ -114,7 +114,7 @@ export function allowedMoves(f: LeadFacts, s: JobSettings): Moves {
   if (s.channels.email && f.emailSkip === null) channels.push("email");
   if (s.channels.form && f.hasForm) channels.push("form");
   if (s.channels.call && f.callBlock === null && offers.some((o) => f.callOffers.includes(o))) channels.push("call");
-  if (f.inOtherJob) return { offers, channels: [], skip: "Already in another brain job" };
+  if (f.inOtherJob) return { offers, channels: [], skip: "Already in another Autopilot job" };
   if (!offers.length) return { offers, channels: [], skip: "No offer fits this lead" };
   if (!channels.length) {
     const why = [

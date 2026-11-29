@@ -65,7 +65,7 @@ export function TestListClient() {
             add a business&rsquo;s email or phone.
           </li>
           <li>
-            Test as normal with real batches: Send email, Contact page, Call with AI, batch emails, the Brain. Nothing reaches the business: each email
+            Test as normal with real batches: Send email, Contact page, Call with AI, batch emails, Autopilot. Nothing reaches the business: each email
             goes to one of the test addresses (subject &ldquo;[TEST → their address]&rdquo;), contact forms go to the RateUp test form (see Test form
             received), AI calls ring a test phone.
           </li>
