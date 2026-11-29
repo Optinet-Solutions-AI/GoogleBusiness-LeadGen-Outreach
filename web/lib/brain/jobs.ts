@@ -24,7 +24,7 @@ import { isVoizoConfigured } from "@/lib/services/voizo";
 import { isNoCallCountry } from "@/lib/leads/contact-readiness";
 import { COMMAND_SCHEMA, WHAT_I_CAN_DO, commandInstructions, matchBatch, parseAsk, type Ask } from "./command";
 import { cleanSettings, FORM_USD, JUDGE_USD_PER_LEAD, MAX_COUNT, type JobSettings, type JobStatus } from "./rules";
-import { NO_CHECKS, setupEstimate, type AiChecks, type SetupPrices } from "./setup";
+import { NO_CHECKS, setupEstimate, type JobSetup, type SetupPrices } from "./setup";
 import { createHash } from "node:crypto";
 import { filterKnown, importEstimate, importLeadRow, phoneKey, siteKey, type AttachmentNote, type ImportRow, type KnownContacts } from "./attachments";
 
@@ -69,21 +69,6 @@ export const MISSING_081 = "Run database update 081 first (Autopilot's files).";
 
 type BatchLite = { id: string; niche: string | null; city: string | null; status: string; country_code: string | null };
 export type JobEstimate = ReturnType<typeof setupEstimate>;
-
-/** What the setup step shows (30 Nov 2026): the leads, the prices behind the estimate, which boxes to offer. */
-export interface JobSetup {
-  leads: number;
-  /** A new search: the operator may change how many. A batch we have / an attached list: fixed. */
-  leadsEditable: boolean;
-  prices: SetupPrices;
-  /** The AI check boxes (not for a batch we already have: it has what it has). */
-  showChecks: boolean;
-  /** The EU / UK box: only when the place is there. */
-  showEu: boolean;
-  /** The boxes as they start: all off. */
-  checks: AiChecks;
-  estimate: JobEstimate;
-}
 
 export interface JobsDeps {
   understand: (command: string) => Promise<{ ask: Ask; usd: number }>;

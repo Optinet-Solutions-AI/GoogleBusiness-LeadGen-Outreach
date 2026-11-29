@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
+import { FLOW, stepOf, approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
 import type { JobStatus } from "./rules";
 
 const job = (status: JobStatus, over: Partial<ViewJob> = {}): ViewJob => ({ status, notice: null, spent_usd: 3.1, settings: { budgetUsd: 20 }, ...over });
@@ -117,5 +117,19 @@ describe("switchChannel (choose how to contact them on the plan, Meny 27 Nov 202
     const back = switchChannel(off, original, "call", true);
     expect(back.A.channels).toEqual(["email", "form", "call"]);
     expect(back.B.channels).toEqual(["email"]);
+  });
+});
+
+describe("the flow's step (30 Nov 2026)", () => {
+  it("names the five steps", () => {
+    expect(FLOW).toEqual(["Describe", "Set up", "Find & check", "Review", "Running"]);
+  });
+  it("puts each status on its step", () => {
+    expect(stepOf(null)).toBe(0);
+    expect(stepOf("asking")).toBe(1);
+    expect(stepOf("searching")).toBe(2);
+    expect(stepOf("planning")).toBe(2);
+    expect(stepOf("review")).toBe(3);
+    for (const s of ["running", "paused", "done", "cancelled", "failed"] as const) expect(stepOf(s)).toBe(4);
   });
 });

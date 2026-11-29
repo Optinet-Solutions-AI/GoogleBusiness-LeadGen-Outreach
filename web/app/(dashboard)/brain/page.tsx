@@ -18,7 +18,7 @@ export default async function BrainPage() {
       <PageHeader
         eyebrow="Outreach"
         title="Autopilot"
-        subtitle="Tell it what you want in plain words. It asks a few settings, finds the leads, decides who to contact and how, shows you one plan to approve, then emails, sends contact forms and queues AI calls by itself."
+        subtitle="Give it a mission. It finds the leads, picks who to contact and shows you one plan to approve."
       />
       {missing ? (
         <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[13px] text-ink">{MISSING_074}</p>

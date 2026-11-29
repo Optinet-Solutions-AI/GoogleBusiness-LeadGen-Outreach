@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildQuestions, costLine, matchBatch, parseAsk, WHAT_I_CAN_DO, type Ask } from "./command";
+import { matchBatch, parseAsk, WHAT_I_CAN_DO, type Ask } from "./command";
 import { jobEstimate } from "./rules";
 
 const ask = (over: Partial<Ask> = {}): Ask => ({ intent: "find_and_work", niche: "plumbers", place: "Texas", countryCode: "us", count: 100, batchHint: null, missing: null, ...over });
@@ -28,37 +28,6 @@ describe("parseAsk", () => {
   it("treats anything it doesn't know as 'other'", () => {
     for (const raw of [null, "hello", {}, { intent: "delete_everything" }]) expect(parseAsk(raw).intent).toBe("other");
     expect(WHAT_I_CAN_DO).toMatch(/Get me 100 plumbers in Texas/);
-  });
-});
-
-describe("buildQuestions", () => {
-  const est = jobEstimate({ searchUsd: 0.96, leads: 100, formLeads: 110 }); // 0.96 + 1 + 11 = 12.96
-
-  it("preselects the smallest budget that covers the estimate, and the operator's defaults", () => {
-    const q = buildQuestions({ ask: ask(), estimate: est, callsAvailable: true, isEuPlace: false });
-    const budget = q.find((x) => x.key === "budget")!;
-    expect(budget.value).toBe(20);
-    expect(budget.options!.map((o) => o.value)).toEqual(["10", "20", "50", "other"]);
-  });
-
-  it("asks only what the search needs: the budget (how to contact them is chosen on the plan, Meny 27 Nov 2026)", () => {
-    expect(buildQuestions({ ask: ask(), estimate: est, callsAvailable: true, isEuPlace: false }).map((q) => q.key)).toEqual(["budget"]);
-    expect(buildQuestions({ ask: ask(), estimate: est, callsAvailable: true, isEuPlace: true }).map((q) => q.key)).toEqual(["budget", "includeEu"]);
-  });
-
-  it("the cost line next to Start", () => {
-    expect(costLine(0.59, 10)).toBe("About $0.59 for this job (it stops at your $10 budget).");
-  });
-
-  it("asks about EU/UK only when the job is there", () => {
-    expect(buildQuestions({ ask: ask(), estimate: est, callsAvailable: true, isEuPlace: false }).some((x) => x.key === "includeEu")).toBe(false);
-    const eu = buildQuestions({ ask: ask({ place: "Berlin", countryCode: "de" }), estimate: est, callsAvailable: true, isEuPlace: true });
-    expect(eu.find((x) => x.key === "includeEu")).toMatchObject({ value: false });
-  });
-
-  it("offers a bigger budget when even $50 doesn't cover the estimate", () => {
-    const big = jobEstimate({ searchUsd: 3, leads: 300, formLeads: 600 }); // 66
-    expect(buildQuestions({ ask: ask(), estimate: big, callsAvailable: true, isEuPlace: false }).find((x) => x.key === "budget")!.value).toBe(66);
   });
 });
 

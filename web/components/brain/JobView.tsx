@@ -13,18 +13,20 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { Loader2, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
 import { serviceEmail, isServiceKey } from "@/lib/email/service-templates";
-import { costLine, type Question } from "@/lib/brain/command";
 import type { JobSettings, JobStatus } from "@/lib/brain/rules";
-import { DEFAULT_SETTINGS } from "@/lib/brain/rules";
+import type { JobSetup } from "@/lib/brain/setup";
+import { cx } from "@/lib/cx";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import type { Progress } from "@/lib/progress";
 import { releasePlan } from "@/lib/brain/send-now";
-import { approvePayload, earlyControl, switchChannel, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, type RowPick } from "@/lib/brain/view";
+import { approvePayload, earlyControl, switchChannel, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, stepOf, type RowPick } from "@/lib/brain/view";
+import { Stepper } from "./Stepper";
+import { SetupCard } from "./SetupCard";
 import { PlanTable, offerLabel, type TableRow } from "./PlanTable";
 import { attachmentsLine, type AttachmentNote } from "@/lib/brain/attachments";
 
@@ -45,12 +47,14 @@ interface Job {
 }
 interface JobData {
   job: Job;
-  questions?: Question[];
-  estimate?: { totalUsd: number };
+  /** The setup step's numbers and boxes (30 Nov 2026), once nothing is missing. */
+  setup?: JobSetup;
   candidates?: { id: string; label: string }[];
   rows: TableRow[];
   /** Live steps while it searches / judges (migration 079); null without it. */
   progress?: Progress | null;
+  /** When the search started, for the running clock. */
+  workingSince?: string | null;
   /** Test mode is on: every send goes to the test list instead of the business (28 Nov 2026). */
   testMode?: boolean;
   /** Test mode's daily cap per test inbox (TEST_INBOX_DAILY_CAP). */
@@ -58,124 +62,17 @@ interface JobData {
 }
 
 const INPUT = "h-9 px-3 text-[13px] text-ink border border-rule-strong rounded-lg bg-white focus:ring-2 focus:ring-action/20 focus:border-action outline-none";
-const BOX = "rounded-lg border border-rule bg-surface p-4 space-y-3";
-
-function settingsFrom(questions: Question[]): JobSettings {
-  const v = <T,>(key: Question["key"], dflt: T): T => (questions.find((q) => q.key === key)?.value as T) ?? dflt;
-  return {
-    budgetUsd: v("budget", DEFAULT_SETTINGS.budgetUsd),
-    channels: v("channels", DEFAULT_SETTINGS.channels),
-    perDay: v("perDay", DEFAULT_SETTINGS.perDay),
-    followUps: v("followUps", DEFAULT_SETTINGS.followUps),
-    includeEu: v("includeEu", false),
-  };
-}
-
-/** The settings as choices and tick-boxes, the suggested answers preselected. */
-function Questions({ questions, busy, estimateUsd, onStart }: { questions: Question[]; busy: boolean; estimateUsd?: number; onStart: (s: JobSettings) => void }) {
-  const [s, setS] = useState<JobSettings>(() => settingsFrom(questions));
-  const [otherBudget, setOtherBudget] = useState(false);
-  const q = (key: Question["key"]) => questions.find((x) => x.key === key);
-  const budget = q("budget");
-  const channels = q("channels");
-  const perDay = q("perDay");
-  const followUps = q("followUps");
-  const eu = q("includeEu");
-  const callOff = !(channels?.value as JobSettings["channels"] | undefined)?.call;
-  return (
-    <div className={BOX}>
-      <p className="text-[13px] font-semibold text-ink">Before I start</p>
-      {budget && (
-        <fieldset className="space-y-1">
-          <legend className="text-[12px] font-semibold text-ink">{budget.label}</legend>
-          <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink">
-            {budget.options!.map((o) => (
-              <label key={o.value} className="inline-flex items-center gap-1.5">
-                <input
-                  type="radio"
-                  name="brain-budget"
-                  checked={o.value === "other" ? otherBudget : !otherBudget && String(s.budgetUsd) === o.value}
-                  onChange={() => {
-                    setOtherBudget(o.value === "other");
-                    if (o.value !== "other") setS({ ...s, budgetUsd: Number(o.value) });
-                  }}
-                />
-                {o.label}
-              </label>
-            ))}
-            {(otherBudget || !budget.options!.some((o) => o.value === String(s.budgetUsd))) && (
-              <input type="number" min={1} max={500} value={s.budgetUsd} onChange={(e) => setS({ ...s, budgetUsd: Number(e.target.value) })} className={`${INPUT} w-24`} aria-label="Budget in dollars" />
-            )}
-          </div>
-          {budget.note && <p className="text-[11px] text-ink-muted">{budget.note}</p>}
-        </fieldset>
-      )}
-      {channels && (
-        <fieldset className="space-y-1">
-          <legend className="text-[12px] font-semibold text-ink">{channels.label}</legend>
-          <div className="flex flex-wrap gap-4 text-[13px] text-ink">
-            {channels.options!.map((o) => {
-              const key = o.value as keyof JobSettings["channels"];
-              const off = key === "call" && callOff;
-              return (
-                <label key={o.value} className={off ? "inline-flex items-center gap-1.5 text-ink-subtle" : "inline-flex items-center gap-1.5"}>
-                  <input type="checkbox" disabled={off} checked={!off && s.channels[key]} onChange={(e) => setS({ ...s, channels: { ...s.channels, [key]: e.target.checked } })} />
-                  {o.label}
-                </label>
-              );
-            })}
-          </div>
-          {channels.note && <p className="text-[11px] text-ink-muted">{channels.note}</p>}
-        </fieldset>
-      )}
-      {perDay && (
-        <fieldset className="space-y-1">
-          <legend className="text-[12px] font-semibold text-ink">{perDay.label}</legend>
-          <div className="flex flex-wrap gap-4 text-[13px] text-ink">
-            {perDay.options!.map((o) => {
-              const key = o.value as keyof JobSettings["perDay"];
-              return (
-                <label key={o.value} className="inline-flex items-center gap-1.5">
-                  <input type="number" min={0} max={30} value={s.perDay[key]} onChange={(e) => setS({ ...s, perDay: { ...s.perDay, [key]: Number(e.target.value) } })} className={`${INPUT} w-20`} aria-label={`${o.label} a day`} />
-                  {o.label}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
-      {followUps && (
-        <fieldset className="space-y-1">
-          <legend className="text-[12px] font-semibold text-ink">{followUps.label}</legend>
-          <div className="flex flex-wrap gap-4 text-[13px] text-ink">
-            {followUps.options!.map((o) => (
-              <label key={o.value} className="inline-flex items-center gap-1.5">
-                <input type="radio" name="brain-followups" checked={String(s.followUps) === o.value} onChange={() => setS({ ...s, followUps: Number(o.value) as JobSettings["followUps"] })} />
-                {o.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
-      {eu && (
-        <label className="flex items-start gap-1.5 text-[13px] text-ink">
-          <input type="checkbox" className="mt-0.5" checked={s.includeEu} onChange={(e) => setS({ ...s, includeEu: e.target.checked })} />
-          <span>
-            {eu.label}
-            {eu.note && <span className="block text-[11px] text-ink-muted">{eu.note}</span>}
-          </span>
-        </label>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => onStart(s)} loading={busy} disabled={busy}>
-          Start
-        </Button>
-        {typeof estimateUsd === "number" && <span className="text-[14px] font-semibold text-ink">{costLine(estimateUsd, s.budgetUsd)}</span>}
-      </div>
-      <p className="text-[11px] text-ink-muted">You choose how to contact them (email, contact form, AI call) on the plan, after you&apos;ve seen the leads.</p>
-    </div>
-  );
-}
+const BOX = "ap-rise rounded-lg border border-rule bg-surface p-4 space-y-3";
+const ICON_BUTTON = "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rule bg-white text-ink transition-colors hover:border-rule-strong hover:bg-surface-alt disabled:opacity-50";
+const TEXT_BUTTON = "inline-flex h-8 items-center rounded-lg px-2.5 text-[12px] font-semibold text-ink-muted transition-colors hover:bg-surface-alt hover:text-ink disabled:opacity-50";
+const CHIP: Partial<Record<JobStatus, string>> = {
+  review: "border-action/30 bg-action/10 text-action",
+  running: "border-positive/30 bg-positive/10 text-positive",
+  paused: "border-warning/40 bg-warning-soft text-ink",
+  done: "border-rule bg-surface-alt text-ink-muted",
+  cancelled: "border-rule bg-surface-alt text-ink-muted",
+  failed: "border-urgent/30 bg-urgent-soft text-ink",
+};
 
 /** How to contact the leads, chosen on the plan (Meny, 27 Nov 2026: "show me the leads first"). */
 type PlanContact = Pick<JobSettings, "channels" | "perDay" | "followUps">;
@@ -321,15 +218,22 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
 
   return (
     <section className="space-y-4" aria-label="Autopilot job">
-      <header className="space-y-1">
-        <p className="text-[13px] text-ink">
-          <span className="font-semibold">You:</span> {job.command}
-        </p>
-        <p className="text-[12px] text-ink-muted">
-          <span className="font-semibold text-ink">{statusText(job)}</span>
-          {job.status !== "asking" && <> · {spendText(job)}</>}
-        </p>
-        {job.attachments?.length ? <p className="text-[12px] text-ink-muted">{attachmentsLine(job.attachments)}</p> : null}
+      <header className="ap-rise space-y-3 rounded-lg border border-rule bg-surface p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-ink">{job.command}</h2>
+          <span className={cx("inline-flex flex-none items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold", CHIP[job.status] ?? "border-action/30 bg-action/10 text-action")}>
+            {isWorking(job.status) && !data.progress?.paused && <span className="ap-pulse h-1.5 w-1.5 rounded-full bg-action" aria-hidden />}
+            {statusText(job)}
+          </span>
+        </div>
+        <Stepper step={stepOf(job.status)} working={isWorking(job.status) && !data.progress?.paused} stopped={job.status === "cancelled" || job.status === "failed"} />
+        {(job.status !== "asking" || job.attachments?.length) && (
+          <p className="text-[12px] text-ink-muted">
+            {job.status !== "asking" && spendText(job)}
+            {job.status !== "asking" && job.attachments?.length ? " · " : ""}
+            {job.attachments?.length ? attachmentsLine(job.attachments) : null}
+          </p>
+        )}
         {job.notice && <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-ink">{job.notice}</p>}
       </header>
 
@@ -368,65 +272,82 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
         </div>
       )}
 
-      {job.status === "asking" && data.questions && (
-        <Questions questions={data.questions} busy={busy} estimateUsd={data.estimate?.totalUsd} onStart={(settings) => void post("", "PATCH", { action: "start", settings }, job.intent === "find_and_work" ? "Searching now. This takes a few minutes." : job.intent === "work_list" ? "Checking the list now. A long list can take an hour or more." : "Judging the leads now.")} />
+      {job.status === "asking" && data.setup && (
+        <SetupCard
+          setup={data.setup}
+          busy={busy}
+          onStart={(settings) =>
+            void post(
+              "",
+              "PATCH",
+              { action: "start", settings },
+              job.intent === "find_and_work" ? "Searching now. This takes a few minutes." : job.intent === "work_list" ? "Checking the list now. A long list can take a while." : "Picking the leads now.",
+            )
+          }
+        />
       )}
 
-      {isWorking(job.status) && data.progress && (
-        <div className="rounded-lg border border-rule bg-surface-alt px-4 py-3">
-          <ProgressSteps progress={data.progress} />
-          <p className="mt-2 text-[11px] text-ink-muted">{data.progress.paused ? "Waiting for you." : "Updates by itself. You can leave this page."}</p>
-        </div>
-      )}
-
-      {earlyControl(job) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {earlyControl(job) === "pause" ? (
-            <Button
-              variant="secondary"
-              onClick={() =>
-                void post(
-                  "/control",
-                  "POST",
-                  { action: "pause" },
-                  job.status === "searching" ? "Pausing: the search finishes and is saved, then it waits for you." : "Paused. The leads judged so far are kept.",
-                )
-              }
-              disabled={busy}
-            >
-              Pause
-            </Button>
-          ) : (
-            <Button onClick={() => void post("/control", "POST", { action: "resume" }, "Carrying on.")} disabled={busy}>
-              Resume
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            onClick={() =>
-              window.confirm("Cancel this job? Nothing was sent. A search stops and keeps what it found; nothing is contacted.") &&
-              void post("/control", "POST", { action: "cancel" }, "Job cancelled.")
-            }
-            disabled={busy}
-          >
-            Cancel job
-          </Button>
+      {isWorking(job.status) && (
+        <div className="ap-rise rounded-lg border border-rule bg-surface-alt px-4 py-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {data.progress ? (
+                <ProgressSteps progress={data.progress} since={data.workingSince} clock />
+              ) : (
+                <p className="flex items-center gap-2 text-[13px] text-ink">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  {job.status === "searching" ? "Finding businesses and checking each one." : "Picking the best leads: who to contact, which offer, which channels."}
+                </p>
+              )}
+            </div>
+            {earlyControl(job) && (
+              <div className="flex flex-none items-center gap-1">
+                {earlyControl(job) === "pause" ? (
+                  <button
+                    type="button"
+                    className={ICON_BUTTON}
+                    aria-label="Pause"
+                    title="Pause"
+                    disabled={busy}
+                    onClick={() =>
+                      void post(
+                        "/control",
+                        "POST",
+                        { action: "pause" },
+                        job.status === "searching" ? "Pausing: the search finishes and is saved, then it waits for you." : "Paused. The leads picked so far are kept.",
+                      )
+                    }
+                  >
+                    <Pause className="h-4 w-4" strokeWidth={2} aria-hidden />
+                  </button>
+                ) : (
+                  <button type="button" className={ICON_BUTTON} aria-label="Resume" title="Resume" disabled={busy} onClick={() => void post("/control", "POST", { action: "resume" }, "Carrying on.")}>
+                    <Play className="h-4 w-4" strokeWidth={2} aria-hidden />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={TEXT_BUTTON}
+                  disabled={busy}
+                  onClick={() =>
+                    window.confirm("Cancel this mission? Nothing was sent. A search stops and keeps what it found; nothing is contacted.") &&
+                    void post("/control", "POST", { action: "cancel" }, "Mission cancelled.")
+                  }
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+          <p className="mt-2 text-[11px] text-ink-muted">{data.progress?.paused ? "Waiting for you." : "Updates by itself. You can leave this page."}</p>
         </div>
       )}
 
       {job.status === "planning" && data.rows.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-[12px] text-ink-muted">So far ({data.rows.length} decided). The full plan, with the boxes to tick, comes when every lead is judged.</p>
+          <p className="text-[12px] text-ink-muted">So far ({data.rows.length} decided). The full plan, with the boxes to tick, comes when every lead has been looked at.</p>
           <PlanTable rows={data.rows} picks={{}} onPick={() => undefined} readOnly preview />
         </div>
-      )}
-
-      {isWorking(job.status) && !data.progress && (
-        <p className="flex items-center gap-2 rounded-lg border border-rule bg-surface-alt px-3 py-3 text-[13px] text-ink">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          {job.status === "searching" ? "Searching Google Maps and checking each business (website, contacts). Usually 5 to 20 minutes." : "Judging each lead: contact or skip, which offer, which channels. A minute or two."}
-          <span className="text-ink-muted">You can leave this page.</span>
-        </p>
       )}
 
       {job.status === "review" && totals && (
@@ -477,8 +398,8 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
               >
                 Approve ticked ({totals.leads})
               </Button>
-              <Button variant="ghost" onClick={() => window.confirm("Cancel this job? Nothing was sent.") && void post("/control", "POST", { action: "cancel" }, "Job cancelled.")} disabled={busy}>
-                Cancel job
+              <Button variant="ghost" onClick={() => window.confirm("Cancel this mission? Nothing was sent.") && void post("/control", "POST", { action: "cancel" }, "Mission cancelled.")} disabled={busy}>
+                Cancel
               </Button>
             </div>
           </div>
@@ -489,9 +410,35 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
       {(isLive(job.status) || job.status === "done" || job.status === "cancelled") && progress && progress.leads > 0 && (
         <>
           <div className={BOX}>
-            <p className="text-[13px] text-ink">
-              <span className="font-semibold">{progress.leads} leads</span> · {progress.wins} replied (wins) · {progress.formsSent} contact forms sent · {progress.callsQueued} calls queued · {progress.stopped} stopped · {progress.open} still going
-            </p>
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0 flex-1 text-[13px] text-ink">
+                <span className="font-semibold">{progress.leads} leads</span> · {progress.wins} replied (wins) · {progress.formsSent} contact forms sent · {progress.callsQueued} calls queued · {progress.stopped} stopped · {progress.open} still going
+              </p>
+              {isLive(job.status) && (
+                <div className="flex flex-none items-center gap-1">
+                  {job.status === "running" ? (
+                    <button type="button" className={ICON_BUTTON} aria-label="Pause" title="Pause" disabled={busy} onClick={() => void post("/control", "POST", { action: "pause" }, "Paused. Emails, forms and new calls wait.")}>
+                      <Pause className="h-4 w-4" strokeWidth={2} aria-hidden />
+                    </button>
+                  ) : (
+                    <button type="button" className={ICON_BUTTON} aria-label="Resume" title="Resume" disabled={busy} onClick={() => void post("/control", "POST", { action: "resume" }, "Running again.")}>
+                      <Play className="h-4 w-4" strokeWidth={2} aria-hidden />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={TEXT_BUTTON}
+                    disabled={busy}
+                    onClick={() =>
+                      window.confirm("Cancel this mission? Nothing more is sent; what already went out stays in each lead's history.") &&
+                      void post("/control", "POST", { action: "cancel" }, "Mission cancelled.")
+                    }
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </div>
             {progress.needsPerson > 0 && (
               <div className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-ink">
                 <p className="font-semibold">Needs a person ({progress.needsPerson}): their contact form is protected or couldn&rsquo;t be filled.</p>
@@ -532,18 +479,6 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
                     </Button>
                   );
                 })()}
-                {job.status === "running" ? (
-                  <Button variant="secondary" onClick={() => void post("/control", "POST", { action: "pause" }, "Paused. Emails, forms and new calls wait.")} disabled={busy}>
-                    Pause
-                  </Button>
-                ) : (
-                  <Button onClick={() => void post("/control", "POST", { action: "resume" }, "Running again.")} disabled={busy}>
-                    Resume
-                  </Button>
-                )}
-                <Button variant="ghost" onClick={() => window.confirm("Cancel this job? Nothing more is sent; what already went out stays in each lead's history.") && void post("/control", "POST", { action: "cancel" }, "Job cancelled.")} disabled={busy}>
-                  Cancel job
-                </Button>
                 <span className="ml-auto inline-flex items-center gap-1.5 text-[12px] text-ink">
                   <input type="number" min={1} max={500} placeholder={`$${job.settings.budgetUsd}`} value={newBudget} onChange={(e) => setNewBudget(e.target.value)} className={`${INPUT} w-24`} aria-label="New budget in dollars" />
                   <Button size="sm" variant="secondary" onClick={() => void post("/control", "POST", { action: "raise_budget", budgetUsd: Number(newBudget) }, "Budget raised.").then(() => setNewBudget(""))} disabled={busy || !(Number(newBudget) > 0)}>

@@ -1,27 +1,28 @@
 /**
- * brain/BrainClient.tsx — the Brain page: tell it a job in plain words, see the Logs (its jobs), open one.
+ * brain/BrainClient.tsx — the Autopilot page: describe a mission in plain words, then follow it step by step.
  *
- * Inputs:  the jobs loaded by the page (lib/brain/jobs.ts listJobs); POST /api/brain/jobs { command } as JSON, or
- *          multipart (command + files) when files are attached (components/brain/Composer.tsx, 27 Nov 2026);
+ * Inputs:  the missions loaded by the page (lib/brain/jobs.ts listJobs); POST /api/brain/jobs { command } as JSON, or
+ *          multipart (command + files) when files are attached (components/brain/Composer.tsx);
  *          GET /api/brain/jobs (after a change)
- * Outputs: one box: the message box (text, files, voice; a reply for anything it can't do; a new job otherwise) and,
- *          folded under it, the Logs = the jobs with their status (stopped jobs and ones cancelled before Approve are left
- *          out: lib/brain/view.ts inLogs); below it the selected job (components/brain/JobView.tsx)
+ * Outputs: with no mission open: the Describe step (the message box: text, files, voice). With one open: that mission
+ *          (components/brain/JobView.tsx) and, top right, "+ New mission" (opens the box again, so more can be given
+ *          while one runs) and the Library (components/brain/Library.tsx: every mission so far)
  * Used by: app/(dashboard)/brain/page.tsx
  *
- * Dumb: nothing is searched or sent from this component; a job only starts from its own questions.
+ * Dumb: nothing is searched or sent from this component; a mission only starts from its own setup step.
  */
 "use client";
 
 import { useCallback, useState } from "react";
-import { Brain, ChevronRight } from "lucide-react";
+import { Menu, Plus, Rocket, X } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
-import { cx } from "@/lib/cx";
-import { relativeTime } from "@/lib/format";
 import type { JobStatus } from "@/lib/brain/rules";
-import { inLogs, statusText } from "@/lib/brain/view";
+import { inLogs } from "@/lib/brain/view";
+import { InfoTip } from "@/components/ui/InfoTip";
 import { JobView } from "./JobView";
 import { Composer } from "./Composer";
+import { Stepper } from "./Stepper";
+import { Library } from "./Library";
 
 export interface JobListItem {
   id: string;
@@ -35,12 +36,15 @@ export interface JobListItem {
 }
 
 const EXAMPLES = ["Get me 100 plumbers in Texas and work them", "Work the leads from the Austin dentists batch"];
+const TOP_BUTTON = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-rule bg-white px-2.5 text-[12px] font-semibold text-ink transition-colors hover:border-rule-strong hover:bg-surface-alt";
 
 export function BrainClient({ initialJobs }: { initialJobs: JobListItem[] }) {
   const [jobs, setJobs] = useState<JobListItem[]>(initialJobs);
-  const [logsOpen, setLogsOpen] = useState(false);
-  const logs = jobs.filter(inLogs);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const library = jobs.filter(inLogs);
   const [selected, setSelected] = useState<string | null>(initialJobs.find((j) => !["done", "cancelled", "failed"].includes(j.status))?.id ?? null);
+  // The message box is the whole page until a mission exists; after that it opens from "+ New mission".
+  const [composing, setComposing] = useState(false);
   const [command, setCommand] = useState("");
   const [sending, setSending] = useState(false);
   const [reply, setReply] = useState<string | null>(null);
@@ -82,68 +86,70 @@ export function BrainClient({ initialJobs }: { initialJobs: JobListItem[] }) {
       return true;
     }
     setSelected(r.data.job.id);
+    setComposing(false);
     await refresh();
     return true;
   }
 
-  return (
-    <div className="space-y-5">
-      <section className="rounded-lg border border-rule bg-surface p-4 space-y-2">
-        <label htmlFor="brain-command" className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-          <Brain className="h-4 w-4" strokeWidth={2} aria-hidden /> What should I do?
-        </label>
-        <Composer sending={sending} placeholder={EXAMPLES[0]} text={command} onText={setCommand} onSend={give} />
-        <p className="text-[11px] text-ink-muted">
-          Try:{" "}
-          {EXAMPLES.map((ex, i) => (
-            <span key={ex}>
-              {i > 0 && " · "}
-              <button type="button" className="text-action hover:underline" onClick={() => setCommand(ex)}>
-                {ex}
-              </button>
-            </span>
-          ))}
-          . Press + to attach a list of businesses (CSV / Excel) or a brief (PDF, Word, text, image), or the mic to speak. I ask a few settings first, then show
-          you my plan. Nothing is sent before you approve it.
-        </p>
-        {reply && <p className="rounded-lg border border-rule bg-surface-alt px-3 py-2 text-[13px] text-ink">{reply}</p>}
-        {error && <p className="rounded-lg border border-urgent/30 bg-urgent-soft px-3 py-2 text-[12px] text-ink">{error}</p>}
+  const showComposer = !selected || composing;
 
-        <div className="border-t border-rule pt-2">
-          <button
-            type="button"
-            onClick={() => setLogsOpen((o) => !o)}
-            aria-expanded={logsOpen}
-            className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.12em] text-ink-muted font-mono hover:text-ink"
-          >
-            <ChevronRight className={cx("h-3.5 w-3.5 transition-transform", logsOpen && "rotate-90")} strokeWidth={2.5} aria-hidden />
-            Logs ({logs.length})
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-end gap-2">
+        {selected && !composing && (
+          <button type="button" className={TOP_BUTTON} onClick={() => setComposing(true)}>
+            <Plus className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden /> New mission
           </button>
-          {logsOpen && (
-            <div className="mt-1.5 max-h-72 space-y-1 overflow-y-auto">
-              {!logs.length && <p className="text-[12px] text-ink-muted">No jobs yet.</p>}
-              {logs.map((j) => (
-                <button
-                  key={j.id}
-                  type="button"
-                  onClick={() => setSelected(j.id)}
-                  className={cx(
-                    "flex w-full items-baseline justify-between gap-3 rounded-md border px-3 py-1.5 text-left",
-                    selected === j.id ? "border-action bg-action/5" : "border-transparent hover:bg-surface-alt",
-                  )}
-                >
-                  <span className="truncate text-[13px] font-semibold text-ink">{j.command}</span>
-                  <span className="shrink-0 text-[11px] text-ink-muted">
-                    {statusText(j)} · {relativeTime(j.created_at)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+        )}
+        <button type="button" className={TOP_BUTTON} onClick={() => setLibraryOpen(true)} aria-label={`Library (${library.length} missions)`} title="Library">
+          <Menu className="h-4 w-4" strokeWidth={2} aria-hidden />
+          <span className="hidden sm:inline">Library</span>
+        </button>
+      </div>
+
+      {showComposer && (
+        <section className="ap-rise space-y-3 rounded-lg border border-rule bg-surface p-4">
+          {!selected && <Stepper step={0} />}
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="brain-command" className="flex items-center gap-1.5 text-[15px] font-semibold text-ink">
+              <Rocket className="h-4 w-4 text-action" strokeWidth={2} aria-hidden /> What&rsquo;s the mission?
+              <InfoTip label="What you can ask for">
+                <span className="block font-semibold">Try one:</span>
+                {EXAMPLES.map((ex) => (
+                  <button key={ex} type="button" className="mt-1 block text-left text-action hover:underline" onClick={() => setCommand(ex)}>
+                    &ldquo;{ex}&rdquo;
+                  </button>
+                ))}
+                <span className="mt-2 block">+ attaches a list of businesses (CSV / Excel) or a brief (PDF, Word, text, image).</span>
+                <span className="block">The mic lets you speak instead of typing.</span>
+                <span className="block">Nothing is sent before you approve the plan.</span>
+              </InfoTip>
+            </label>
+            {selected && composing && (
+              <button type="button" onClick={() => setComposing(false)} aria-label="Close" className="rounded-md p-1 text-ink-muted hover:bg-surface-alt hover:text-ink">
+                <X className="h-4 w-4" strokeWidth={2} aria-hidden />
+              </button>
+            )}
+          </div>
+          <Composer sending={sending} placeholder="Tell Autopilot what to find and who to reach…" text={command} onText={setCommand} onSend={give} />
+          {reply && <p className="ap-rise rounded-lg border border-rule bg-surface-alt px-3 py-2 text-[13px] text-ink">{reply}</p>}
+          {error && <p className="ap-rise rounded-lg border border-urgent/30 bg-urgent-soft px-3 py-2 text-[12px] text-ink">{error}</p>}
+        </section>
+      )}
 
       {selected ? <JobView key={selected} jobId={selected} onChanged={refresh} /> : null}
+
+      <Library
+        open={libraryOpen}
+        items={library}
+        selected={selected}
+        onPick={(id) => {
+          setSelected(id);
+          setComposing(false);
+          setLibraryOpen(false);
+        }}
+        onClose={() => setLibraryOpen(false)}
+      />
     </div>
   );
 }

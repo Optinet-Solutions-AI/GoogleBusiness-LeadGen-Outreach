@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_CHECKS, cleanAiChecks, costShort, leadsForBudget, minBudget, setupEstimate, toggleCheck, type AiChecks, type SetupPrices } from "./setup";
+import { NO_CHECKS, initialSetup, withBudget, withCheck, withLeads, cleanAiChecks, costShort, leadsForBudget, minBudget, setupEstimate, toggleCheck, type AiChecks, type SetupPrices } from "./setup";
 
 const ALL: AiChecks = { website: true, lookup: true, analysis: true };
 const P: SetupPrices = {
@@ -60,5 +60,38 @@ describe("budget and leads", () => {
   it("the cost line is short", () => {
     expect(costShort(0.59, 10)).toBe("≈ $0.59 · stops at $10");
     expect(costShort(12, 12.5)).toBe("≈ $12.00 · stops at $12.50");
+  });
+});
+
+describe("the setup card's numbers follow each other", () => {
+  it("starts at the asked leads with the smallest budget and no AI check", () => {
+    expect(initialSetup(10, P)).toEqual({ leads: 10, budgetUsd: 1, checks: NO_CHECKS });
+    expect(initialSetup(100, P).budgetUsd).toBe(7);
+  });
+  it("more leads raise a budget that sat at the minimum; a roomy budget stays", () => {
+    expect(withLeads(initialSetup(10, P), 100, P)).toMatchObject({ leads: 100, budgetUsd: 7 });
+    expect(withLeads({ leads: 10, budgetUsd: 20, checks: NO_CHECKS }, 100, P)).toMatchObject({ leads: 100, budgetUsd: 20 });
+  });
+  it("fewer leads lower a budget that sat at the minimum", () => {
+    expect(withLeads({ leads: 100, budgetUsd: 7, checks: NO_CHECKS }, 10, P)).toMatchObject({ leads: 10, budgetUsd: 1 });
+  });
+  it("the leads stay between 1 and the most allowed", () => {
+    expect(withLeads(initialSetup(10, P), 0, P).leads).toBe(1);
+    expect(withLeads(initialSetup(10, P), 9999, P).leads).toBe(300);
+  });
+  it("a budget too small for the leads lowers the leads to what it is enough for", () => {
+    expect(withBudget({ leads: 100, budgetUsd: 7, checks: NO_CHECKS }, 2, P, true)).toMatchObject({ leads: 31, budgetUsd: 2 });
+  });
+  it("when the leads are fixed, the budget can't go under the estimate", () => {
+    expect(withBudget({ leads: 100, budgetUsd: 7, checks: NO_CHECKS }, 2, P, false)).toMatchObject({ leads: 100, budgetUsd: 7 });
+  });
+  it("a bigger budget keeps the leads; the budget stays between $1 and $500", () => {
+    expect(withBudget({ leads: 10, budgetUsd: 1, checks: NO_CHECKS }, 50, P, true)).toMatchObject({ leads: 10, budgetUsd: 50 });
+    expect(withBudget({ leads: 10, budgetUsd: 1, checks: NO_CHECKS }, 9999, P, true).budgetUsd).toBe(500);
+    expect(withBudget({ leads: 10, budgetUsd: 5, checks: NO_CHECKS }, 0, P, true)).toMatchObject({ leads: 10, budgetUsd: 1 });
+  });
+  it("ticking a check raises a budget that is now too small", () => {
+    expect(withCheck({ leads: 100, budgetUsd: 7, checks: NO_CHECKS }, "analysis", true, P)).toEqual({ leads: 100, budgetUsd: 10, checks: ALL });
+    expect(withCheck({ leads: 100, budgetUsd: 10, checks: ALL }, "lookup", false, P)).toEqual({ leads: 100, budgetUsd: 8, checks: { website: true, lookup: false, analysis: false } });
   });
 });

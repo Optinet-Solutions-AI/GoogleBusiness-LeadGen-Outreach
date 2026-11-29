@@ -1,16 +1,15 @@
 /**
- * brain/command.ts — a job typed in plain words: what the AI must return, how we read it, and the questions asked
- * before the job starts (26 Nov 2026). Pure.
+ * brain/command.ts — a job typed in plain words: what the AI must return and how we read it (26 Nov 2026). Pure.
  *
- * Inputs:  the AI's JSON for a command; the job estimate; whether AI calls are connected; the finished batches
- * Outputs: Ask (find_and_work | work_batch | other, niche, place, country, count, what is missing), the questions with
- *          their preselected answers, the batch a "work this batch" command means
- * Used by: lib/brain/jobs.ts, components/brain/JobView.tsx (renders the questions as choices / tick-boxes)
+ * Inputs:  the AI's JSON for a command; the finished batches
+ * Outputs: Ask (find_and_work | work_batch | other, niche, place, country, count, what is missing), the batch a
+ *          "work this batch" command means. (The setup step's numbers live in lib/brain/setup.ts since 30 Nov 2026.)
+ * Used by: lib/brain/jobs.ts
  *
  * Two commands only (v1): a new Google Maps search to work, or an existing finished batch to work. Everything else
  * gets the fixed WHAT_I_CAN_DO reply and nothing happens.
  */
-import { DEFAULT_SETTINGS, MAX_COUNT, type JobSettings, type jobEstimate } from "./rules";
+import { MAX_COUNT } from "./rules";
 
 export interface Ask {
   intent: "find_and_work" | "work_batch" | "other";
@@ -79,58 +78,6 @@ export function parseAsk(raw: unknown): Ask {
     else if (!ask.count) ask.missing = `How many leads do you want (up to ${MAX_COUNT})?`;
   }
   return ask;
-}
-
-export interface Question {
-  key: "budget" | "channels" | "perDay" | "followUps" | "includeEu";
-  label: string;
-  /** choice = pick one · ticks = tick-boxes · numbers = small number inputs · yesno = one tick */
-  kind: "choice" | "ticks" | "numbers" | "yesno";
-  options?: { value: string; label: string }[];
-  value: unknown;
-  note?: string;
-}
-
-const BUDGETS = [10, 20, 50];
-
-/** The questions asked before a job starts, each with its suggested answer preselected. */
-/** The cost shown next to Start (Meny, 27 Nov 2026: "show me how much it costs before it starts"). */
-export function costLine(estimateUsd: number, budgetUsd: number): string {
-  return `About $${estimateUsd.toFixed(2)} for this job (it stops at your $${budgetUsd} budget).`;
-}
-
-/**
- * The questions before Start: only what the search needs (the budget, and EU/UK when the place is there: it decides
- * which leads are judged and paid for). How to contact the leads is chosen on the plan, after they're shown (Meny,
- * 27 Nov 2026: "show me the leads first").
- */
-export function buildQuestions(o: { ask: Ask; estimate: ReturnType<typeof jobEstimate>; callsAvailable: boolean; isEuPlace: boolean }): Question[] {
-  const d: JobSettings = DEFAULT_SETTINGS;
-  const need = o.estimate.totalUsd;
-  const budget = BUDGETS.find((b) => b >= need) ?? Math.ceil(need);
-  const out: Question[] = [
-    {
-      key: "budget",
-      label: "Budget for this job",
-      kind: "choice",
-      options: [...BUDGETS.map((b) => ({ value: String(b), label: `$${b}` })), { value: "other", label: "Other" }],
-      value: budget,
-      note:
-        `About $${need.toFixed(2)} if everything goes out: search and AI checks $${o.estimate.searchUsd.toFixed(2)}, ` +
-        `judging the leads $${o.estimate.judgeUsd.toFixed(2)}, contact forms up to $${o.estimate.formsUsd.toFixed(2)}. ` +
-        "AI calls are limited by number, not money. I stop when the budget is reached.",
-    },
-  ];
-  if (o.isEuPlace) {
-    out.push({
-      key: "includeEu",
-      label: "Include EU / UK leads (emails and contact forms only; they are never called)",
-      kind: "yesno",
-      value: false,
-      note: "Left out by default (GDPR rule).",
-    });
-  }
-  return out;
 }
 
 const WORDS_TO_IGNORE = new Set(["the", "a", "an", "batch", "leads", "lead", "from", "of", "in", "work", "my", "our", "and", "them", "it"]);

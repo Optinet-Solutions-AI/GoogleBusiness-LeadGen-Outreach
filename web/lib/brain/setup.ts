@@ -4,7 +4,8 @@
  *
  * Inputs:  how many leads, which AI checks are ticked, the per-lead prices (lib/brain/jobs.ts fills them in)
  * Outputs: cleanAiChecks / toggleCheck (the analysis needs the website check and AI Lookup) · setupEstimate ·
- *          minBudget · leadsForBudget · costShort ("≈ $0.59 · stops at $10")
+ *          minBudget · leadsForBudget · costShort ("≈ $0.59 · stops at $10") · JobSetup (what the card is given) ·
+ *          initialSetup / withLeads / withBudget / withCheck (the card's numbers following each other)
  * Used by: lib/brain/{rules,jobs}.ts (the server recomputes and refuses a budget below the estimate),
  *          components/brain/SetupCard.tsx (the same numbers while the operator types)
  *
@@ -89,4 +90,68 @@ const money = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`
 /** The one line beside Continue. */
 export function costShort(totalUsd: number, budgetUsd: number): string {
   return `≈ $${totalUsd.toFixed(2)} · stops at ${money(budgetUsd)}`;
+}
+
+/* ---------------------------------------------------------------- the setup card ------------------------------- */
+
+/** What the setup step shows: the leads, the prices behind the estimate, which boxes to offer. */
+export interface JobSetup {
+  leads: number;
+  /** A new search: the operator may change how many. A batch we have / an attached list: fixed. */
+  leadsEditable: boolean;
+  prices: SetupPrices;
+  /** The AI check boxes (not for a batch we already have: it has what it has). */
+  showChecks: boolean;
+  /** The EU / UK box: only when the place is there. */
+  showEu: boolean;
+  /** The boxes as they start: all off. */
+  checks: AiChecks;
+  estimate: ReturnType<typeof setupEstimate>;
+}
+
+/** The three numbers the card keeps in step. */
+export interface SetupState {
+  leads: number;
+  budgetUsd: number;
+  checks: AiChecks;
+}
+
+const MAX_BUDGET = 500;
+const floorOf = (s: { leads: number; checks: AiChecks }, p: SetupPrices) => minBudget(setupEstimate(s.leads, s.checks, p).totalUsd);
+
+/** The card as it opens: the asked leads, no AI check, the smallest budget. */
+export function initialSetup(leads: number, p: SetupPrices): SetupState {
+  const s = { leads: Math.max(1, Math.floor(leads)), checks: NO_CHECKS };
+  return { ...s, budgetUsd: floorOf(s, p) };
+}
+
+/** The budget follows a change when it sat exactly on the old minimum, or is now under the new one. */
+function follow(before: SetupState, next: { leads: number; checks: AiChecks }, p: SetupPrices): SetupState {
+  const oldMin = floorOf(before, p);
+  const newMin = floorOf(next, p);
+  const budgetUsd = before.budgetUsd === oldMin || before.budgetUsd < newMin ? newMin : before.budgetUsd;
+  return { ...next, budgetUsd: Math.min(MAX_BUDGET, budgetUsd) };
+}
+
+export function withLeads(s: SetupState, leads: number, p: SetupPrices): SetupState {
+  const n = Math.min(Math.max(1, Math.floor(p.maxLeads)), Math.max(1, Math.floor(Number.isFinite(leads) ? leads : 1)));
+  return follow(s, { leads: n, checks: s.checks }, p);
+}
+
+export function withCheck(s: SetupState, key: keyof AiChecks, on: boolean, p: SetupPrices): SetupState {
+  return follow(s, { leads: s.leads, checks: toggleCheck(s.checks, key, on) }, p);
+}
+
+/**
+ * A new budget ($1–500). Under what the leads need: a new search lowers the leads to what it is enough for; fixed
+ * leads (a batch we have, a list) keep the minimum instead.
+ */
+export function withBudget(s: SetupState, budgetUsd: number, p: SetupPrices, leadsEditable: boolean): SetupState {
+  const b = Math.min(MAX_BUDGET, Math.max(1, Math.round((Number.isFinite(budgetUsd) ? budgetUsd : 1) * 100) / 100));
+  const min = floorOf(s, p);
+  if (b >= min) return { ...s, budgetUsd: b };
+  if (!leadsEditable) return { ...s, budgetUsd: min };
+  const leads = leadsForBudget(b, s.checks, p);
+  // Even one lead may not fit a tiny budget: then the budget is that one lead's minimum.
+  return { ...s, leads, budgetUsd: Math.max(b, floorOf({ leads, checks: s.checks }, p)) };
 }

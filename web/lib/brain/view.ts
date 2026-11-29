@@ -26,6 +26,18 @@ export interface ViewRow {
   outcome: string | null;
 }
 
+/** The flow's five steps (30 Nov 2026): one on screen at a time. */
+export const FLOW = ["Describe", "Set up", "Find & check", "Review", "Running"] as const;
+
+/** Which step a job is on (no job yet = Describe). */
+export function stepOf(status: JobStatus | null): number {
+  if (!status) return 0;
+  if (status === "asking") return 1;
+  if (status === "searching" || status === "planning") return 2;
+  if (status === "review") return 3;
+  return 4;
+}
+
 /** One operator tick-set for a row of the plan table. */
 export interface RowPick {
   approved: boolean;
