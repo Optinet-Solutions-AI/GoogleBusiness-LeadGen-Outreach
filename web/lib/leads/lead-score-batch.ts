@@ -9,6 +9,7 @@
  * Runs on Cloud Run only after the operator confirmed the cost. 4 at a time, at most 12 minutes; a dead key or no
  * credit stops it. A lead that fails stays unscored (the button offers it again).
  */
+import { scoreReady } from "./lead-score";
 import "@/lib/server-guard";
 import { env } from "@/lib/config";
 import { getDb } from "@/lib/db";
@@ -104,7 +105,8 @@ export async function scoreBatch(batchId: string, deps: Deps = {}): Promise<{ sc
   const cap = deps.cap ?? env.LEAD_SCORE_MAX_PER_BATCH;
   const now = deps.now ?? Date.now;
   const until = now() + BUDGET_MS;
-  const queue = (await (deps.load ?? loadUnscored)(batchId, cap)).slice(0, cap);
+  // Only leads whose website the AI has checked (or that have none): no score for an unchecked site (29 Nov 2026).
+  const queue = (await (deps.load ?? loadUnscored)(batchId, cap)).filter((l) => scoreReady(l).ready).slice(0, cap);
   const score = deps.score ?? ((l: ScoreLead) => scoreLead(l));
   const save = deps.save ?? saveScore;
   const out = { scored: 0, failed: 0, usd: 0 };

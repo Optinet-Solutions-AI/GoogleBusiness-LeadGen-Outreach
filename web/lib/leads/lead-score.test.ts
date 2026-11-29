@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WAIT_TEXT, scoreReady, bandLabel, bandOf, byScoreDesc, factsFromLead, parseScore, scoreInput, scoreWait, scrubContacts, type ScoreLead } from "./lead-score";
+import { SCORE_NOT_READY_TEXT, WAIT_TEXT, scoreReady, bandLabel, bandOf, byScoreDesc, factsFromLead, parseScore, scoreInput, scoreWait, scrubContacts, type ScoreLead } from "./lead-score";
 
 const LEAD: ScoreLead = {
   id: "L1", business_name: "A", category: "Plumber", address: "1 Main St, Austin, TX", country_code: "us", rating: 4.6, review_count: 30,
@@ -145,5 +145,11 @@ describe("scoreReady (no score for a website the AI hasn't checked, Meny 27 Nov 
   });
   it("what the lists say instead of a number", () => {
     expect(WAIT_TEXT).toEqual({ check: "Waiting for the website check", failed: "Website check failed — Check website again" });
+  });
+});
+
+describe("Score again before the website check (29 Nov 2026)", () => {
+  it("is refused with a plain reason", () => {
+    expect(SCORE_NOT_READY_TEXT).toBe("Check the website first: the score needs the website check.");
   });
 });

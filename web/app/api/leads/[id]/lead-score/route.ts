@@ -13,7 +13,7 @@ import { withApi } from "@/lib/api-wrap";
 import { fail, ok } from "@/lib/response";
 import { isDbConfigured } from "@/lib/safe-db";
 import { BrainError } from "@/lib/services/openai-brain";
-import { loadLeadScore, rescoreLead, ScoreTooSoonError } from "@/lib/leads/lead-score-run";
+import { loadLeadScore, rescoreLead, ScoreNotReadyError, ScoreTooSoonError } from "@/lib/leads/lead-score-run";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,6 +39,7 @@ export const POST = withApi(async (_req, { params }) => {
     return ok({ score: await rescoreLead(params.id) });
   } catch (err) {
     if (err instanceof ScoreTooSoonError) return fail(err.message, 429);
+    if (err instanceof ScoreNotReadyError) return fail(err.message, 409);
     if (err instanceof BrainError) {
       if (err.code === "not_configured") return fail("Lead scoring isn't switched on (no OpenAI key). Ask the admin.", 503);
       if (err.code === "key_invalid" || err.code === "no_credit") return fail("OpenAI refused the request (key or credit). Ask the admin.", 503);

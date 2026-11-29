@@ -53,7 +53,7 @@ import { reviewWebsite } from "../services/website-review";
 import { reviewFields, type WebsiteReview } from "../leads/website-review";
 import { SCORE_COLS, scoreFields, scoreLead } from "../leads/lead-score-run";
 import { checkLink } from "../services/link-check";
-import type { ScoreLead } from "../leads/lead-score";
+import { scoreReady, type ScoreLead } from "../leads/lead-score";
 import { BrainError } from "../services/openai-brain";
 import { findCompanyWebsite, findWebsitePhone } from "../services/company-website";
 import { findWebsiteContacts, findWebsiteEmail } from "../services/website-email";
@@ -734,6 +734,8 @@ export function scoreBudget(aiCap: number, maxScore: number, scoredAlready: numb
 export async function scoreRow(row: Record<string, unknown>, score: ScoreRun): Promise<void> {
   // Rows are saved only after enrichment: past the time limit, later leads stay unscored (Score this batch covers them).
   if (score.left <= 0 || Date.now() >= score.until) return;
+  // No score until the AI has checked their website (or they have none): nothing paid for it (29 Nov 2026).
+  if (!scoreReady(row as Parameters<typeof scoreReady>[0]).ready) return;
   score.left -= 1;
   try {
     const s = await scoreLead(row as unknown as ScoreLead);
@@ -799,23 +801,36 @@ async function enrichOne(
       // site (the free check already knows); a failure keeps the free check's result.
       if (site.left > 0 && Date.now() < site.until && !audit.parked && audit.reachability !== "dead") {
         site.left -= 1;
-        try {
-          const review = await reviewWebsite({
-            key: `${String(row.batch_id ?? "batch")}-${String(row.place_id ?? row.business_name ?? "site")}`,
-            url: row.website_url as string,
-            business_name: String(row.business_name ?? ""),
-            category: (row.category as string | null) ?? null,
-            city: (row.address as string | null) ?? null,
-            country_code: countryCode,
-          });
-          if (review) {
-            site.used += 1;
-            site.usd += review.usd;
-            applyReview(row, review);
+        // A check that comes back without a verdict (their site didn't load / the AI failed) is tried once more: the
+        // lead score waits for it (Meny, 27 Nov 2026: no score for a website the AI hasn't seen).
+        for (let attempt = 0; attempt < 2; attempt++) {
+          // The retry is a second check: it comes out of the same budget.
+          if (attempt > 0) {
+            if (site.left <= 0 || Date.now() >= site.until) break;
+            site.left -= 1;
           }
-        } catch (err) {
-          if (err instanceof OpenAiUnavailableError) site.left = 0;
-          log.warn({ err: String(err).slice(0, 200) }, "stage_1.website_review_failed");
+          try {
+            const review = await reviewWebsite({
+              key: `${String(row.batch_id ?? "batch")}-${String(row.place_id ?? row.business_name ?? "site")}${attempt ? "-retry" : ""}`,
+              url: row.website_url as string,
+              business_name: String(row.business_name ?? ""),
+              category: (row.category as string | null) ?? null,
+              city: (row.address as string | null) ?? null,
+              country_code: countryCode,
+            });
+            if (review) {
+              site.used += 1;
+              site.usd += review.usd;
+              applyReview(row, review);
+              if ((review as { verdict?: string | null }).verdict) break;
+            }
+          } catch (err) {
+            if (err instanceof OpenAiUnavailableError) {
+              site.left = 0;
+              break;
+            }
+            log.warn({ err: String(err).slice(0, 200), attempt }, "stage_1.website_review_failed");
+          }
         }
       }
     } catch (err) {

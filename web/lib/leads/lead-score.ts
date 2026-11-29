@@ -39,6 +39,9 @@ export interface ScoreSummary {
 
 export type ScoreWait = "check" | "failed";
 
+/** Score again before the website check (29 Nov 2026). */
+export const SCORE_NOT_READY_TEXT = "Check the website first: the score needs the website check.";
+
 /** What the lists and the lead page say instead of a number (Meny, 27 Nov 2026). */
 export const WAIT_TEXT: Record<ScoreWait, string> = {
   check: "Waiting for the website check",

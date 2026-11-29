@@ -13,7 +13,7 @@ import "@/lib/server-guard";
 import { env } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import { brainJson } from "@/lib/services/openai-brain";
-import { factsFromLead, parseScore, SCORE_INSTRUCTIONS, SCORE_SCHEMA, scoreInput, scoreWait, type LeadScore, type ScoreLead } from "./lead-score";
+import { factsFromLead, parseScore, SCORE_INSTRUCTIONS, SCORE_SCHEMA, scoreInput, scoreWait, type LeadScore, type ScoreLead, SCORE_NOT_READY_TEXT, scoreReady } from "./lead-score";
 
 /** Lead columns added by migration 076 (dropped from a save when it isn't applied yet). */
 export const SCORE_COLS = ["lead_score", "lead_score_detail", "lead_scored_at"] as const;
@@ -23,6 +23,14 @@ export const SCORE_LEAD_COLS =
   "id,business_name,category,address,country_code,rating,review_count,email,verification_status,phone,contact_page_url," +
   "contact_owner_name,website_url,website_review,ai_profile,signal_type,signal_meta,call_segment,has_website,website_kind," +
   "needs_improvement,primary_offer";
+
+/** Refused before any paid call: the lead's website hasn't been checked by the AI yet (29 Nov 2026). */
+export class ScoreNotReadyError extends Error {
+  constructor() {
+    super(SCORE_NOT_READY_TEXT);
+    this.name = "ScoreNotReadyError";
+  }
+}
 
 export class ScoreTooSoonError extends Error {
   constructor(readonly waitSeconds: number) {
@@ -67,6 +75,7 @@ export async function rescoreLead(leadId: string, deps: Deps = {}): Promise<Lead
   if (error) throw new Error(missing076(error.message) ? "missing 076" : error.message);
   if (!data) throw new Error("not found");
   const lead = data as unknown as ScoreLead & { lead_scored_at: string | null };
+  if (!scoreReady(lead).ready) throw new ScoreNotReadyError();
   const now = deps.now?.() ?? new Date();
   const wait = scoreWait(lead.lead_scored_at, now);
   if (wait) throw new ScoreTooSoonError(wait);
