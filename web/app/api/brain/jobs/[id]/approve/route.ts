@@ -22,7 +22,7 @@ export const POST = withApi(async (req, { params }) => {
   if (!isDbConfigured()) return fail("Supabase not configured", 503);
   const parsed = approveBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid body", 400);
-  const r = await approvePlan(params.id, parsed.data.rows);
+  const r = await approvePlan(params.id, parsed.data.rows, undefined, parsed.data.settings);
   if (!r.ok) return fail(r.message, 409);
   const { ok: _ok, ...data } = r;
   void _ok;

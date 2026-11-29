@@ -24,7 +24,7 @@ import type { ServiceKey } from "@/lib/email/service-templates";
 import { getJob, updateJob, type BrainJob } from "./jobs";
 import { leadFacts, type FactsContext, type JudgeLead } from "./judge";
 import { loadFactsContext, loadJobLeads, type SavedRow } from "./plan";
-import { CHANNELS, allowedMoves, type Channel, type JobSettings, type JobStatus } from "./rules";
+import { CHANNELS, allowedMoves, cleanSettings, type Channel, type JobSettings, type JobStatus } from "./rules";
 import { scheduleTouches } from "./schedule";
 import { getTestMode, type TestMode } from "@/lib/test-mode";
 import { testFormUrl, testModeGap } from "@/lib/test-mode-rules";
@@ -96,10 +96,15 @@ const defaultDeps: ApproveDeps = {
 
 type Final = { leadId: string; offer: ServiceKey; channels: Channel[] };
 
+/** The plan-time settings Approve may change. */
+type PlanSettings = { channels: JobSettings["channels"]; perDay: JobSettings["perDay"]; followUps: JobSettings["followUps"] };
+
 export async function approvePlan(
   jobId: string,
   picks: Pick[],
   deps: ApproveDeps = defaultDeps,
+  /** How to contact them, chosen on the plan (Meny, 27 Nov 2026): channels, how many a day, follow-ups. */
+  chosen?: PlanSettings,
 ): Promise<{ ok: true; emails: number; forms: number; calls: number; days: number } | { ok: false; message: string }> {
   // 1. Once only: a second click or a second tab finds the job no longer in review.
   if (!(await deps.updateJob(jobId, { status: "running" }, ["review"]))) return { ok: false, message: "This plan was already approved or cancelled." };
@@ -118,6 +123,12 @@ export async function approvePlan(
   try {
     const job = await deps.getJob(jobId);
     if (!job?.batch_id) return await backToReview("This job has no batch to work.");
+    // The plan's choices win (budget and EU/UK stay as chosen before the search). Clamp, never re-judge: allowedMoves
+    // below drops every switched-off channel from every row.
+    if (chosen) {
+      job.settings = cleanSettings({ ...job.settings, ...chosen, budgetUsd: job.settings.budgetUsd, includeEu: job.settings.includeEu });
+      if (!(await deps.updateJob(jobId, { settings: job.settings }, ["running"]))) return await cancelledMeanwhile();
+    }
     const [rows, leads] = await Promise.all([deps.rows(jobId), deps.loadLeads(job.batch_id)]);
     const ctx = await deps.context(leads.map((l) => l.id), jobId);
     const leadById = new Map(leads.map((l) => [l.id, l]));

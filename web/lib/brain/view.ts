@@ -113,6 +113,24 @@ export function approvePayload(rows: ViewRow[], picks: Record<string, RowPick>):
     .map((r) => ({ leadId: r.lead_id, approved: true as const, channels: picks[r.lead_id].channels.filter((c) => r.allowed_channels.includes(c)), offer: picks[r.lead_id].offer }));
 }
 
+const ORDER: Channel[] = ["email", "form", "call"];
+
+/**
+ * The plan's "How to contact them" switch for one channel (Meny, 27 Nov 2026: choose after seeing the leads). Off →
+ * removed from every row; on → back on the rows where the Brain had chosen it (from `original`). Pure.
+ */
+export function switchChannel(picks: Record<string, RowPick>, original: Record<string, RowPick>, channel: Channel, on: boolean): Record<string, RowPick> {
+  return Object.fromEntries(
+    Object.entries(picks).map(([id, p]) => {
+      const had = original[id]?.channels.includes(channel) ?? false;
+      const set = new Set(p.channels);
+      if (on && had) set.add(channel);
+      if (!on) set.delete(channel);
+      return [id, { ...p, channels: ORDER.filter((c) => set.has(c)) }];
+    }),
+  );
+}
+
 /** The ticks the page starts from: what the Brain decided. */
 export function initialPicks(rows: (ViewRow & { offer: string | null })[]): Record<string, RowPick> {
   return Object.fromEntries(rows.map((r) => [r.lead_id, { approved: r.approved, channels: r.channels, offer: r.offer }]));

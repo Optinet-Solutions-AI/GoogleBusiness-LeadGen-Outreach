@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvePayload, earlyControl, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
+import { approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
 import type { JobStatus } from "./rules";
 
 const job = (status: JobStatus, over: Partial<ViewJob> = {}): ViewJob => ({ status, notice: null, spent_usd: 3.1, settings: { budgetUsd: 20 }, ...over });
@@ -102,5 +102,20 @@ describe("earlyControl (Pause / Resume while it searches or judges, 27 Nov 2026)
     expect(earlyControl({ status: "paused", approved_at: null, email_campaign_id: null })).toBe("resume");
     expect(earlyControl({ status: "paused", approved_at: "2026-11-27T10:00:00Z", email_campaign_id: "C1" })).toBeNull();
     for (const s of ["asking", "review", "running", "done", "cancelled", "failed"] as JobStatus[]) expect(earlyControl({ status: s, approved_at: null, email_campaign_id: null }), s).toBeNull();
+  });
+});
+
+describe("switchChannel (choose how to contact them on the plan, Meny 27 Nov 2026)", () => {
+  const original = {
+    A: { approved: true, channels: ["email", "form", "call"] as ("email" | "form" | "call")[], offer: "seo" },
+    B: { approved: true, channels: ["email"] as ("email" | "form" | "call")[], offer: "seo" },
+  };
+  it("off removes the channel from every row; on restores it only where the AI chose it", () => {
+    const off = switchChannel(original, original, "call", false);
+    expect(off.A.channels).toEqual(["email", "form"]);
+    expect(off.B.channels).toEqual(["email"]);
+    const back = switchChannel(off, original, "call", true);
+    expect(back.A.channels).toEqual(["email", "form", "call"]);
+    expect(back.B.channels).toEqual(["email"]);
   });
 });

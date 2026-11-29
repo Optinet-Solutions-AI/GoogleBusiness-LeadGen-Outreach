@@ -63,6 +63,16 @@ describe("approvePlan", () => {
     expect(d.updateJob).toHaveBeenLastCalledWith("J1", expect.objectContaining({ email_campaign_id: "C1", approved_at: expect.any(String) }), ["running"]);
   });
 
+  it("the plan's settings win: a channel switched off there is dropped from every row, and the settings are saved", async () => {
+    const { d, saved } = deps([lead("A")], [row("A")]);
+    const off = { channels: { email: true, form: true, call: false }, perDay: { emails: 7, forms: 3, calls: 2 }, followUps: 1 as const };
+    const r = await approvePlan("J1", [pick("A")], d, off);
+    expect(r).toMatchObject({ ok: true, calls: 0 });
+    expect(saved.get("A")).toMatchObject({ channels: ["email", "form"], call_state: null });
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ settings: expect.objectContaining({ channels: { email: true, form: true, call: false }, perDay: { emails: 7, forms: 3, calls: 2 }, followUps: 1 }) }), ["running"]);
+    expect(d.startEmails).toHaveBeenCalledWith("B1", expect.objectContaining({ dailyLimit: 7, followUps: 1 }));
+  });
+
   it("leads without an email get their contact-form day highest score first (final review)", async () => {
     const noEmail = { email: null, verification_status: null };
     const leads = [lead("A", { ...noEmail, lead_score: 30 }), lead("B", { ...noEmail, lead_score: 90 }), lead("C", { ...noEmail, lead_score: null })];

@@ -26,6 +26,14 @@ export const approveBody = z.object({
     .min(1)
     // Only the ticked rows are sent (lib/brain/view.ts approvePayload); a big existing batch can have more than 300.
     .max(1000),
+  // How to contact them, chosen on the plan (Meny, 27 Nov 2026); checked again by cleanSettings.
+  settings: z
+    .object({
+      channels: z.object({ email: z.boolean(), form: z.boolean(), call: z.boolean() }),
+      perDay: z.object({ emails: z.number(), forms: z.number(), calls: z.number() }),
+      followUps: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+    })
+    .optional(),
 });
 
 export const controlBody = z.discriminatedUnion("action", [

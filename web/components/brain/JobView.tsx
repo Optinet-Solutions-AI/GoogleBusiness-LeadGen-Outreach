@@ -24,7 +24,7 @@ import type { JobSettings, JobStatus } from "@/lib/brain/rules";
 import { DEFAULT_SETTINGS } from "@/lib/brain/rules";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import type { Progress } from "@/lib/progress";
-import { approvePayload, earlyControl, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, type RowPick } from "@/lib/brain/view";
+import { approvePayload, earlyControl, switchChannel, initialPicks, isLive, isWorking, planTotals, progressOf, spendText, statusText, type RowPick } from "@/lib/brain/view";
 import { PlanTable, offerLabel, type TableRow } from "./PlanTable";
 import { attachmentsLine, type AttachmentNote } from "@/lib/brain/attachments";
 
@@ -175,11 +175,81 @@ function Questions({ questions, busy, estimateUsd, onStart }: { questions: Quest
   );
 }
 
+/** How to contact the leads, chosen on the plan (Meny, 27 Nov 2026: "show me the leads first"). */
+type PlanContact = Pick<JobSettings, "channels" | "perDay" | "followUps">;
+type Ch = keyof JobSettings["channels"];
+
+function ContactPanel({ value, busy, onChange }: { value: PlanContact; busy: boolean; onChange: (v: PlanContact, changed: Ch | null) => void }) {
+  const CH: { key: Ch; label: string }[] = [
+    { key: "email", label: "Email" },
+    { key: "form", label: "Contact form on their website" },
+    { key: "call", label: "AI call (2 days later)" },
+  ];
+  const PD: { key: keyof PlanContact["perDay"]; label: string }[] = [
+    { key: "emails", label: "emails" },
+    { key: "forms", label: "contact forms" },
+    { key: "calls", label: "calls" },
+  ];
+  return (
+    <div className={BOX}>
+      <p className="text-[13px] font-semibold text-ink">How to contact them</p>
+      <div className="flex flex-wrap gap-4 text-[13px] text-ink">
+        {CH.map((c) => (
+          <label key={c.key} className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={value.channels[c.key]}
+              disabled={busy}
+              onChange={(e) => onChange({ ...value, channels: { ...value.channels, [c.key]: e.target.checked } }, c.key)}
+            />
+            {c.label}
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink">
+        <span className="text-[12px] font-semibold">How many a day:</span>
+        {PD.map((d) => (
+          <label key={d.key} className="flex items-center gap-1">
+            <input
+              type="number"
+              min={0}
+              max={30}
+              value={value.perDay[d.key]}
+              disabled={busy}
+              onChange={(e) => onChange({ ...value, perDay: { ...value.perDay, [d.key]: Number(e.target.value) || 0 } }, null)}
+              className="h-8 w-16 rounded-md border border-rule-strong bg-white px-2"
+            />
+            {d.label}
+          </label>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-[13px] text-ink">
+        <span className="text-[12px] font-semibold">Follow-up emails if they don&apos;t reply:</span>
+        <select
+          value={value.followUps}
+          disabled={busy}
+          onChange={(e) => onChange({ ...value, followUps: Number(e.target.value) as PlanContact["followUps"] }, null)}
+          className="h-8 rounded-md border border-rule-strong bg-white px-2"
+        >
+          <option value={0}>None</option>
+          <option value={1}>1 (day 4)</option>
+          <option value={2}>2 (day 4 and 8)</option>
+          <option value={3}>3 (day 4, 8 and 12)</option>
+        </select>
+      </label>
+      <p className="text-[11px] text-ink-muted">Switching a channel off here unticks it on every lead below; switching it back on restores my choice.</p>
+    </div>
+  );
+}
+
 export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => void }) {
   const [data, setData] = useState<JobData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [picks, setPicks] = useState<Record<string, RowPick>>({});
+  // The Brain's own choice per row, so ticking a channel back on restores it (Meny, 27 Nov 2026: channels on the plan).
+  const [original, setOriginal] = useState<Record<string, RowPick>>({});
+  const [contact, setContact] = useState<PlanContact | null>(null);
   const [answer, setAnswer] = useState("");
   const [batchId, setBatchId] = useState("");
   const [newBudget, setNewBudget] = useState("");
@@ -190,7 +260,13 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
     setError(null);
     setData((prev) => {
       // The ticks start from what the Brain decided; they are kept while the operator edits the plan.
-      if (r.data.job.status === "review" && (prev?.job.status !== "review" || prev.job.id !== r.data.job.id)) setPicks(initialPicks(r.data.rows));
+      if (r.data.job.status === "review" && (prev?.job.status !== "review" || prev.job.id !== r.data.job.id)) {
+        const start = initialPicks(r.data.rows);
+        setPicks(start);
+        setOriginal(start);
+        const st = r.data.job.settings;
+        setContact({ channels: { ...st.channels }, perDay: { ...st.perDay }, followUps: st.followUps });
+      }
       if (prev && prev.job.status !== r.data.job.status) onChanged();
       return r.data;
     });
@@ -354,6 +430,16 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
       {job.status === "review" && totals && (
         <>
           {data.testMode && <p className="rounded-lg border border-action/30 bg-action/5 px-3 py-2 text-[12px] text-ink">{TEST_BANNER_TEXT}</p>}
+          {contact && (
+            <ContactPanel
+              value={contact}
+              busy={busy}
+              onChange={(next, changed) => {
+                setContact(next);
+                if (changed) setPicks((cur) => switchChannel(cur, original, changed, next.channels[changed]));
+              }}
+            />
+          )}
           <div className={BOX}>
             <p className="text-[13px] text-ink">
               <span className="font-semibold">My plan:</span> {totals.leads} to contact ({totals.emails} emails · {totals.forms} contact forms · {totals.calls} calls), {totals.skipped} left out.
@@ -383,7 +469,7 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() =>
-                  void post("/approve", "POST", { rows: approvePayload(data.rows, picks) }, "Approved. It runs by itself now.")
+                  void post("/approve", "POST", { rows: approvePayload(data.rows, picks), ...(contact ? { settings: contact } : {}) }, "Approved. It runs by itself now.")
                 }
                 loading={busy}
                 disabled={busy || !totals.leads}
