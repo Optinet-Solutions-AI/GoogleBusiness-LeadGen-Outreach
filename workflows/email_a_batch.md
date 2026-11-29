@@ -39,6 +39,14 @@ that moment. The scheduler then sends the first emails a few at a time, on weekd
   on); a lead whose mailbox was removed is dropped (re-run a batch email later to reach it); an address that still
   can't be checked is dropped instead of being re-checked every day. A first email never moves a stage backwards.
 
+## Send now (29 Nov 2026)
+
+The campaign page's **Send now** sends the first emails still waiting right away, ignoring the leads' business hours
+and timezone (confirm first). Everything else still applies: Test mode redirect + cap, kill switch, unsubscribes, the
+email check, mailbox caps, the campaign's daily limit. `POST /api/campaigns/:id/send-now` → `lib/campaigns/send-now.ts`
+(first email's plan gets `ignore_window`, the email tick runs at once). Mailboxes: each lead gets the least-used
+mailbox (fewest sends in 24 h, `lib/email/mailbox-pick.ts`), so sends spread over Grace / Ethan / Lily.
+
 ## Pause / stop
 
 It is a normal email campaign named "Batch email · <niche> · <city> · <date>" on the **Campaigns** page: Pause, Resume,

@@ -58,6 +58,14 @@ points, the call still goes (`talkingPointsFor`). Voizo uses it as background fo
 never read aloud. Open question (Voizo can't test it): on the first test calls, listen for the agent reciting it; if
 it does, send Voizo the time / session.
 
+## Our own calling hours (29 Nov 2026)
+
+Voizo accepts our shadow calls 24/7 (operator asked the Voizo team); the app enforces calling hours itself: a live call
+is dialled only Monday–Friday `CALL_START_HOUR`–`CALL_END_HOUR` (9–17) in the **lead's** local time (US by the state in
+the address, else the country's zone: `lib/calls/lead-hours.ts`). Outside them the queue entry waits (`next_call_at` =
+the next open quarter hour). Test mode calls any time (they ring a tester). Until Voizo drops its own window, Voizo can
+still refuse a dial outside its hours.
+
 ## One tick (`runCallTick`)
 
 ```

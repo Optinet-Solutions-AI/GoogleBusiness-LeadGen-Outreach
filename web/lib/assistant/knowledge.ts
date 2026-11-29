@@ -372,6 +372,11 @@ then sends by itself. When asked how the Brain works, give all of these parts:
 - **Lead scores wait for the website check:** a lead with a website shows "Waiting for the website check" (or "Website
   check failed — Check website again") instead of a score until the AI has looked at its site.
 - **Test mode cap:** each test inbox gets at most 5 test emails a day; the rest wait for the next day.
+- **Send now:** a running Brain job (beside Pause) and a running batch email (its campaign page) have **Send now**: the
+  first emails and contact forms still waiting go right away, ignoring business hours; in Test mode the AI calls too
+  (they ring the test phone). The Test list page shows **Sent in Test mode**: everything the app sent to the test list
+  and what's coming up next. Emails are spread over the least-used mailbox. Live AI calls only go Mon–Fri 9:00–17:00 in
+  the lead's local time.
 - **The plan:** after the search it judges each lead (contact or skip, which offer, which channels, one sentence of
   why). You can untick leads or channels, change an offer, tick a skipped lead back in when it can be reached, and
   **View the emails**. **Approve ticked** starts it; **Cancel job** drops it. Nothing is sent before Approve, and a

@@ -16,6 +16,7 @@
 
 import "@/lib/server-guard";
 import { dialTarget, getTestMode } from "@/lib/test-mode";
+import { callOpen } from "../calls/lead-hours";
 import { getDb } from "../db";
 import { env } from "../config";
 import { getLogger } from "../logger";
@@ -206,7 +207,7 @@ async function claimNext(campaignId: string | undefined, summary: CallTickSummar
   const nowIso = now.toISOString();
   const { data: rows } = await db
     .from("campaign_leads")
-    .select("campaign_id,lead_id,call_attempts,leads(id,phone,country_code,lifecycle_stage,call_status,primary_offer,signal_type,business_name,contact_owner_name,category,signal_meta,call_segment,has_website,website_kind,needs_improvement,demo_url)")
+    .select("campaign_id,lead_id,call_attempts,leads(id,phone,address,country_code,lifecycle_stage,call_status,primary_offer,signal_type,business_name,contact_owner_name,category,signal_meta,call_segment,has_website,website_kind,needs_improvement,demo_url)")
     .in("campaign_id", [...byId.keys()])
     .in("status", ["pending", "called"])
     .lt("call_attempts", env.VOIZO_MAX_ATTEMPTS)
@@ -244,6 +245,17 @@ async function claimNext(campaignId: string | undefined, summary: CallTickSummar
     if (testMode.on && !target) {
       log.info({ lead_id: lead.id }, "call.member.test_mode_held");
       continue;
+    }
+
+    // Our own calling hours (29 Nov 2026: Voizo dials our shadow calls 24/7): live, only Mon–Fri in the lead's local
+    // business hours; outside them the call waits for the next open time. Test mode: any time (it rings a tester).
+    if (!testMode.on) {
+      const hours = callOpen(lead as { address?: string | null; country_code?: string | null }, now, { start: env.CALL_START_HOUR, end: env.CALL_END_HOUR });
+      if (!hours.open) {
+        await db.from("campaign_leads").update({ next_call_at: hours.nextAt }).eq("campaign_id", member.campaign_id).eq("lead_id", member.lead_id);
+        log.info({ lead_id: lead.id, next: hours.nextAt }, "call.member.outside_lead_hours");
+        continue;
+      }
     }
 
     // Claim: push next_call_at out so a parallel tick can't pick the same member.

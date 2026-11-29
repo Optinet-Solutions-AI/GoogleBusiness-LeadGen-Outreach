@@ -181,6 +181,10 @@ const Schema = z.object({
   //   LEAD_SCORE_MAX_PER_BATCH — most leads one scrape batch (or "Score this batch") scores (0 = off).
   OPENAI_SCORE_MODEL: z.string().default("gpt-5.4-mini"),
   LEAD_SCORE_MAX_PER_BATCH: z.coerce.number().int().min(0).default(100),
+  //   CALL_START_HOUR / CALL_END_HOUR — our own calling hours for live AI calls, in the lead's local time, Mon–Fri
+  //   (29 Nov 2026: Voizo dials our shadow calls 24/7). Test mode calls any time.
+  CALL_START_HOUR: z.coerce.number().int().min(0).max(23).default(9),
+  CALL_END_HOUR: z.coerce.number().int().min(1).max(24).default(17),
   //   TEST_INBOX_DAILY_CAP — Test mode: most emails one test inbox gets in 24 hours (29 Nov 2026, protects the domain).
   TEST_INBOX_DAILY_CAP: z.coerce.number().int().min(1).default(5),
 

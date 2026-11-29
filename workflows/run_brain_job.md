@@ -58,6 +58,14 @@ Up to 5 files, 4 MB in all.
   cancelled before Approve, sent nothing and isn't listed.
 - Missing migration 081 → sending files says to run it (a plain message still works).
 
+## Send now (29 Nov 2026)
+
+A running job shows **Send now** beside Pause while something is still waiting: the first emails and contact forms go
+right away, ignoring the leads' business hours and timezone; **in Test mode the AI calls too** (they ring the test
+phone). Live, calls keep their 2-days-later slot and our calling hours. The confirm says how many of each. Every other
+rule still applies. `{action: "send_now"}` → `lib/brain/send-now-run.ts` (rows due now, `settings.sendNowAt`, the email
+tick and the automation tick run at once). In Test mode each plan row shows "Test → <address>" (where its email goes).
+
 ## Lead score (27 Nov 2026)
 
 Each lead's OpenAI lead score (workflows/score_leads.md) goes into what the AI reads ("Lead score: 82/100 (Hot). Why:

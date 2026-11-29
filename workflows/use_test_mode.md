@@ -70,3 +70,12 @@ Campaigns page and the Brain first and pause anything started during testing tha
 - "Test mode is on and the Test list has no test …" → add a test email / phone on the Test list page.
 - A contact form refused with "the app's address isn't set on the worker" → set `PUBLIC_BASE_URL` on Cloud Run.
 - Nothing is sent at all, even to the test list → migration 075 not run (fail-closed).
+
+## Seeing what it sent (29 Nov 2026)
+
+- **Test list page → "Sent in Test mode"**: every email the app redirected (business, its real address, the test
+  address, mailbox), every contact form filled on the test form, every AI call to a test phone, last 7 days; plus
+  **Coming up** (next 48 hours, and where each goes). A live send never appears there. `lib/test-mode-activity{,-load}.ts`.
+- The Brain plan shows "Test → <address>" per lead; the batch email preview "Emails go to: a@ (N), b@ (M)".
+- **Send now** (Brain job / batch email) skips business hours; in Test mode it also rings the test phone right away.
+- To test 5–10 leads in a day: each test email gets 5 a day (`TEST_INBOX_DAILY_CAP`) — add more test emails or raise it.

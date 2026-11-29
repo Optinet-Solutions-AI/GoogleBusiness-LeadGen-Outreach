@@ -134,6 +134,14 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    on the plan ("How to contact them", `switchChannel`) and sent with Approve (`approveBody.settings`, clamped by
    allowedMoves). Test mode caps each test inbox at `TEST_INBOX_DAILY_CAP` (5) emails / 24 h (`testInbox`: another
    inbox under the cap, else automatic sends wait / hand sends refused).
+   SEND NOW + TEST VISIBILITY (29 Nov 2026, spec docs/superpowers/specs/2026-11-29-send-now-and-test-visibility-design.md):
+   "Send now" on a running Brain job (`{action: send_now}`, lib/brain/send-now{,-run}.ts) and a running batch email
+   (`POST /api/campaigns/:id/send-now`) releases first emails (+ Brain contact forms; + AI calls in Test mode only) now,
+   ignoring business hours (`ignore_window` on the first email's plan, `settings.sendNowAt`), and starts the email /
+   automation ticks at once. Test list page "Sent in Test mode" (lib/test-mode-activity{,-load}.ts); plan rows "Test →".
+   Least-used mailbox first for batch / Brain emails and Send email (lib/email/mailbox-pick.ts, mailbox-usage.ts).
+   AI text always English (reply drafts follow their language). Our own calling hours for live AI calls: Mon–Fri
+   CALL_START_HOUR–CALL_END_HOUR (9–17) in the lead's local time (lib/calls/lead-hours.ts); Voizo dials shadow calls 24/7.
    RESULTS FILL IN + DEAD LINKS (27 Nov 2026, from the Explee walkthrough, migration 080): each lead is saved as soon
    as it's checked and the batch page reloads its table every ~10 s while running; the Brain plan saves its decisions
    every 5 leads and shows them (read-only) while judging. During scraping one free request checks the contact page
