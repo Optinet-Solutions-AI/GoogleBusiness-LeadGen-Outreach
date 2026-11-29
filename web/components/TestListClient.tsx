@@ -149,6 +149,70 @@ export function TestListClient() {
           </form>
         </section>
       )}
+      <TestActivity />
     </div>
+  );
+}
+
+type Sent = { at: string; kind: "email" | "form" | "call"; business: string; realTo: string | null; testTo: string; result: string };
+type Coming = { at: string; kind: "email" | "form" | "call"; business: string; testTo: string };
+const KIND: Record<Sent["kind"], string> = { email: "Email", form: "Contact form", call: "AI call" };
+
+/** "Sent in Test mode" (29 Nov 2026): what the automation really sent, and what goes out next. */
+function TestActivity() {
+  const [data, setData] = useState<{ on: boolean; sent: Sent[]; upcoming: Coming[] } | null>(null);
+  const load = useCallback(async () => {
+    const r = await fetchJson<{ on: boolean; sent: Sent[]; upcoming: Coming[] }>("/api/test-mode/activity");
+    if (r.success) setData(r.data);
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const when = (iso: string) => new Date(iso).toLocaleString();
+  return (
+    <section className="rounded-lg border border-rule bg-surface p-4 space-y-3 text-[13px] text-ink">
+      <div className="flex items-center justify-between">
+        <p className="font-semibold">Sent in Test mode (last 7 days)</p>
+        <button type="button" className="text-[12px] text-action hover:underline" onClick={() => void load()}>
+          Refresh
+        </button>
+      </div>
+      {!data ? (
+        <p className="text-ink-muted">Loading…</p>
+      ) : data.sent.length === 0 ? (
+        <p className="text-ink-muted">Nothing was sent in Test mode in the last 7 days.</p>
+      ) : (
+        <ul className="space-y-1">
+          {data.sent.map((r, i) => (
+            <li key={i} className="flex flex-wrap gap-x-2">
+              <span className="text-ink-muted">{when(r.at)}</span>
+              <span className="font-semibold">{KIND[r.kind]}</span>
+              <span>for {r.business}{r.realTo ? ` (${r.realTo})` : ""}</span>
+              <span className="text-action">→ {r.testTo}</span>
+              <span className="text-ink-muted">· {r.result}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data?.on && (
+        <>
+          <p className="font-semibold pt-2">Coming up (next 48 hours)</p>
+          {data.upcoming.length === 0 ? (
+            <p className="text-ink-muted">Nothing scheduled.</p>
+          ) : (
+            <ul className="space-y-1">
+              {data.upcoming.map((r, i) => (
+                <li key={i} className="flex flex-wrap gap-x-2">
+                  <span className="text-ink-muted">{when(r.at)}</span>
+                  <span className="font-semibold">{KIND[r.kind]}</span>
+                  <span>for {r.business}</span>
+                  <span className="text-action">→ {r.testTo}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
   );
 }
