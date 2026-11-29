@@ -45,9 +45,17 @@ change the website list.
 QA's steps (also on the page): 1. add your email + phone; 2. on the test lead set email / phone to those and the
 contact page to `/test-form`; 3. test as normal; 4. "Test mode is on" = not on the list, nothing was sent.
 
-## The switch (operator only, by asking Claude)
+## The switch
 
-The app has no button for it. From `web/`:
+Since 30 Nov 2026 (operator decision) the app has a switch: the small **Test mode** chip at the top right of every
+page (it reads **Live** in amber when Test mode is off). Flip it and a window asks first: "Go live? From now on
+emails, contact forms and AI calls go to real businesses, including jobs that are already running." → **Proceed** /
+Cancel (and the same going back to Test mode). It can take up to a minute to apply everywhere. The (i) on the chip
+says what Test mode does and links to the test list. The dashboard has no login yet, so anyone with the link can use
+the switch. `POST /api/test-mode {action: "set", on}` → `lib/test-mode.ts` switchTestMode (refuses when the setting
+can't be read; the on / off history is kept). **Claude never flips it**: only the operator, in the app or by asking.
+
+The script still works. From `web/`:
 
 ```
 npx tsx --tsconfig tsconfig.json scripts/test-mode.ts --get
@@ -62,7 +70,7 @@ The app's own host (for `/test-form`) is on the list from the migration. Changes
 
 ## Going live
 
-1. QA passed. 2. The operator says "switch to live". 3. `--off`. From then on sends go to the real businesses: check the
+1. QA passed. 2. The operator flips the chip's switch and presses Proceed (or says "switch to live" and Claude runs `--off`). 3. From then on sends go to the real businesses: check the
 Campaigns page and the Brain first and pause anything started during testing that shouldn't reach real businesses.
 
 ## When it fails

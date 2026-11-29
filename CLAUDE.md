@@ -182,6 +182,20 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    Start → a batch with scraper 'import' (leads inserted at scraped, resume_from enrich, every row checked, 4 h job,
    ~3.5¢/row). A brief (.pdf/.docx/.txt/.md/image; PDF + image read once by OpenAI readBriefFile) → brain_jobs.brief,
    given to the judge as data ("OPERATOR'S BRIEF"). brain_jobs.attachments → "Using: …" on the job.
+   AUTOPILOT REDESIGN (30 Nov 2026, migration 082, spec docs/superpowers/specs/2026-11-30-autopilot-redesign-design.md):
+   the Brain page is called **Autopilot** everywhere people read it (URL `/brain`, `lib/brain/`, tables unchanged).
+   One step on screen: Describe → Set up → Find & check → Review → Running (components/brain/{Stepper,SetupCard,
+   Library,EmailWindow}.tsx; the message box folds to "+ New mission", the jobs list is the Library drawer). Setup
+   (lib/brain/setup.ts, pure): leads ↔ budget follow each other, budget never under the estimate, three AI checks
+   OFF unless ticked (website check / AI Lookup / AI analysis = score; `batches.settings.ai_checks` → batchAiCap /
+   batchSiteCap / batchScoreCap return 0 for a check that is off; a batch without it runs as before). The search line
+   counts what Apify has found (free dataset read) and a clock runs. Plan: Select all, no "how many a day" boxes
+   (the job's own 10 / 10 / 5), Offer box = Send email's list (recommended, the other GENERAL offers a person may
+   pick: rules.ts operatorOffers, saved templates = no AI call), Email column = that lead's exact email, editable,
+   sent as approved and used by its contact form (lib/brain/compose{,-load}.ts, `brain_job_leads.email`,
+   startBatchEmail `overrides`), "AI analysis" column. TEST MODE SWITCH: the blue strip is now a small chip with a
+   switch + (i) on every page (components/TestModeChip.tsx, `POST /api/test-mode {action: set, on}`), a confirm
+   window before either direction (operator decision). Not built: Autopilot building sample websites (next round).
    THE BRAIN (26 Nov 2026, migration 074, workflow run_brain_job.md, spec docs/superpowers/specs/2026-11-26-brain-jobs-design.md):
    `/brain` = give a job in plain words ("get me 100 plumbers in Texas and work them" → a new Apify search, ≤300; or
    "work the Austin dentists batch") → OpenAI reads it (lib/services/openai-brain.ts, OPENAI_BRAIN_MODEL) → questions as
@@ -519,7 +533,8 @@ Authoritative SQL: `db/schema.sql`. Summary:
 | `lifecycle_stage` / `inbox_status` | text | suppression (`unsubscribed`/`dnc`) + inbox triage |
 | `created_at` / `updated_at` | timestamptz | |
 
-> Authoritative + complete column list: `db/schema.sql` (migrations through **081**).
+> Authoritative + complete column list: `db/schema.sql` (migrations through **082**).
+> AUTOPILOT ROW EMAIL (082, 30 Nov 2026): `brain_job_leads.email` (jsonb `{key, subject, body}`: the lead's own saved template / edited wording from the plan, so its contact form says the same). Code tolerates it missing.
 > BRAIN FILES (081, 27 Nov 2026): `brain_jobs.brief` (text), `.attachments` (jsonb, what each file gave), `.import_rows` (jsonb, an attached list until Start / Cancel); batches scraper adds `import`. Only sending files needs it.
 > LINK CHECKS (080, 27 Nov 2026): `leads.link_checks` (jsonb, the contact page's check). Code tolerates it missing.
 > LIVE PROGRESS (079, 27 Nov 2026): `batches.progress`, `brain_jobs.progress` (jsonb: steps, current, line, done, total, at). Code tolerates them missing.
@@ -632,6 +647,8 @@ The classifier already segments these correctly (`deriveSegment` in `lib/segment
 | `/api/ads` · `/api/ads/pulls` · `/api/ads/:id` · `/api/ads/:id/remake` | GET · GET/POST · PATCH/DELETE · POST | Ad Library: list with filters; list / start a paid pull (Cloud Run MODE=ad-pull); save / tag / note / delete an ad; make our version (Gemini → draft creative) |
 | `/api/health/openai` | GET | Is AI research available? `{state: ok\|missing\|key_invalid\|no_credit\|unreachable, reason, message}` (free key check + last real outcome) |
 | `/api/brain/jobs` · `/:id` · `/:id/approve` · `/:id/control` | GET/POST · GET/PATCH · POST · POST | The Brain: list / give a job `{command}` as JSON or multipart (command + `files`: a list and/or briefs, ≤5, 4 MB; 400 + plain reason for files it can't take, 503 without 081) (a reply, or a job in "asking" with its questions); read a job + its plan rows / `{action: refine, missing?\|batchId?}` or `{action: start, settings}` (the search or the planning starts); approve `{rows: [{leadId, approved, channels, offer}]}` (emails set up, forms + calls scheduled); `{action: pause\|resume\|cancel\|raise_budget}`. 409 + plain reason when refused, 503 when 074 / OpenAI is missing |
+| `/api/brain/jobs/:id/email?leadId=&offer=&key=` | GET | Autopilot plan's Email window: that lead's exact email for the offer / saved template (free, nothing sent; 404 when the lead isn't in the plan) |
+| `/api/test-mode` | GET · POST | The test list `{action: add\|remove, kind, value}` · the chip's switch `{action: set, on}` (409 + reason when the setting can't be read) |
 | `/api/assistant` | GET / POST | In-app assistant: `{configured}` / ask one question `{question, history?, page?}` → `{answer, in_scope}` |
 | `/api/pricing/creatives` | GET | Creative Studio cost preview (no paid calls) |
 | `/api/leads/:id/client` | POST | Make (or return) the client for a lead, with its auto sources |
@@ -713,7 +730,7 @@ This project is tracked in an external Project Management System (PMS). **Keep i
 - **Screenshots / Playwright**: need Chromium → run on the **Cloud Run job only** (no local Chromium; capture no-ops locally).
 - **Serverless timeouts**: don't run long work (scrape/build/screenshot/sequence) in a Vercel Route Handler (60s). Use the Cloud Run job (`MODE=…`) or the CLI.
 - **GDPR**: do not target EU prospects until compliance is reviewed (⚠️ not gated in code).
-- **Test mode** (075): while on, nothing is sent outside the test list. Never switch it off (`scripts/test-mode.ts --off`) without the operator's explicit word.
+- **Test mode** (075): while on, nothing is sent outside the test list. Since 30 Nov 2026 the operator can switch it in the app (the chip on every page, with a confirm). Claude never switches it off (the chip's API or `scripts/test-mode.ts --off`) without the operator's explicit word.
 
 ---
 
@@ -751,7 +768,7 @@ This project is tracked in an external Project Management System (PMS). **Keep i
 | Cloud Run job (any mode) | `npm run run:job` with `MODE=batch\|build\|regenerate\|screenshot\|sequence\|call\|brand-brain\|creative\|content-plan\|reel\|ad-pull\|contact-form` (+ LEAD_ID/BATCH_ID/CLIENT_ID/CREATIVE_ID/PLAN_ID/REEL_ID/PULL_ID) |
 | Deploy the Cloud Run job | `bash scripts/deploy-cloud-run-job.sh` (builds image from local source) |
 | Run tests | `npm test` (vitest) |
-| Apply DB migration | run the SQL in Supabase SQL editor (or `psql`); latest = `081` |
+| Apply DB migration | run the SQL in Supabase SQL editor (or `psql`); latest = `082` |
 | Production deploy | push `main` → Vercel auto-deploys (build first) |
 
 ---

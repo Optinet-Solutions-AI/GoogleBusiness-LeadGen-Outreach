@@ -1,7 +1,51 @@
-# Run a Brain job
+# Run an Autopilot mission (the page that was "Brain")
 
 Since 26 Nov 2026 (Meny: "the system will have to send automatically, so I don't need to get into each lead").
 Design: `docs/superpowers/specs/2026-11-26-brain-jobs-design.md`. Migration **074**.
+
+## Autopilot (30 Nov 2026, migration 082, spec docs/superpowers/specs/2026-11-30-autopilot-redesign-design.md)
+
+The Brain page is now **Autopilot** (sidebar → Outreach; the address is still `/brain`, the code still lives in
+`lib/brain/`). Where this document says "Brain", read "Autopilot". What changed for the operator:
+
+- **One step on screen at a time**: Describe → Set up → Find & check → Review → Running (the stepper on the card).
+  Once a mission exists the message box folds away; **+ New mission** (top right) opens it again, so more can be
+  given while one runs. The **Library** button (☰, top right) lists every mission. The (i) next to "What's the
+  mission?" has the examples and what + and the mic do.
+- **Set up the mission** (replaces the budget question):
+  - **Leads** (a new search only, 1–300) and **Budget** follow each other. The budget starts at, and can't go under,
+    the estimate (whole dollars, at least $1). More leads raise a budget that sat on the minimum; a budget too small
+    for the leads lowers the leads to what it is enough for ("Enough for about N leads").
+  - **AI checks**, all **off unless ticked** (operator decision): *Check their websites with AI* (~1¢ a lead), *AI
+    Lookup* (~2¢: emails, phones, owner), *AI analysis of each lead* (~0.5¢: the score and its reasons; ticking it
+    ticks the other two because it reads them). Off means that check runs on no lead of this search:
+    without AI Lookup only the contacts Google and the business's own website show are used (the free own-site scan
+    still runs); without the analysis the plan has no score and lists leads in the order found. Not shown for "work
+    a batch I already have" (it has what it has).
+  - **Include EU / UK leads** only shows when the place is there.
+  - **Continue** with one short cost line ("≈ $0.59 · stops at $10"); the breakdown is behind the (i). The server
+    checks again: a budget under the estimate is refused, leads are kept between 1 and 300.
+- **Find & check**: the search line counts ("searching Google Maps… 23 found so far") and a clock runs beside the
+  current step, so it never looks stuck. Pause is the ⏸ button and **Cancel** sits beside it, top right of the card.
+- **Review**: one bar above the table: the channel chips (Email / Contact form / AI call: off unticks it on every
+  lead, on brings back Autopilot's picks), follow-ups, **Select all / Unselect all**, **Approve (n)**, Cancel. There
+  are **no "how many a day" boxes**: Autopilot paces itself (10 emails, 10 contact forms, 5 calls a day; shown in the
+  (i)). The table:
+  - **Offer**: the same list as Send email: *Recommended* (the usual offers for that kind of business), *Other
+    offers* (the other general ones: a person may pick them, an amber ! marks it; Autopilot itself never does) and
+    *Saved templates*. A closing business, an exhibitor or a low-rated business keeps only its own offer. A saved
+    template has no AI call script, so that lead's call box is off.
+  - **Email**: **View** opens that lead's exact email. Edit it and **Save for this lead**: it is sent as you left it
+    once the plan is approved (never rewritten), the contact form says the same, and the row shows **Edited**.
+    Changing the row's offer drops the edit.
+  - **AI analysis**: the score's reasons and what's holding it back (when the analysis was ticked), then Autopilot's
+    own one-line reason.
+- Developer: setup maths `lib/brain/setup.ts` (pure); `batches.settings.ai_checks` zeroes the cap of a check that is
+  off (`lib/batch-settings.ts` batchAiCap / batchSiteCap / batchScoreCap; a batch without it runs as before); a
+  row's own email: `lib/brain/compose{,-load}.ts`, `GET /api/brain/jobs/:id/email`, `brain_job_leads.email` (082;
+  without it the email still goes out as approved, only the contact form uses the standard text),
+  `startBatchEmail({ overrides })`; who may pick what: `lib/brain/rules.ts` operatorOffers.
+- Not built yet: Autopilot building sample websites by itself (next round).
 
 ## What it is
 

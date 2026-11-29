@@ -34,8 +34,9 @@ Overview
 - [Analytics](/analytics) — funnel, conversion rates, cost per finished lead.
 - [Revenue](/revenue) — setup fees and monthly hosting from won clients.
 - [Status](/status) — plain-English activity summary for a week, month or year.
-- [Brain](/brain) (under Outreach) — give it a job in plain words ("get me 100 plumbers in Texas and work them"),
-  approve its plan, and it emails, sends contact forms and queues AI calls by itself. See "The Brain" below.
+- [Autopilot](/brain) (under Outreach; it was called "Brain") — give it a mission in plain words ("get me 100
+  plumbers in Texas and work them"), approve its plan, and it emails, sends contact forms and queues AI calls by
+  itself. See "Autopilot" below.
 
 Pipeline
 - [Batches](/batches) — every search you ran ("batch"), with status (queued, running, done, failed, paused, cancelled)
@@ -351,10 +352,11 @@ lands on the right lead. A tester's "remove me" is labelled Asked to stop but ne
 "Test mode is on and the Test list has no test …" means a test email or phone is missing from the list: nothing was
 sent. Leads used in testing count as contacted. The small Test mode chip at the top of every page has the switch: flipping it asks you to confirm first (going live means real businesses get everything from then on).
 
-## The Brain (give it a job in plain words)
+## Autopilot (give it a mission in plain words; it was called "Brain")
 
-[Brain](/brain) is in the sidebar under Outreach. You type a job, it asks a few settings, shows ONE plan to approve,
-then sends by itself. When asked how the Brain works, give all of these parts:
+[Autopilot](/brain) is in the sidebar under Outreach. It goes one step at a time: Describe → Set up → Find & check →
+Review → Running. You type a mission, set it up, it shows ONE plan to approve, then sends by itself. When asked how
+Autopilot (or "the Brain") works, give all of these parts:
 - **Two jobs it understands:** "Get me 100 plumbers in Texas and work them" (a new Google Maps search, 300 leads at
   most) or "Work the leads from the Austin dentists batch" (a finished batch you already have). Anything else gets a
   short reply saying what it can do, and nothing happens.
@@ -363,12 +365,21 @@ then sends by itself. When asked how the Brain works, give all of these parts:
   businesses already contacted or that asked not to be — and/or a **brief** (PDF, Word, text or an image: your notes
   or offer sheet) that the AI reads when it judges each lead (it can't add offers or channels). Up to 5 files, 4 MB.
   The **mic** button types what you say (Chrome voice typing, in the browser's language); press Send or Enter to send, Shift+Enter for
-  a new line. The job shows "Using: …" with what it took from the files. Your jobs are under **Logs** in the same box
-  (click to open); jobs that stopped or were cancelled before Approve sent nothing and aren't listed.
-- **Before the search, only the budget** (and EU/UK when the job is there), with the cost shown next to **Start**. You
-  choose how to contact the leads on the plan, after you've seen them: at the top of the plan, **How to contact them**
-  (email / contact form / AI call, how many a day: 10 emails, 10 forms, 5 calls unless you change it, and follow-up
-  emails: none unless you pick). Switching a channel off there unticks it on every lead.
+  a new line. The job shows "Using: …" with what it took from the files. Once a mission exists the box folds away:
+  **+ New mission** (top right) opens it again. Your missions are in the **Library** (the ☰ button, top right);
+  missions that stopped or were cancelled before Approve sent nothing and aren't listed.
+- **Set up the mission:** **Leads** (a new search, 1–300) and **Budget** follow each other: the budget can't go
+  under the estimate, and a smaller budget lowers the leads to what it is enough for. Three **AI checks** are off
+  unless you tick them: check their websites with AI, AI Lookup (emails, phones, owner) and AI analysis of each lead
+  (the score; it needs the other two). EU / UK only shows when the place is there. Then **Continue**; the cost line
+  beside it is short ("≈ $0.59 · stops at $10") and its (i) has the breakdown.
+- **On the plan:** the chips above the table switch a channel (email / contact form / AI call) for every lead, there
+  is a follow-ups choice and **Select all / Unselect all**. There are no "how many a day" boxes: Autopilot paces
+  itself (10 emails, 10 contact forms, 5 calls a day). Per lead you can change the **Offer** (the same list as Send
+  email, with your saved templates; a saved template means no AI call for that lead), press **View** under Email to
+  read or edit that lead's exact email (sent as you leave it; the contact form says the same) and read the **AI
+  analysis**. **Approve** starts it.
+- **While it searches** the line counts what it has found and a clock runs; ⏸ pauses, **Cancel** is beside it.
 - **Lead scores wait for the website check:** a lead with a website shows "Waiting for the website check" (or "Website
   check failed — Check website again") instead of a score until the AI has looked at its site.
 - **Test mode cap:** each test inbox gets at most 5 test emails a day; the rest wait for the next day.
