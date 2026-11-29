@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLOW, stepOf, selectAll, allSelected, approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
+import { FLOW, stepOf, selectAll, allSelected, pickOffer, approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
 import type { JobStatus } from "./rules";
 
 const job = (status: JobStatus, over: Partial<ViewJob> = {}): ViewJob => ({ status, notice: null, spent_usd: 3.1, settings: { budgetUsd: 20 }, ...over });
@@ -156,5 +156,30 @@ describe("select all / unselect all (30 Nov 2026)", () => {
     expect(allSelected(rows, initialPicks(rows))).toBe(false);
     expect(allSelected(rows, selectAll(rows, initialPicks(rows), true))).toBe(true);
     expect(allSelected([rows[2]], initialPicks([rows[2]]))).toBe(false);
+  });
+});
+
+describe("a row's offer and its email (30 Nov 2026)", () => {
+  const base = { approved: true, channels: ["email", "form", "call"] as ("email" | "form" | "call")[], offer: "website_build" };
+  it("picking a saved template keeps the offer, drops the call and forgets an edit", () => {
+    const p = pickOffer({ ...base, email: { subject: "s", body: "b" } }, "saved:11111111-2222-3333-4444-555555555555");
+    expect(p).toEqual({ approved: true, channels: ["email", "form"], offer: "website_build", emailKey: "saved:11111111-2222-3333-4444-555555555555", email: null });
+  });
+  it("picking a ready-made offer sets it and clears the template and the edit", () => {
+    const p = pickOffer({ ...base, emailKey: "saved:x", email: { subject: "s", body: "b" } }, "seo");
+    expect(p).toEqual({ approved: true, channels: ["email", "form", "call"], offer: "seo", emailKey: null, email: null });
+  });
+  it("Approve sends the template and the edited email only when there is one", () => {
+    const rows = [row("A"), row("B"), row("C")];
+    const picks = {
+      A: { ...base },
+      B: { ...base, emailKey: "saved:x" },
+      C: { ...base, email: { subject: "Hello", body: "Text" } },
+    };
+    const out = approvePayload(rows, picks);
+    expect(out[0]).toEqual({ leadId: "A", approved: true, channels: ["email", "form", "call"], offer: "website_build" });
+    expect(out[1]).toMatchObject({ leadId: "B", emailKey: "saved:x" });
+    expect(out[2]).toMatchObject({ leadId: "C", email: { subject: "Hello", body: "Text" } });
+    expect("email" in out[1]).toBe(false);
   });
 });

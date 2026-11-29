@@ -18,10 +18,9 @@ import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
 import { isWithinWindow } from "@/lib/campaigns/send-window";
-import { emailFor, makeEmailPicker, poolFor, type BatchLead, type SavedTpl } from "@/lib/campaigns/batch-email";
 import { setCampaignStatus } from "@/lib/campaigns/campaign-status";
-import { listTemplates } from "@/lib/email/template-library";
-import { listTests, winnersByOffer } from "@/lib/email/email-tests";
+import { composeEmail } from "./compose";
+import { loadComposeData, rowOwnEmail } from "./compose-load";
 import type { ServiceKey } from "@/lib/email/service-templates";
 import { latestRun, runLookStep, runSendStep, startLook, startSend } from "@/lib/contact-form/runs";
 import { queueQuickCall } from "@/lib/calls/quick-call";
@@ -86,13 +85,8 @@ export interface RunSummary {
 
 /* ---------------------------------------------------------------- real deps ------------------------------------ */
 
-const FORM_LEAD_COLS =
-  "id,business_name,email,verification_status,qualified,lifecycle_stage,stage,seq_status,country_code,call_segment," +
-  "website_kind,has_website,needs_improvement,signal_type,signal_meta,contact_owner_name,category,demo_url";
-
 /** One lead's contact form through the normal steps: look at it, and when it can be filled, send the offer's email once. */
 async function sendFormForRow(job: BrainJob, row: JobLeadRow): Promise<{ state: "sent" | "needs_person" | "failed"; usd: number; note: string | null }> {
-  const db = getDb();
   const offer = row.offer as ServiceKey | null;
   if (!offer) return { state: "failed", usd: 0, note: "No offer on this row." };
   const start = await startLook(row.lead_id, { force: true, source: "brain" });
@@ -104,22 +98,11 @@ async function sendFormForRow(job: BrainJob, row: JobLeadRow): Promise<{ state: 
     const person = looked.status === "blocked" || looked.status === "no_form";
     return { state: person ? "needs_person" : "failed", usd: looked.usd ?? 0, note: looked.text };
   }
-  const [{ data: lead }, { data: batch }, { templates }, finished, { data: boxData }] = await Promise.all([
-    db.from("leads").select(FORM_LEAD_COLS).eq("id", row.lead_id).maybeSingle(),
-    job.batch_id ? db.from("batches").select("city").eq("id", job.batch_id).maybeSingle() : Promise.resolve({ data: null }),
-    listTemplates(),
-    listTests().then((r) => r.tests).catch(() => []),
-    db.from("email_accounts").select("email,from_name").eq("status", "active"),
-  ]);
-  const boxes = (boxData ?? []) as { email: string; from_name: string | null }[];
-  if (!lead || !boxes.length) return { state: "failed", usd: 0, note: lead ? "No sending mailbox is connected." : "Lead not found." };
-  const saved: SavedTpl[] = templates.map((t) => ({ ...t, version: (t as { version?: number }).version ?? 1 }));
-  // No wording-test turns for forms (they are not emails): the offer's starting email.
-  const picked = makeEmailPicker({ tests: [], winners: winnersByOffer(finished) }).pick(offer, "auto");
-  const pool = poolFor(offer, boxes);
-  const box = pool[Math.abs(row.lead_id.charCodeAt(0) + row.lead_id.charCodeAt(1)) % pool.length];
-  const email = emailFor(picked.key, offer, lead as unknown as BatchLead, { city: (batch as { city: string | null } | null)?.city ?? null, senderName: box.from_name }, saved);
-  const s = await startSend(row.lead_id, { runId: looked.id, senderEmail: box.email, subject: email.subject, message: email.body, offerKey: offer });
+  // The same words as the lead's email: its own template / wording from the plan when it has one (migration 082),
+  // else the offer's starting email. No wording-test turn for forms (they are not emails).
+  const c = composeEmail(await loadComposeData(job.batch_id, row.lead_id), row.lead_id, offer, await rowOwnEmail(job.id, row.lead_id));
+  if (!c.ok) return { state: "failed", usd: 0, note: c.message };
+  const s = await startSend(row.lead_id, { runId: looked.id, senderEmail: c.senderEmail, subject: c.subject, message: c.body, offerKey: offer });
   if (!s.ok) return { state: "failed", usd: 0, note: s.message };
   await runSendStep(looked.id);
   const sent = await latestRun(row.lead_id);

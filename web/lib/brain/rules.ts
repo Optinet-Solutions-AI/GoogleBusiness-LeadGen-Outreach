@@ -92,6 +92,22 @@ export function allowedOffers(segment: string | null): ServiceKey[] {
   return segment ? [...(OFFERS_BY_SEGMENT[segment] ?? [])] : [];
 }
 
+/** Offers that only fit their own kind of lead (their email names the notice, the show, the rating). */
+const SIGNAL_OFFERS: readonly string[] = ["buy_inventory", "booth_build", "reputation_mgmt"];
+/** The offers any normal business can be sent (Send email's ready-made list, without the three above). */
+export const GENERAL_OFFERS: readonly ServiceKey[] = ["website_build", "website_redesign", "ai_receptionist", "ai_booking", "seo"];
+
+/**
+ * The offers a PERSON may pick for a row of the plan (30 Nov 2026: "the same list as Send email"), from the row's own
+ * allowed offers: its usual ones first, then the other general ones. A closing business, an exhibitor or a low-rated
+ * business keeps only its own offer (it is never pitched a website). Autopilot itself stays inside `allowedOffers`.
+ */
+export function operatorOffers(allowed: readonly string[]): ServiceKey[] {
+  if (!allowed.length) return [];
+  if (allowed.some((o) => SIGNAL_OFFERS.includes(o))) return [...allowed] as ServiceKey[];
+  return [...(allowed as ServiceKey[]), ...GENERAL_OFFERS.filter((o) => !allowed.includes(o))];
+}
+
 /** What the code knows about a lead before the AI is asked. */
 export interface LeadFacts {
   id: string;

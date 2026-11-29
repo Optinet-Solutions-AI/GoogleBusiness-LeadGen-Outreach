@@ -43,6 +43,20 @@ export interface RowPick {
   approved: boolean;
   channels: Channel[];
   offer: string | null;
+  /** A saved template chosen for this lead ("saved:<id>") instead of the offer's usual email (30 Nov 2026). */
+  emailKey?: string | null;
+  /** The email as the operator edited it for this lead; sent as approved. */
+  email?: { subject: string; body: string } | null;
+}
+
+/**
+ * The Offer box changed. A saved template: the lead keeps its offer (mailbox, labels), gets that template, and is not
+ * called (the AI call scripts follow the ready-made offers). A ready-made offer: that offer, no template. Either way
+ * an email edited for the old choice is dropped. Pure.
+ */
+export function pickOffer(p: RowPick, value: string): RowPick {
+  if (value.startsWith("saved:")) return { ...p, channels: p.channels.filter((c) => c !== "call"), emailKey: value, email: null };
+  return { ...p, offer: value, emailKey: null, email: null };
 }
 
 const STATUS: Record<JobStatus, string> = {
@@ -119,10 +133,23 @@ export function siteLabel(verdict: string | null | undefined, segment: string | 
 }
 
 /** What Approve sends: only the ticked rows (an unticked row is "not approved" on the server anyway). */
-export function approvePayload(rows: ViewRow[], picks: Record<string, RowPick>): { leadId: string; approved: true; channels: Channel[]; offer: string | null }[] {
+export function approvePayload(
+  rows: ViewRow[],
+  picks: Record<string, RowPick>,
+): { leadId: string; approved: true; channels: Channel[]; offer: string | null; emailKey?: string; email?: { subject: string; body: string } }[] {
   return rows
     .filter((r) => picks[r.lead_id]?.approved)
-    .map((r) => ({ leadId: r.lead_id, approved: true as const, channels: picks[r.lead_id].channels.filter((c) => r.allowed_channels.includes(c)), offer: picks[r.lead_id].offer }));
+    .map((r) => {
+      const p = picks[r.lead_id];
+      return {
+        leadId: r.lead_id,
+        approved: true as const,
+        channels: p.channels.filter((c) => r.allowed_channels.includes(c)),
+        offer: p.offer,
+        ...(p.emailKey ? { emailKey: p.emailKey } : {}),
+        ...(p.email ? { email: p.email } : {}),
+      };
+    });
 }
 
 const ORDER: Channel[] = ["email", "form", "call"];

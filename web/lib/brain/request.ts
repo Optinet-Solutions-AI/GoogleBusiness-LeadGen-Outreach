@@ -22,7 +22,17 @@ const channel = z.enum(["email", "form", "call"]);
 
 export const approveBody = z.object({
   rows: z
-    .array(z.object({ leadId: z.string().uuid(), approved: z.boolean(), channels: z.array(channel).max(3), offer: z.string().max(40).nullable() }))
+    .array(
+      z.object({
+        leadId: z.string().uuid(),
+        approved: z.boolean(),
+        channels: z.array(channel).max(3),
+        offer: z.string().max(40).nullable(),
+        // 30 Nov 2026: a saved template picked for this lead, and / or the email as the operator edited it.
+        emailKey: z.string().regex(/^saved:[0-9a-f-]{8,40}$/i).nullable().optional(),
+        email: z.object({ subject: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(5000) }).optional(),
+      }),
+    )
     .min(1)
     // Only the ticked rows are sent (lib/brain/view.ts approvePayload); a big existing batch can have more than 300.
     .max(1000),

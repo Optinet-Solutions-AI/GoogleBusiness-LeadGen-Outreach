@@ -24,7 +24,7 @@ import type { ServiceKey } from "@/lib/email/service-templates";
 import { getJob, updateJob, type BrainJob } from "./jobs";
 import { leadFacts, type FactsContext, type JudgeLead } from "./judge";
 import { loadFactsContext, loadJobLeads, type SavedRow } from "./plan";
-import { CHANNELS, allowedMoves, cleanSettings, type Channel, type JobSettings, type JobStatus } from "./rules";
+import { CHANNELS, allowedMoves, cleanSettings, operatorOffers, type Channel, type JobSettings, type JobStatus } from "./rules";
 import { scheduleTouches } from "./schedule";
 import { getTestMode, type TestMode } from "@/lib/test-mode";
 import { testFormUrl, testModeGap } from "@/lib/test-mode-rules";
@@ -38,6 +38,9 @@ export interface Pick {
   approved: boolean;
   channels: Channel[];
   offer: string | null;
+  /** 30 Nov 2026: a saved template for this lead ("saved:<id>") and / or the operator's own wording. */
+  emailKey?: string | null;
+  email?: { subject: string; body: string };
 }
 
 export interface ApproveDeps {
@@ -51,7 +54,15 @@ export interface ApproveDeps {
   window: (batchId: string) => Promise<SendWindow>;
   startEmails: (
     batchId: string,
-    o: { only: Record<string, ServiceKey>; dailyLimit: number; followUps: JobSettings["followUps"]; includeEu: boolean; name: string },
+    o: {
+      only: Record<string, ServiceKey>;
+      /** Per lead: a saved template and / or the operator's own wording (lib/campaigns/batch-email-plan.ts). */
+      overrides: Record<string, { key?: string; subject?: string; body?: string }>;
+      dailyLimit: number;
+      followUps: JobSettings["followUps"];
+      includeEu: boolean;
+      name: string;
+    },
   ) => Promise<{ campaignId: string; slots: Record<string, string> }>;
   /** No more emails from this campaign. */
   stopCampaign: (campaignId: string) => Promise<void>;
@@ -89,12 +100,22 @@ const defaultDeps: ApproveDeps = {
     await setCampaignStatus(campaignId, "done");
   },
   saveRow: async (jobId, leadId, patch) => {
-    const { error } = await getDb().from("brain_job_leads").update({ ...patch, updated_at: new Date().toISOString() }).eq("job_id", jobId).eq("lead_id", leadId);
+    const save = (p: Record<string, unknown>) => getDb().from("brain_job_leads").update({ ...p, updated_at: new Date().toISOString() }).eq("job_id", jobId).eq("lead_id", leadId);
+    let { error } = await save(patch);
+    // Without migration 082 there is no `email` column: save the rest (the email itself is already on the lead's
+    // plan; only the contact form then falls back to the offer's standard message).
+    if (error && "email" in patch && /email/.test(error.message)) {
+      const { email: _email, ...rest } = patch;
+      void _email;
+      log.warn({ job_id: jobId, lead_id: leadId }, "brain.row_email_not_saved (run migration 082)");
+      ({ error } = await save(rest));
+    }
     if (error) throw new Error(error.message);
   },
 };
 
-type Final = { leadId: string; offer: ServiceKey; channels: Channel[] };
+/** `email`: the lead's own template and / or wording, when the operator chose one (30 Nov 2026). */
+type Final = { leadId: string; offer: ServiceKey; channels: Channel[]; email?: { key?: string; subject?: string; body?: string } };
 
 /** The plan-time settings Approve may change. */
 type PlanSettings = { channels: JobSettings["channels"]; perDay?: JobSettings["perDay"]; followUps: JobSettings["followUps"] };
@@ -151,15 +172,26 @@ export async function approvePlan(
         dropped.push({ leadId: row.lead_id, reason: today?.skip ?? "This lead is no longer in the batch" });
         continue;
       }
-      const offer = ((p.offer && row.allowed_offers.includes(p.offer) ? p.offer : null) ?? row.offer ?? row.allowed_offers[0]) as ServiceKey | undefined;
+      // A person may pick beyond Autopilot's own list (operatorOffers: the general offers for a normal lead; a closing
+      // business, an exhibitor or a low-rated business keeps its own). Anything else falls back to the row's offer.
+      const mayPick = operatorOffers(row.allowed_offers) as string[];
+      const offer = ((p.offer && mayPick.includes(p.offer) ? p.offer : null) ?? row.offer ?? row.allowed_offers[0]) as ServiceKey | undefined;
+      const stillFits = !!offer && ((today.offers as string[]).includes(offer) || (operatorOffers(today.offers) as string[]).includes(offer));
+      const emailKey = p.emailKey || null;
       const channels = CHANNELS.filter(
-        (c) => p.channels.includes(c) && row.allowed_channels.includes(c) && today.channels.includes(c) && (c !== "call" || (!!offer && facts.callOffers.includes(offer))),
+        (c) =>
+          p.channels.includes(c) &&
+          row.allowed_channels.includes(c) &&
+          today.channels.includes(c) &&
+          // A call needs a Voizo script for the offer; a saved template has none.
+          (c !== "call" || (!emailKey && !!offer && facts.callOffers.includes(offer))),
       );
-      if (!offer || !(today.offers as string[]).includes(offer) || !channels.length) {
+      if (!offer || !stillFits || !channels.length) {
         dropped.push({ leadId: row.lead_id, reason: "It can no longer be reached the way the plan said" });
         continue;
       }
-      finals.push({ leadId: row.lead_id, offer, channels });
+      const own = { ...(emailKey ? { key: emailKey } : {}), ...(p.email ? { subject: p.email.subject, body: p.email.body } : {}) };
+      finals.push({ leadId: row.lead_id, offer, channels, ...(Object.keys(own).length ? { email: own } : {}) });
     }
     if (!finals.length) return await backToReview("Nothing was ticked that can still be contacted. Tick at least one lead.");
 
@@ -174,6 +206,7 @@ export async function approvePlan(
     if (emailLeads.length) {
       const started = await deps.startEmails(job.batch_id, {
         only: Object.fromEntries(emailLeads.map((f) => [f.leadId, f.offer])),
+        overrides: Object.fromEntries(emailLeads.filter((f) => f.email).map((f) => [f.leadId, f.email!])),
         dailyLimit: job.settings.perDay.emails,
         followUps: job.settings.followUps,
         includeEu: job.settings.includeEu,
@@ -215,6 +248,8 @@ export async function approvePlan(
         call_state: f.channels.includes("call") ? "pending" : null,
         outcome: null,
         outcome_reason: null,
+        // The lead's own template / wording, for its contact form too (migration 082).
+        ...(f.email ? { email: f.email } : {}),
       });
     }
     for (const d of dropped) {

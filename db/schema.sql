@@ -1083,6 +1083,7 @@ create table if not exists brain_job_leads (
     call_state        text,          -- pending | queued | skipped
     outcome           text,          -- win | stopped | done
     outcome_reason    text,
+    email             jsonb,         -- 082: the lead's own template / wording from the plan ({key, subject, body})
     updated_at        timestamptz not null default now(),
     primary key (job_id, lead_id)
 );

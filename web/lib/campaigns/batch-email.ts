@@ -218,6 +218,19 @@ export function emailFor(
   };
 }
 
+/**
+ * The operator's own wording for one lead (the Autopilot plan's Email window, 30 Nov 2026): a subject and / or body
+ * that replaces the filled email's. A changed subject carries into the follow-ups that answer it ("Re: …"). Pure.
+ */
+export function applyOverride(email: FilledEmail, o?: { subject?: string; body?: string } | null): { email: FilledEmail; edited: boolean } {
+  const subject = o?.subject?.trim() || email.subject;
+  const body = o?.body?.trim() || email.body;
+  if (subject === email.subject && body === email.body) return { email, edited: false };
+  const oldReply = followUpSubject("", email.subject);
+  const followUps = email.followUps.map((f) => (f.subject === oldReply ? { ...f, subject: followUpSubject("", subject) } : f));
+  return { email: { ...email, subject, body, followUps }, edited: true };
+}
+
 /** One step of the plan the scheduler sends from (extra keys label the send; see sequence-scheduler planStepMeta). */
 export interface PlanStep {
   subject: string;
@@ -236,6 +249,8 @@ export function buildLeadPlan(o: {
   dailyLimit: number;
   sender: string;
   sendAt: string;
+  /** The operator changed this lead's wording on the plan (Results then count it as edited). */
+  edited?: boolean;
 }): {
   seq_status: "active";
   seq_step: 0;
@@ -247,7 +262,7 @@ export function buildLeadPlan(o: {
   const used: EmailUsed = {
     key: o.email.key,
     label: o.email.label,
-    edited: false,
+    edited: o.edited === true,
     ...(o.test ? { test_id: o.test.id, variant: o.test.variant } : {}),
   };
   const steps: Record<string, PlanStep> = {

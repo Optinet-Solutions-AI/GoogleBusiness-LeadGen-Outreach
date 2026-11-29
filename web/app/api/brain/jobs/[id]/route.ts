@@ -12,6 +12,7 @@
  * Thin: zod → lib/brain/jobs.ts. Start is the only paid step here (the search), and only after the budget check.
  */
 import { getTestMode, testRecipient } from "@/lib/test-mode";
+import { planOffers } from "@/lib/brain/compose-load";
 import { env } from "@/lib/config";
 import { withApi } from "@/lib/api-wrap";
 import { ok, fail } from "@/lib/response";
@@ -64,7 +65,9 @@ export const GET = withApi(async (_req, { params }) => {
     const progress = brainProgress(job.status, batchProgress, own, new Date(), { batchStatus, missing });
     // Test mode on: the plan says every send goes to the test list (28 Nov 2026).
     const testMode = (await getTestMode().catch(() => ({ on: true }))).on;
-    return ok({ ...(await jobAsk(job)), rows, progress, workingSince, testMode, testCap: env.TEST_INBOX_DAILY_CAP });
+    // The Offer box's lists (the same as Send email's), only while the plan is being reviewed.
+    const offers = job.status === "review" ? await planOffers() : undefined;
+    return ok({ ...(await jobAsk(job)), rows, progress, workingSince, testMode, testCap: env.TEST_INBOX_DAILY_CAP, ...(offers ? { offers } : {}) });
   } catch (err) {
     if (missing074(err)) return fail(MISSING_074, 503);
     throw err;

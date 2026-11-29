@@ -30,7 +30,7 @@ import { SERVICES, type ServiceKey } from "@/lib/email/service-templates";
 import { listTemplates } from "@/lib/email/template-library";
 import { listTests, runningWithCounts, winnersByOffer } from "@/lib/email/email-tests";
 import { formLeadOk } from "@/lib/automation/rules";
-import { buildLeadPlan, emailFor, makeEmailPicker, offerFor, poolFor, sendingDays, skipReason, SKIP_TEXT, type BatchLead, type BatchSkip, type SavedTpl } from "./batch-email";
+import { buildLeadPlan, emailFor, makeEmailPicker, offerFor, poolFor, sendingDays, skipReason, SKIP_TEXT, type BatchLead, type BatchSkip, type SavedTpl, applyOverride } from "./batch-email";
 
 const log = getLogger("batch-email");
 
@@ -259,6 +259,8 @@ export async function startBatchEmail(
     contactForms?: boolean;
     /** Only these leads, each with this offer (a Brain job's approved plan, lib/brain/approve.ts). */
     only?: Record<string, ServiceKey>;
+    /** Per lead (Autopilot's plan, 30 Nov 2026): a saved template instead of the usual email, and / or the operator's own wording. */
+    overrides?: Record<string, { key?: string; subject?: string; body?: string }>;
     /** The campaign's name (default "Batch email · niche · city · date"). */
     name?: string;
   },
@@ -333,12 +335,16 @@ export async function startBatchEmail(
       turn.set(offer, n + 1);
       const box = leastUsed(pool, sentToday);
       sentToday[box.email.toLowerCase()] = (sentToday[box.email.toLowerCase()] ?? 0) + 1;
-      const picked = picker.pick(offer, o.choices[offer] ?? "auto");
-      const email = emailFor(picked.key, offer, l, { city: ctx.batch.city, senderName: box.from_name }, ctx.saved);
+      const ov = o.overrides?.[l.id];
+      // A template the operator chose for this lead is outside any wording test.
+      const picked = ov?.key ? { key: ov.key, test: null } : picker.pick(offer, o.choices[offer] ?? "auto");
+      const filled = emailFor(picked.key, offer, l, { city: ctx.batch.city, senderName: box.from_name }, ctx.saved);
+      const { email, edited } = applyOverride(filled, ov);
       const plan = buildLeadPlan({
         email,
-        // A test version that fell back to the ready-made email isn't that version any more.
-        test: email.key === picked.key ? picked.test : null,
+        edited,
+        // A test version that fell back to the ready-made email, or was reworded by hand, isn't that version any more.
+        test: !edited && email.key === picked.key ? picked.test : null,
         followUps: o.followUps,
         campaignId,
         dailyLimit: o.dailyLimit,

@@ -100,10 +100,14 @@ describe("approvePlan", () => {
     expect(d.saveRow).not.toHaveBeenCalled();
   });
 
-  it("never widens the plan: a channel or offer the row didn't allow is dropped", async () => {
+  it("never widens the plan: a channel the row didn't allow, or an offer that isn't for this kind of lead, is dropped", async () => {
     const { d, saved } = deps([lead("A")], [row("A", { allowed_channels: ["email"], channels: ["email"] })]);
-    await approvePlan("J1", [pick("A", { channels: ["email", "call"], offer: "seo" })], d);
+    // Since 30 Nov 2026 a person may pick another GENERAL offer (see the tests below); an exhibition stand for a plumber is not one.
+    await approvePlan("J1", [pick("A", { channels: ["email", "call"], offer: "booth_build" })], d);
     expect(saved.get("A")).toMatchObject({ channels: ["email"], offer: "website_build", call_due_at: null, call_state: null, form_state: null });
+    const again = deps([lead("A")], [row("A")]);
+    await approvePlan("J1", [pick("A", { offer: "free_pizza" })], again.d);
+    expect(again.saved.get("A")).toMatchObject({ offer: "website_build" });
   });
 
   it("a lead that unsubscribed or replied since the plan is not contacted", async () => {
@@ -192,5 +196,43 @@ describe("approvePlan", () => {
     expect(r).toMatchObject({ ok: false });
     expect(d.stopCampaign).toHaveBeenCalledWith("C1");
     expect(d.updateJob).toHaveBeenLastCalledWith("J1", expect.objectContaining({ status: "review", notice: expect.stringMatching(/Couldn't start/) }), ["running"]);
+  });
+});
+
+describe("the operator's own offer and email on a row (30 Nov 2026)", () => {
+  it("an offer outside the usual ones is kept for a normal lead", async () => {
+    const { d, saved } = deps([lead("A", { call_segment: "has_website", has_website: true, website_kind: "real" })], [row("A", { offer: "ai_receptionist", allowed_offers: ["ai_receptionist", "ai_booking", "seo"] })]);
+    const r = await approvePlan("J1", [pick("A", { offer: "website_redesign", channels: ["email"] })], d);
+    expect(r).toMatchObject({ ok: true });
+    expect(saved.get("A")).toMatchObject({ offer: "website_redesign", channels: ["email"] });
+    expect(d.startEmails).toHaveBeenCalledWith("B1", expect.objectContaining({ only: { A: "website_redesign" } }));
+  });
+  it("an exhibitor never gets a website: the row's own offer is used", async () => {
+    const { d, saved } = deps([lead("A", { signal_type: "exhibitor", call_segment: "exhibitor" })], [row("A", { offer: "booth_build", allowed_offers: ["booth_build"] })]);
+    const r = await approvePlan("J1", [pick("A", { offer: "website_build", channels: ["email"] })], d);
+    expect(r).toMatchObject({ ok: true });
+    expect(saved.get("A")).toMatchObject({ offer: "booth_build" });
+  });
+  it("an edited email goes to the email set-up and is saved on the row", async () => {
+    const { d, saved } = deps([lead("A")], [row("A")]);
+    const email = { subject: "Hello Biz A", body: "My own words." };
+    const r = await approvePlan("J1", [pick("A", { channels: ["email", "form"], email })], d);
+    expect(r).toMatchObject({ ok: true });
+    expect(d.startEmails).toHaveBeenCalledWith("B1", expect.objectContaining({ overrides: { A: { subject: "Hello Biz A", body: "My own words." } } }));
+    expect(saved.get("A")).toMatchObject({ email: { subject: "Hello Biz A", body: "My own words." } });
+  });
+  it("a saved template: its key goes along, and that lead is never called", async () => {
+    const { d, saved } = deps([lead("A")], [row("A")]);
+    const key = "saved:11111111-2222-3333-4444-555555555555";
+    const r = await approvePlan("J1", [pick("A", { emailKey: key })], d);
+    expect(r).toMatchObject({ ok: true, calls: 0 });
+    expect(d.startEmails).toHaveBeenCalledWith("B1", expect.objectContaining({ overrides: { A: { key } } }));
+    expect(saved.get("A")).toMatchObject({ channels: ["email", "form"], email: { key } });
+  });
+  it("a row with nothing of its own sends no overrides and saves no email", async () => {
+    const { d, saved } = deps([lead("A")], [row("A")]);
+    await approvePlan("J1", [pick("A")], d);
+    expect((d.startEmails as ReturnType<typeof vi.fn>).mock.calls[0][1].overrides).toEqual({});
+    expect("email" in (saved.get("A") ?? {})).toBe(false);
   });
 });

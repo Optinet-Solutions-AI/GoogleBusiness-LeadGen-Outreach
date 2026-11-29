@@ -7,7 +7,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { SKIP_TEXT, buildLeadPlan, emailFor, makeEmailPicker, offerFor, sendingDays, skipReason, type BatchLead } from "./batch-email";
+import { SKIP_TEXT, applyOverride, buildLeadPlan, emailFor, makeEmailPicker, offerFor, sendingDays, skipReason, type BatchLead } from "./batch-email";
 
 const LEAD: BatchLead = {
   id: "L1",
@@ -176,5 +176,31 @@ describe("emailFor: follow-up subjects (25 Nov 2026)", () => {
       { subject: "Idea for Joe's", body: "Two" },
       { subject: "Re: Google for Joe's", body: "Three" },
     ]);
+  });
+});
+
+describe("an email edited on the Autopilot plan (30 Nov 2026)", () => {
+  const filled = emailFor("service:ai_receptionist", "ai_receptionist", LEAD, { city: null, senderName: "Grace" }, []);
+  it("no edit: the email as it was", () => {
+    expect(applyOverride(filled, undefined)).toEqual({ email: filled, edited: false });
+    expect(applyOverride(filled, { subject: "  ", body: "" })).toEqual({ email: filled, edited: false });
+  });
+  it("an edited body replaces the body and keeps the subject", () => {
+    const r = applyOverride(filled, { body: "My own words." });
+    expect(r.edited).toBe(true);
+    expect(r.email.body).toBe("My own words.");
+    expect(r.email.subject).toBe(filled.subject);
+  });
+  it("an edited subject carries into the follow-ups that answer it", () => {
+    const r = applyOverride(filled, { subject: "A new subject" });
+    expect(r.email.subject).toBe("A new subject");
+    for (const f of r.email.followUps) expect(f.subject).toBe("Re: A new subject");
+  });
+  it("the same words are not an edit", () => {
+    expect(applyOverride(filled, { subject: filled.subject, body: filled.body }).edited).toBe(false);
+  });
+  it("the plan says the email was edited", () => {
+    const p = buildLeadPlan({ email: filled, test: null, followUps: 0, campaignId: "c1", dailyLimit: 10, sender: "grace@rp.rateupdigital.com", sendAt: "2026-11-30T14:00:00.000Z", edited: true });
+    expect(p.seq_copy_overrides["1"].used?.edited).toBe(true);
   });
 });

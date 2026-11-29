@@ -5,6 +5,7 @@ import {
   allowedOffers,
   canSpend,
   cleanSettings,
+  operatorOffers,
   defaultDecision,
   jobEstimate,
   validateDecision,
@@ -144,5 +145,19 @@ describe("cleanSettings keeps the setup choices (30 Nov 2026)", () => {
     const s = cleanSettings({});
     expect("leads" in s).toBe(false);
     expect("aiChecks" in s).toBe(false);
+  });
+});
+
+describe("the offers a person may pick on the plan (30 Nov 2026)", () => {
+  it("a normal lead: its usual offers first, then the other general ones (as Send email lists them)", () => {
+    expect(operatorOffers(["ai_receptionist", "ai_booking", "seo"])).toEqual(["ai_receptionist", "ai_booking", "seo", "website_build", "website_redesign"]);
+  });
+  it("a closing business, an exhibitor or a low-rated business keeps only its own offer", () => {
+    expect(operatorOffers(["booth_build"])).toEqual(["booth_build"]);
+    expect(operatorOffers(["buy_inventory"])).toEqual(["buy_inventory"]);
+    expect(operatorOffers(["reputation_mgmt"])).toEqual(["reputation_mgmt"]);
+  });
+  it("a lead with no offer gets none", () => {
+    expect(operatorOffers([])).toEqual([]);
   });
 });

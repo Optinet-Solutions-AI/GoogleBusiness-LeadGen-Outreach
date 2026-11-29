@@ -55,6 +55,8 @@ interface JobData {
   progress?: Progress | null;
   /** When the search started, for the running clock. */
   workingSince?: string | null;
+  /** The Offer box's lists while the plan is reviewed (the same as Send email's). */
+  offers?: { ready: { key: string; label: string }[]; saved: { key: string; label: string }[] };
   /** Test mode is on: every send goes to the test list instead of the business (28 Nov 2026). */
   testMode?: boolean;
   /** Test mode's daily cap per test inbox (TEST_INBOX_DAILY_CAP). */
@@ -401,6 +403,8 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
             readOnly={false}
             allSelected={allSelected(data.rows, picks)}
             onSelectAll={(on) => setPicks((cur) => selectAll(data.rows, cur, on))}
+            jobId={job.id}
+            savedTemplates={data.offers?.saved ?? []}
           />
         </>
       )}

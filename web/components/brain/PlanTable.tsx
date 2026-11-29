@@ -5,19 +5,23 @@
  * Inputs:  rows (GET /api/brain/jobs/:id), the operator's ticks, onPick; `readOnly` once the job runs (the row's
  *          progress is shown instead of the tick-boxes); `preview` while it is still judging (every row so far, its
  *          decision as text, nothing to tick: the plan fills in as leads are judged)
- * Outputs: the table; changes go up through onPick (nothing is saved or sent from here)
+ * Outputs: the table; changes go up through onPick (nothing is saved or sent from here). The Offer box lists the
+ *          recommended offers, the other general ones and the saved templates (as Send email does); the Email column
+ *          opens that lead's exact email to read or edit (components/brain/EmailWindow.tsx)
  * Used by: components/brain/JobView.tsx
  *
  * Dumb: a row can only be given an offer / channel from its own allowed lists (the server checks again at Approve).
  */
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Mail, PhoneCall } from "lucide-react";
+import { AlertTriangle, ClipboardList, Mail, PhoneCall } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { SERVICES } from "@/lib/email/service-templates";
-import type { Channel } from "@/lib/brain/rules";
-import type { RowPick } from "@/lib/brain/view";
+import { operatorOffers, type Channel } from "@/lib/brain/rules";
+import { pickOffer, type RowPick } from "@/lib/brain/view";
+import { EmailWindow } from "./EmailWindow";
 import type { ScoreSummary } from "@/lib/leads/lead-score";
 import { ScoreChip } from "@/components/leads/ScoreChip";
 
@@ -75,6 +79,8 @@ export function PlanTable({
   preview = false,
   allSelected = false,
   onSelectAll,
+  jobId,
+  savedTemplates = [],
 }: {
   rows: TableRow[];
   picks: Record<string, RowPick>;
@@ -84,11 +90,19 @@ export function PlanTable({
   /** The header tick-box (review step): every lead that can be contacted is ticked / unticked. */
   allSelected?: boolean;
   onSelectAll?: (on: boolean) => void;
+  /** Review step: the job (for the Email window) and the Offer box's saved templates (the same list as Send email). */
+  jobId?: string;
+  savedTemplates?: { key: string; label: string }[];
 }) {
   const shown = readOnly && !preview ? rows.filter((r) => r.approved) : rows;
   const ticks = !readOnly && !preview;
+  // The lead whose Email window is open.
+  const [emailFor, setEmailFor] = useState<string | null>(null);
+  const open = emailFor ? rows.find((r) => r.lead_id === emailFor) : undefined;
+  const openPick = open ? (picks[open.lead_id] ?? { approved: open.approved, channels: open.channels, offer: open.offer }) : null;
   return (
-    <div className="overflow-x-auto rounded-lg border border-rule">
+    <>
+    <div className="ap-rise overflow-x-auto rounded-lg border border-rule">
       <table className="w-full text-[12px]">
         <thead className="bg-surface-alt text-left text-[11px] uppercase tracking-wide text-ink-muted">
           <tr>
@@ -101,6 +115,7 @@ export function PlanTable({
             <th className="px-2 py-2">Website</th>
             <th className="px-2 py-2">Offer</th>
             <th className="px-2 py-2">{readOnly && !preview ? "Progress" : "Channels"}</th>
+            {ticks && <th className="px-2 py-2">Email</th>}
             <th className="px-2 py-2">AI analysis</th>
           </tr>
         </thead>
@@ -141,22 +156,55 @@ export function PlanTable({
                 </td>
                 <td className="px-2 py-2 whitespace-nowrap">{r.site ?? (r.verdict ? VERDICT[r.verdict] ?? r.verdict : "—")}</td>
                 <td className="px-2 py-2">
-                  {!ticks || !on || r.allowed_offers.length < 2 ? (
-                    <span>{offerLabel(p.offer ?? r.offer) || "—"}</span>
-                  ) : (
-                    <select
-                      value={p.offer ?? ""}
-                      aria-label={`Offer for ${r.business_name}`}
-                      onChange={(e) => onPick(r.lead_id, { ...p, offer: e.target.value })}
-                      className="h-8 max-w-[190px] rounded-md border border-rule-strong bg-white px-1.5 text-[12px] text-ink"
-                    >
-                      {r.allowed_offers.map((o) => (
-                        <option key={o} value={o}>
-                          {offerLabel(o)}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                  {(() => {
+                    const others = operatorOffers(r.allowed_offers).filter((o) => !r.allowed_offers.includes(o));
+                    const templateLabel = p.emailKey ? savedTemplates.find((t) => t.key === p.emailKey)?.label : null;
+                    if (!ticks || !on || (r.allowed_offers.length < 2 && !others.length && !savedTemplates.length)) {
+                      return <span>{templateLabel ?? (offerLabel(p.offer ?? r.offer) || "—")}</span>;
+                    }
+                    const unusual = !p.emailKey && !!p.offer && !r.allowed_offers.includes(p.offer);
+                    return (
+                      <div className="flex items-center gap-1">
+                        <select
+                          value={p.emailKey ?? p.offer ?? ""}
+                          aria-label={`Offer for ${r.business_name}`}
+                          onChange={(e) => onPick(r.lead_id, pickOffer(p, e.target.value))}
+                          className="h-8 max-w-[190px] rounded-md border border-rule-strong bg-white px-1.5 text-[12px] text-ink"
+                        >
+                          <optgroup label="Recommended">
+                            {r.allowed_offers.map((o) => (
+                              <option key={o} value={o}>
+                                {offerLabel(o)}
+                              </option>
+                            ))}
+                          </optgroup>
+                          {others.length > 0 && (
+                            <optgroup label="Other offers">
+                              {others.map((o) => (
+                                <option key={o} value={o}>
+                                  {offerLabel(o)}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {savedTemplates.length > 0 && (
+                            <optgroup label="Saved templates">
+                              {savedTemplates.map((t) => (
+                                <option key={t.key} value={t.key}>
+                                  {t.label}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </select>
+                        {unusual && (
+                          <span title="Not the usual offer for this kind of business. It is sent because you picked it." aria-label="Not the usual offer for this kind of business">
+                            <AlertTriangle className="h-3.5 w-3.5 text-warning" strokeWidth={2.25} aria-hidden />
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </td>
                 <td className="px-2 py-2">
                   {prog ? (
@@ -168,12 +216,12 @@ export function PlanTable({
                       {ORDER.filter((c) => r.allowed_channels.includes(c)).map((c) => {
                         const { label, Icon } = CHANNEL[c];
                         return (
-                          <label key={c} className="inline-flex items-center gap-1" title={label}>
+                          <label key={c} className="inline-flex items-center gap-1" title={c === "call" && p.emailKey ? "No AI call with a saved template (the call scripts follow the ready-made offers)" : label}>
                             <input
                               type="checkbox"
                               aria-label={`${label} for ${r.business_name}`}
-                              disabled={!on}
-                              checked={on && p.channels.includes(c)}
+                              disabled={!on || (c === "call" && !!p.emailKey)}
+                              checked={on && p.channels.includes(c) && !(c === "call" && !!p.emailKey)}
                               onChange={(e) => onPick(r.lead_id, { ...p, channels: ORDER.filter((x) => (x === c ? e.target.checked : p.channels.includes(x))) })}
                             />
                             <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
@@ -184,6 +232,17 @@ export function PlanTable({
                     </div>
                   )}
                 </td>
+                {ticks && (
+                  <td className="px-2 py-2 whitespace-nowrap">
+                    {on && jobId && p.offer && (p.channels.includes("email") || p.channels.includes("form")) ? (
+                      <button type="button" className="font-semibold text-action hover:underline" onClick={() => setEmailFor(r.lead_id)} aria-label={`View the email to ${r.business_name}`}>
+                        {p.email ? "Edited" : "View"}
+                      </button>
+                    ) : (
+                      <span className="text-ink-subtle">—</span>
+                    )}
+                  </td>
+                )}
                 <td className="max-w-[340px] px-2 py-2">
                   {r.score && r.score.score !== null && r.score.reasons.length > 0 && (
                     <div className="mb-1 text-ink">
@@ -203,7 +262,7 @@ export function PlanTable({
           })}
           {!shown.length && (
             <tr>
-              <td colSpan={6} className="px-3 py-4 text-ink-muted">
+              <td colSpan={7} className="px-3 py-4 text-ink-muted">
                 No leads in this plan.
               </td>
             </tr>
@@ -211,5 +270,20 @@ export function PlanTable({
         </tbody>
       </table>
     </div>
+      {/* Outside the table's box: a window must not be clipped or moved by it. */}
+      {open && openPick && jobId && openPick.offer && (
+        <EmailWindow
+          key={`${open.lead_id}:${openPick.emailKey ?? openPick.offer}`}
+          jobId={jobId}
+          leadId={open.lead_id}
+          businessName={open.business_name}
+          offer={openPick.offer}
+          emailKey={openPick.emailKey ?? null}
+          edited={openPick.email ?? null}
+          onSave={(email) => onPick(open.lead_id, { ...openPick, email })}
+          onClose={() => setEmailFor(null)}
+        />
+      )}
+    </>
   );
 }
