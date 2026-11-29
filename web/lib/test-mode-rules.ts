@@ -268,3 +268,14 @@ export function TEST_INBOX_FULL_TEXT(addr: string, cap: number): string {
 export function TEST_CAP_TEXT(cap: number): string {
   return `Each test inbox gets at most ${cap} emails a day; the rest wait for the next day.`;
 }
+
+/** Where the redirected emails of these leads go while Test mode is on: per test address, how many (29 Nov 2026). */
+export function testInboxSummary(m: TestMode, emails: (string | null | undefined)[]): { address: string; count: number }[] {
+  if (!m.on) return [];
+  const counts = new Map<string, number>();
+  for (const e of emails) {
+    const r = testRecipient(m, "email", e);
+    if (r?.redirected) counts.set(r.to, (counts.get(r.to) ?? 0) + 1);
+  }
+  return [...counts.entries()].map(([address, count]) => ({ address, count }));
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, isTesterReply, testInbox, TEST_INBOX_FULL_TEXT, outsideTestPeriods, dialTarget, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
+import { CLOSED, addContact, allowEmail, allowPhone, allowUrl, inTestPeriod, isTestSender, isTesterReply, testInbox, testInboxSummary, TEST_INBOX_FULL_TEXT, outsideTestPeriods, dialTarget, parseTestMode, testModeGap, removeContact, testFormUrl, testPeriods, testRecipient, testSubject, testTagAddress, withHistory } from "./test-mode-rules";
 
 const ON = parseTestMode({ on: true, emails: ["QA@Example.com"], phones: ["+1 512 555 0123"], hosts: ["www.rateup-app.test"] });
 
@@ -228,5 +228,16 @@ describe("testInbox: a daily cap per test inbox (Meny 27 Nov 2026: don't flood o
   });
   it("the hand-send refusal", () => {
     expect(TEST_INBOX_FULL_TEXT("a@t.com", 5)).toBe("Test mode: a@t.com already got 5 test emails today, so this one wasn't sent. Try tomorrow, or add another test address.");
+  });
+});
+
+describe("testInboxSummary (which test inbox the emails go to, 29 Nov 2026)", () => {
+  it("groups the redirected leads by test address; test-list leads and no-email leads are left out", () => {
+    const m = parseTestMode({ on: true, emails: ["a@t.com", "b@t.com"], phones: [], hosts: [] });
+    const real = ["x1@biz.com", "x2@biz.com", "x3@biz.com", "x4@biz.com"];
+    const out = testInboxSummary(m, [...real, "a@t.com", null]);
+    expect(out.reduce((n, r) => n + r.count, 0)).toBe(4);
+    for (const r of out) expect(["a@t.com", "b@t.com"]).toContain(r.address);
+    expect(testInboxSummary(parseTestMode({ on: false, emails: ["a@t.com"], phones: [], hosts: [] }), real)).toEqual([]);
   });
 });

@@ -43,6 +43,8 @@ export interface TableRow {
   /** When the first email / form is due, and when the call is due (Send now counts what is still waiting). */
   first_touch_at?: string | null;
   call_due_at?: string | null;
+  /** Test mode: the test address this lead's email goes to instead of theirs (29 Nov 2026). */
+  testTo?: string | null;
 }
 
 const CHANNEL: Record<Channel, { label: string; Icon: typeof Mail }> = {
@@ -125,6 +127,7 @@ export function PlanTable({
                     {r.business_name}
                   </Link>
                   {r.score && <ScoreChip score={r.score} className="mt-1 flex w-fit" />}
+                  {r.testTo && <span className="mt-1 block text-[11px] text-action">Test → {r.testTo}</span>}
                 </td>
                 <td className="px-2 py-2 whitespace-nowrap">{r.site ?? (r.verdict ? VERDICT[r.verdict] ?? r.verdict : "—")}</td>
                 <td className="px-2 py-2">

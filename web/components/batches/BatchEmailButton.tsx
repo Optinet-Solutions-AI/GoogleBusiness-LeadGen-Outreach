@@ -42,6 +42,7 @@ type Plan = {
   /** Test mode is on: every email goes to the test list (28 Nov 2026). */
   testMode?: boolean;
   testCap?: number;
+  testInboxes?: { address: string; count: number }[];
 };
 
 const INPUT = "w-full px-3 py-2 text-[13px] border border-rule-strong rounded-lg focus:ring-2 focus:ring-action/20 focus:border-action outline-none bg-white";
@@ -150,6 +151,9 @@ function BatchEmailModal({ batchId, onClose }: { batchId: string; onClose: () =>
                 {plan.testMode && (
                   <div className="rounded-lg border border-action/30 bg-action/5 px-3 py-2 text-[12px] text-ink">
                     {TEST_BANNER_TEXT} {TEST_CAP_TEXT(plan.testCap ?? 5)}
+                    {plan.testInboxes && plan.testInboxes.length > 0 && (
+                      <span className="block mt-1">Emails go to: {plan.testInboxes.map((t) => `${t.address} (${t.count})`).join(", ")}.</span>
+                    )}
                   </div>
                 )}
                 {plan.running && (
