@@ -54,7 +54,7 @@ import { reviewWebsite } from "../services/website-review";
 import { reviewFields, type WebsiteReview } from "../leads/website-review";
 import { SCORE_COLS, scoreFields, scoreLead } from "../leads/lead-score-run";
 import { checkLink } from "../services/link-check";
-import { scoreReady, websiteCheckFailed, type ScoreLead } from "../leads/lead-score";
+import { noVerdictReview, scoreReady, type ScoreLead } from "../leads/lead-score";
 import { BrainError } from "../services/openai-brain";
 import { findCompanyWebsite, findWebsitePhone } from "../services/company-website";
 import { findWebsiteContacts, findWebsiteEmail } from "../services/website-email";
@@ -550,7 +550,7 @@ async function enrichInParallel(
   // OpenAI once up front so a dead key turns into a visible batch notice instead of silently thinner results.
   const ai = newAiRun(aiCap);
   // The OpenAI website check (25 Nov 2026) has its own budget, WEBSITE_AI_MAX_PER_BATCH; off when OpenAI is down.
-  const site: SiteRun = { left: caps.site, used: 0, usd: 0, until: Date.now() + (caps.budgetMs ?? SITE_CHECK_BUDGET_MS) };
+  const site: SiteRun = { left: caps.site, used: 0, usd: 0, until: Date.now() + (caps.budgetMs ?? SITE_CHECK_BUDGET_MS), off: caps.site <= 0 };
   // The OpenAI lead score (27 Nov 2026) runs on the leads AI Lookup runs on: none when AI Lookup is off for this batch.
   const score: ScoreRun = { left: scoreBudget(aiCap, caps.score, scoredAlready), used: 0, usd: 0, until: Date.now() + (caps.budgetMs ?? SITE_CHECK_BUDGET_MS) };
   if ((ai.left > 0 || site.left > 0 || score.left > 0) && rows.length) {
@@ -712,7 +712,8 @@ export function withoutMissing(msg: string): (row: Record<string, unknown>) => R
 }
 
 /** The batch's OpenAI website-check budget and spend; no new checks after `until` (keeps the job well inside its timeout). */
-type SiteRun = { left: number; used: number; usd: number; until: number };
+/** `off`: the batch didn't ask for the check at all (its cap is 0): leads are saved as "not checked". */
+type SiteRun = { left: number; used: number; usd: number; until: number; off?: boolean };
 /** Website checks stop starting after this long in one batch run; later leads keep the free check (button re-checks). */
 const SITE_CHECK_BUDGET_MS = 12 * 60_000;
 
@@ -840,7 +841,8 @@ async function enrichOne(
       // so the lead says "Website check failed — Check website again" instead of waiting forever (review fix).
       if (!(row.website_review as { verdict?: string | null } | null | undefined)?.verdict) {
         const dead = audit.parked || audit.reachability === "dead";
-        row.website_review = websiteCheckFailed(dead || tried ? "didnt_load" : "not_run", new Date().toISOString());
+        // `site.off`: this batch didn't ask for the AI website check → "not checked", not a failure (30 Nov 2026).
+        row.website_review = noVerdictReview({ off: site.off === true, dead, tried }, new Date().toISOString());
       }
     } catch (err) {
       log.warn({ err: String(err).slice(0, 200) }, "stage_1.audit_failed");

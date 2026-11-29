@@ -30,7 +30,15 @@ export const approveBody = z.object({
         offer: z.string().max(40).nullable(),
         // 30 Nov 2026: a saved template picked for this lead, and / or the email as the operator edited it.
         emailKey: z.string().regex(/^saved:[0-9a-f-]{8,40}$/i).nullable().optional(),
-        email: z.object({ subject: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(5000) }).optional(),
+        // `key` / `sender`: the version and the mailbox the Email window showed (the send then uses the same ones).
+        email: z
+          .object({
+            subject: z.string().trim().min(1).max(200),
+            body: z.string().trim().min(1).max(5000),
+            key: z.string().regex(/^(service:[a-z_]{2,40}|saved:[0-9a-f-]{8,40})$/i).optional(),
+            sender: z.string().trim().email().max(200).optional(),
+          })
+          .optional(),
       }),
     )
     .min(1)

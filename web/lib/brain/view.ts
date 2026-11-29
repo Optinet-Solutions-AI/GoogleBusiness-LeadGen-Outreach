@@ -45,8 +45,23 @@ export interface RowPick {
   offer: string | null;
   /** A saved template chosen for this lead ("saved:<id>") instead of the offer's usual email (30 Nov 2026). */
   emailKey?: string | null;
-  /** The email as the operator edited it for this lead; sent as approved. */
-  email?: { subject: string; body: string } | null;
+  /** The email as the operator edited it for this lead; sent as approved. `key` / `sender` = the version and the
+   *  mailbox the Email window showed, so the send uses the same ones (its name signs the email). */
+  email?: { subject: string; body: string; key?: string; sender?: string } | null;
+}
+
+/**
+ * The row's tick-box changed (review fix, 30 Nov 2026: it used to drop the lead's edited email and template).
+ * Everything chosen for the lead is kept; a skipped lead ticked in starts with every channel it allows and its first
+ * offer. Pure.
+ */
+export function tickRow(p: RowPick, r: { allowed_channels: Channel[]; allowed_offers?: string[] }, checked: boolean): RowPick {
+  return {
+    ...p,
+    approved: checked,
+    channels: checked && !p.channels.length ? r.allowed_channels : p.channels,
+    offer: p.offer ?? r.allowed_offers?.[0] ?? null,
+  };
 }
 
 /**
@@ -136,7 +151,7 @@ export function siteLabel(verdict: string | null | undefined, segment: string | 
 export function approvePayload(
   rows: ViewRow[],
   picks: Record<string, RowPick>,
-): { leadId: string; approved: true; channels: Channel[]; offer: string | null; emailKey?: string; email?: { subject: string; body: string } }[] {
+): { leadId: string; approved: true; channels: Channel[]; offer: string | null; emailKey?: string; email?: { subject: string; body: string; key?: string; sender?: string } }[] {
   return rows
     .filter((r) => picks[r.lead_id]?.approved)
     .map((r) => {

@@ -58,7 +58,7 @@ export async function previewRowEmail(
   leadId: string,
   offer: string,
   key: string | null,
-): Promise<{ ok: true; subject: string; body: string; label: string } | { ok: false; status: number; message: string }> {
+): Promise<{ ok: true; subject: string; body: string; label: string; key: string; sender: string } | { ok: false; status: number; message: string }> {
   if (!isServiceKey(offer) || offer === "custom") return { ok: false, status: 400, message: "Pick an offer first." };
   const job = await getJob(jobId);
   if (!job) return { ok: false, status: 404, message: "Mission not found." };
@@ -66,14 +66,15 @@ export async function previewRowEmail(
   if (error) throw new Error(error.message);
   if (!row) return { ok: false, status: 404, message: "This lead isn't in the plan." };
   const c = composeEmail(await loadComposeData(job.batch_id, leadId), leadId, offer, key ? { key } : null);
-  return c.ok ? { ok: true, subject: c.subject, body: c.body, label: c.label } : { ok: false, status: 409, message: c.message };
+  return c.ok ? { ok: true, subject: c.subject, body: c.body, label: c.label, key: c.key, sender: c.senderEmail } : { ok: false, status: 409, message: c.message };
 }
 
 /** The Offer box's lists (the same as Send email's): ready-made offers, then the saved templates. */
-export async function planOffers(): Promise<{ ready: { key: string; label: string }[]; saved: { key: string; label: string }[] }> {
+export async function planOffers(): Promise<{ ready: { key: string; label: string }[]; saved: { key: string; label: string; serviceKey: string | null }[] }> {
   const { templates } = await listTemplates().catch(() => ({ templates: [] }));
   return {
     ready: SERVICES.filter((s) => s.key !== "custom").map((s) => ({ key: s.key, label: s.label })),
-    saved: templates.map((t) => ({ key: `saved:${t.id}`, label: t.name })),
+    // serviceKey: the offer it was written for (the page lists it only on rows that may use it: rules.ts templateFits).
+    saved: templates.map((t) => ({ key: `saved:${t.id}`, label: t.name, serviceKey: t.service_key ?? null })),
   };
 }

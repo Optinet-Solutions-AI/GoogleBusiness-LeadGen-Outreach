@@ -6,6 +6,7 @@ import {
   canSpend,
   cleanSettings,
   operatorOffers,
+  templateFits,
   defaultDecision,
   jobEstimate,
   validateDecision,
@@ -159,5 +160,21 @@ describe("the offers a person may pick on the plan (30 Nov 2026)", () => {
   });
   it("a lead with no offer gets none", () => {
     expect(operatorOffers([])).toEqual([]);
+  });
+});
+
+describe("which saved templates a row may use (review fix, 30 Nov 2026)", () => {
+  it("a normal lead may use any saved template", () => {
+    expect(templateFits(["website_build", "seo"], null)).toBe(true);
+    expect(templateFits(["website_build", "seo"], "ai_booking")).toBe(true);
+  });
+  it("a closing business, an exhibitor or a low-rated business only one written for its own offer", () => {
+    expect(templateFits(["booth_build"], "booth_build")).toBe(true);
+    expect(templateFits(["booth_build"], null)).toBe(false);
+    expect(templateFits(["booth_build"], "website_build")).toBe(false);
+    expect(templateFits(["buy_inventory"], "seo")).toBe(false);
+  });
+  it("a lead with no offer none", () => {
+    expect(templateFits([], null)).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCORE_INSTRUCTIONS, SCORE_NOT_READY_TEXT, websiteCheckFailed, WAIT_TEXT, scoreReady, bandLabel, bandOf, byScoreDesc, factsFromLead, parseScore, scoreInput, scoreWait, scrubContacts, type ScoreLead } from "./lead-score";
+import { SCORE_INSTRUCTIONS, SCORE_NOT_READY_TEXT, noVerdictReview, websiteCheckFailed, WAIT_TEXT, scoreReady, bandLabel, bandOf, byScoreDesc, factsFromLead, parseScore, scoreInput, scoreWait, scrubContacts, type ScoreLead } from "./lead-score";
 
 const LEAD: ScoreLead = {
   id: "L1", business_name: "A", category: "Plumber", address: "1 Main St, Austin, TX", country_code: "us", rating: 4.6, review_count: 30,
@@ -144,7 +144,7 @@ describe("scoreReady (no score for a website the AI hasn't checked, Meny 27 Nov 
     expect(scoreReady({ website_kind: "real", website_url: "https://joes.com", website_review: null })).toEqual({ ready: false, why: "check" });
   });
   it("what the lists say instead of a number", () => {
-    expect(WAIT_TEXT).toEqual({ check: "Waiting for the website check", failed: "Website check failed — Check website again" });
+    expect(WAIT_TEXT).toEqual({ check: "Waiting for the website check", failed: "Website check failed — Check website again", off: "Website not checked" });
   });
 });
 
@@ -175,4 +175,24 @@ describe("review fixes (29 Nov 2026)", () => {
 
 describe("English only (29 Nov 2026)", () => {
   it("the score writes in English", () => expect(SCORE_INSTRUCTIONS).toContain("Write everything in English."));
+});
+
+describe("a website check the batch didn't choose (review fix, 30 Nov 2026)", () => {
+  const at = "2026-11-30T10:00:00.000Z";
+  it("is saved as 'not checked', never as a failure", () => {
+    expect(noVerdictReview({ off: true, dead: false, tried: false }, at)).toEqual({ skipped: "not_chosen", checked_at: at });
+    expect("error" in noVerdictReview({ off: true, dead: false, tried: false }, at)).toBe(false);
+  });
+  it("a check that was chosen and didn't finish is still a failed check", () => {
+    expect(noVerdictReview({ off: false, dead: false, tried: false }, at)).toEqual(websiteCheckFailed("not_run", at));
+    expect(noVerdictReview({ off: false, dead: true, tried: false }, at)).toEqual(websiteCheckFailed("didnt_load", at));
+    expect(noVerdictReview({ off: false, dead: false, tried: true }, at)).toEqual(websiteCheckFailed("didnt_load", at));
+  });
+  it("the lists then say the website wasn't checked", () => {
+    const l = { website_kind: "real", website_url: "https://a.com", website_review: { skipped: "not_chosen" } };
+    expect(scoreReady(l)).toEqual({ ready: false, why: "off" });
+    expect(WAIT_TEXT.off).toBe("Website not checked");
+    expect(scoreReady({ ...l, website_review: { error: "x" } })).toEqual({ ready: false, why: "failed" });
+    expect(scoreReady({ ...l, website_review: null })).toEqual({ ready: false, why: "check" });
+  });
 });

@@ -9,7 +9,7 @@
  */
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FlaskConical, Radio } from "lucide-react";
@@ -20,8 +20,11 @@ import { toast } from "@/components/ui/toast-store";
 import { InfoTip } from "@/components/ui/InfoTip";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
-export function TestModeChip({ on, contacts }: { on: boolean; contacts: number }) {
+export function TestModeChip({ on: serverOn, contacts }: { on: boolean; contacts: number }) {
   const router = useRouter();
+  // What the switch just saved shows at once; the server's (fresh) read takes over whenever the page loads again.
+  const [on, setOn] = useState(serverOn);
+  useEffect(() => setOn(serverOn), [serverOn]);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const next = !on;
@@ -40,6 +43,7 @@ export function TestModeChip({ on, contacts }: { on: boolean; contacts: number }
       toast.warning(r.error);
       return;
     }
+    setOn(r.data.on);
     toast.success(r.data.on ? "Test mode is on." : "Live: sends now reach real businesses.");
     router.refresh();
   }

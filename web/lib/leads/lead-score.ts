@@ -37,7 +37,8 @@ export interface ScoreSummary {
   holding_back: string;
 }
 
-export type ScoreWait = "check" | "failed";
+/** check = still to come · failed = it ran and gave no verdict · off = this batch didn't ask for it (30 Nov 2026). */
+export type ScoreWait = "check" | "failed" | "off";
 
 /**
  * What scraping saves when a lead's website check ends without a verdict (review fix, 29 Nov 2026): the lead then says
@@ -53,6 +54,16 @@ export function websiteCheckFailed(why: "didnt_load" | "not_run", at: string): {
   };
 }
 
+/**
+ * What scraping saves for a lead with a website whose check ended without a verdict. `off` = the batch didn't ask
+ * for the AI website check (Autopilot's setup, or the cap set to 0): saved as "not checked", never as a failure
+ * (review fix, 30 Nov 2026: every such lead read "Website check failed"). Pure.
+ */
+export function noVerdictReview(o: { off: boolean; dead: boolean; tried: boolean }, at: string): { error: string; checked_at: string } | { skipped: "not_chosen"; checked_at: string } {
+  if (o.off) return { skipped: "not_chosen", checked_at: at };
+  return websiteCheckFailed(o.dead || o.tried ? "didnt_load" : "not_run", at);
+}
+
 /** Score again before the website check (29 Nov 2026). */
 export const SCORE_NOT_READY_TEXT = "Check the website first: the score needs the website check.";
 
@@ -60,6 +71,7 @@ export const SCORE_NOT_READY_TEXT = "Check the website first: the score needs th
 export const WAIT_TEXT: Record<ScoreWait, string> = {
   check: "Waiting for the website check",
   failed: "Website check failed — Check website again",
+  off: "Website not checked",
 };
 
 /**
@@ -70,14 +82,14 @@ export const WAIT_TEXT: Record<ScoreWait, string> = {
 export function scoreReady(l: {
   website_kind?: string | null;
   website_url?: string | null;
-  website_review?: { verdict?: string | null; error?: string | null } | null;
+  website_review?: { verdict?: string | null; error?: string | null; skipped?: string | null } | null;
   /** Closing / exhibitor / review-site leads never get a website check (review fix): always ready. */
   signal_type?: string | null;
 }): { ready: true } | { ready: false; why: ScoreWait } {
   if (l.signal_type) return { ready: true };
   if (l.website_kind !== "real" || !l.website_url) return { ready: true };
   if (l.website_review?.verdict) return { ready: true };
-  return { ready: false, why: l.website_review?.error ? "failed" : "check" };
+  return { ready: false, why: l.website_review?.error ? "failed" : l.website_review?.skipped ? "off" : "check" };
 }
 
 /** The lead fields scoring reads (SCORE_LEAD_COLS in lead-score-run.ts selects exactly these). */

@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { assignMailboxes, leastUsed, startMailbox, usableCount } from "./mailbox-pick";
+import { assignMailboxes, leastUsed, startMailbox, usableCount, pinnedOrLeastUsed } from "./mailbox-pick";
 
 const grace = { email: "grace@x.com", from_name: "Grace", paused: true };
 const ethan = { email: "ethan@x.com", from_name: "Ethan" };
@@ -37,5 +37,16 @@ describe("least-used mailbox first (29 Nov 2026: 'why is it always Grace')", () 
     expect(picked.filter((e) => e === "ethan@y.com")).toHaveLength(3);
     expect(picked.filter((e) => e === "lily@z.com")).toHaveLength(3);
     expect(assignMailboxes(boxes, { "grace@x.com": 5 }, 3).map((b) => b.email)).toEqual(["ethan@y.com", "lily@z.com", "ethan@y.com"]);
+  });
+});
+
+describe("the mailbox an edited email was written from (review fix, 30 Nov 2026)", () => {
+  const pool = [{ email: "grace@x.com" }, { email: "Ethan@x.com" }, { email: "lily@x.com" }];
+  it("is used when it can still send", () => {
+    expect(pinnedOrLeastUsed(pool, { "grace@x.com": 0, "ethan@x.com": 9 }, "ethan@x.com").email).toBe("Ethan@x.com");
+  });
+  it("else the least used one", () => {
+    expect(pinnedOrLeastUsed(pool, { "grace@x.com": 3, "ethan@x.com": 1, "lily@x.com": 2 }, "gone@x.com").email).toBe("Ethan@x.com");
+    expect(pinnedOrLeastUsed(pool, { "grace@x.com": 3, "ethan@x.com": 1, "lily@x.com": 2 }, null).email).toBe("Ethan@x.com");
   });
 });

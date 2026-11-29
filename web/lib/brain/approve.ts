@@ -13,6 +13,7 @@
  * plan is not contacted. Contact forms and calls are not sent here: lib/brain/runner.ts does them when they are due.
  */
 import "@/lib/server-guard";
+import { listTemplates } from "@/lib/email/template-library";
 import { byScoreDesc } from "@/lib/leads/lead-score";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
@@ -24,7 +25,7 @@ import type { ServiceKey } from "@/lib/email/service-templates";
 import { getJob, updateJob, type BrainJob } from "./jobs";
 import { leadFacts, type FactsContext, type JudgeLead } from "./judge";
 import { loadFactsContext, loadJobLeads, type SavedRow } from "./plan";
-import { CHANNELS, allowedMoves, cleanSettings, operatorOffers, type Channel, type JobSettings, type JobStatus } from "./rules";
+import { CHANNELS, allowedMoves, cleanSettings, operatorOffers, templateFits, type Channel, type JobSettings, type JobStatus } from "./rules";
 import { scheduleTouches } from "./schedule";
 import { getTestMode, type TestMode } from "@/lib/test-mode";
 import { testFormUrl, testModeGap } from "@/lib/test-mode-rules";
@@ -40,7 +41,7 @@ export interface Pick {
   offer: string | null;
   /** 30 Nov 2026: a saved template for this lead ("saved:<id>") and / or the operator's own wording. */
   emailKey?: string | null;
-  email?: { subject: string; body: string };
+  email?: { subject: string; body: string; key?: string; sender?: string };
 }
 
 export interface ApproveDeps {
@@ -57,7 +58,7 @@ export interface ApproveDeps {
     o: {
       only: Record<string, ServiceKey>;
       /** Per lead: a saved template and / or the operator's own wording (lib/campaigns/batch-email-plan.ts). */
-      overrides: Record<string, { key?: string; subject?: string; body?: string }>;
+      overrides: Record<string, { key?: string; subject?: string; body?: string; sender?: string }>;
       dailyLimit: number;
       followUps: JobSettings["followUps"];
       includeEu: boolean;
@@ -70,6 +71,8 @@ export interface ApproveDeps {
   testMode: () => Promise<TestMode>;
   /** Contact forms can go to the test page (PUBLIC_BASE_URL set), for Test mode. */
   formsReady: () => boolean;
+  /** The saved templates that still exist: "saved:<id>" → the offer each was written for (null = any). */
+  templateOffers: () => Promise<Record<string, string | null>>;
 }
 
 /** The batch's sending window: Mon–Fri 9–17 in its country's time (as batch emails). */
@@ -99,6 +102,10 @@ const defaultDeps: ApproveDeps = {
   stopCampaign: async (campaignId) => {
     await setCampaignStatus(campaignId, "done");
   },
+  templateOffers: async () => {
+    const { templates } = await listTemplates();
+    return Object.fromEntries(templates.map((t) => [`saved:${t.id}`, t.service_key ?? null]));
+  },
   saveRow: async (jobId, leadId, patch) => {
     const save = (p: Record<string, unknown>) => getDb().from("brain_job_leads").update({ ...p, updated_at: new Date().toISOString() }).eq("job_id", jobId).eq("lead_id", leadId);
     let { error } = await save(patch);
@@ -115,7 +122,7 @@ const defaultDeps: ApproveDeps = {
 };
 
 /** `email`: the lead's own template and / or wording, when the operator chose one (30 Nov 2026). */
-type Final = { leadId: string; offer: ServiceKey; channels: Channel[]; email?: { key?: string; subject?: string; body?: string } };
+type Final = { leadId: string; offer: ServiceKey; channels: Channel[]; email?: { key?: string; subject?: string; body?: string; sender?: string } };
 
 /** The plan-time settings Approve may change. */
 type PlanSettings = { channels: JobSettings["channels"]; perDay?: JobSettings["perDay"]; followUps: JobSettings["followUps"] };
@@ -155,6 +162,11 @@ export async function approvePlan(
     const ctx = await deps.context(leads.map((l) => l.id), jobId);
     const leadById = new Map(leads.map((l) => [l.id, l]));
     const pickById = new Map(picks.map((p) => [p.leadId, p]));
+    // A saved template must still exist and be one this kind of lead may get (templateFits): read once, when any
+    // ticked row names one.
+    const namesTemplate = picks.some((p) => p.approved && (p.emailKey || p.email?.key?.startsWith("saved:")));
+    const templates = namesTemplate ? await deps.templateOffers() : {};
+    const usable = (key: string | null | undefined, allowed: string[]) => !!key && key in templates && templateFits(allowed, templates[key]);
 
     // 2 + 3. Each tick against what the plan allowed AND what today's facts allow.
     const finals: Final[] = [];
@@ -177,7 +189,9 @@ export async function approvePlan(
       const mayPick = operatorOffers(row.allowed_offers) as string[];
       const offer = ((p.offer && mayPick.includes(p.offer) ? p.offer : null) ?? row.offer ?? row.allowed_offers[0]) as ServiceKey | undefined;
       const stillFits = !!offer && ((today.offers as string[]).includes(offer) || (operatorOffers(today.offers) as string[]).includes(offer));
-      const emailKey = p.emailKey || null;
+      const emailKey = usable(p.emailKey, row.allowed_offers) ? p.emailKey! : null;
+      // The version an edited email was written from: a ready-made one of this lead's offer, or a template it may use.
+      const editedFrom = p.email?.key && (p.email.key === `service:${offer}` || usable(p.email.key, row.allowed_offers)) ? p.email.key : null;
       const channels = CHANNELS.filter(
         (c) =>
           p.channels.includes(c) &&
@@ -190,7 +204,10 @@ export async function approvePlan(
         dropped.push({ leadId: row.lead_id, reason: "It can no longer be reached the way the plan said" });
         continue;
       }
-      const own = { ...(emailKey ? { key: emailKey } : {}), ...(p.email ? { subject: p.email.subject, body: p.email.body } : {}) };
+      const own = {
+        ...(emailKey || editedFrom ? { key: (emailKey ?? editedFrom)! } : {}),
+        ...(p.email ? { subject: p.email.subject, body: p.email.body, ...(p.email.sender ? { sender: p.email.sender } : {}) } : {}),
+      };
       finals.push({ leadId: row.lead_id, offer, channels, ...(Object.keys(own).length ? { email: own } : {}) });
     }
     if (!finals.length) return await backToReview("Nothing was ticked that can still be contacted. Tick at least one lead.");

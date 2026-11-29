@@ -76,3 +76,20 @@ describe("composeEmail", () => {
     expect(composeEmail(data({ boxes: [] }), LEAD.id, "ai_receptionist")).toEqual({ ok: false, message: "No sending mailbox is connected." });
   });
 });
+
+describe("the preview and the send use the same mailbox (review fix, 30 Nov 2026)", () => {
+  const two = data({ boxes: [{ email: "grace@rp.rateupdigital.com", from_name: "Grace" }, { email: "ethan@rp.rateupdigital.com", from_name: "Ethan" }] });
+  it("a mailbox pinned on the lead's own email is the one used, and signs it", () => {
+    // Without a pin this lead's email would come from Ethan (see the next test's fallback).
+    expect((composeEmail(two, LEAD.id, "ai_receptionist") as { senderEmail: string }).senderEmail).toBe("ethan@rp.rateupdigital.com");
+    const c = composeEmail(two, LEAD.id, "ai_receptionist", { sender: "Grace@rp.rateupdigital.com" });
+    if (!c.ok) throw new Error(c.message);
+    expect(c.senderEmail).toBe("grace@rp.rateupdigital.com");
+    expect(c.body).toContain("Grace");
+  });
+  it("a pinned mailbox that can no longer send falls back to one that can", () => {
+    const c = composeEmail(two, LEAD.id, "ai_receptionist", { sender: "gone@rp.rateupdigital.com" });
+    if (!c.ok) throw new Error(c.message);
+    expect(["grace@rp.rateupdigital.com", "ethan@rp.rateupdigital.com"]).toContain(c.senderEmail);
+  });
+});

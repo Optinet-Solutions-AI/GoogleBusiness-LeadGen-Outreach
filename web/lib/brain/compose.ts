@@ -27,6 +27,8 @@ export interface OwnEmail {
   key?: string | null;
   subject?: string;
   body?: string;
+  /** The mailbox the wording was written from (its name signs the email): the send uses the same one. */
+  sender?: string | null;
 }
 
 export type Composed =
@@ -37,8 +39,10 @@ export function composeEmail(d: ComposeData, leadId: string, offer: ServiceKey, 
   if (!d.lead) return { ok: false, message: "Lead not found." };
   if (!d.boxes.length) return { ok: false, message: "No sending mailbox is connected." };
   const pool = poolFor(offer, d.boxes);
-  // The same mailbox for a lead every time (the preview and the form must sign with the same name).
-  const box = pool[Math.abs(leadId.charCodeAt(0) + leadId.charCodeAt(1)) % pool.length];
+  // The same mailbox for a lead every time (the preview and the form must sign with the same name); an edited
+  // email keeps the one it was written from while that mailbox can still send.
+  const pinned = (own?.sender ?? "").trim().toLowerCase();
+  const box = (pinned ? pool.find((m) => m.email.toLowerCase() === pinned) : undefined) ?? pool[Math.abs(leadId.charCodeAt(0) + leadId.charCodeAt(1)) % pool.length];
   const key = own?.key || makeEmailPicker({ tests: [], winners: d.winners }).pick(offer, "auto").key;
   const filled = emailFor(key, offer, d.lead, { city: d.city, senderName: box.from_name }, d.saved);
   const { email, edited } = applyOverride(filled, own);

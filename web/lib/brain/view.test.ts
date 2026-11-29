@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLOW, stepOf, selectAll, allSelected, pickOffer, approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
+import { FLOW, stepOf, selectAll, allSelected, pickOffer, tickRow, approvePayload, earlyControl, switchChannel, inLogs, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
 import type { JobStatus } from "./rules";
 
 const job = (status: JobStatus, over: Partial<ViewJob> = {}): ViewJob => ({ status, notice: null, spent_usd: 3.1, settings: { budgetUsd: 20 }, ...over });
@@ -181,5 +181,18 @@ describe("a row's offer and its email (30 Nov 2026)", () => {
     expect(out[1]).toMatchObject({ leadId: "B", emailKey: "saved:x" });
     expect(out[2]).toMatchObject({ leadId: "C", email: { subject: "Hello", body: "Text" } });
     expect("email" in out[1]).toBe(false);
+  });
+});
+
+describe("ticking a row keeps what was chosen for it (review fix, 30 Nov 2026)", () => {
+  const r = { ...row("A"), allowed_offers: ["website_build", "seo"] };
+  const mine = { approved: true, channels: ["email"] as ("email" | "form" | "call")[], offer: "seo", emailKey: "saved:x", email: { subject: "S", body: "B" } };
+  it("unticking and ticking again keeps the edited email, the template, the offer and the channels", () => {
+    const off = tickRow(mine, r, false);
+    expect(off).toEqual({ ...mine, approved: false });
+    expect(tickRow(off, r, true)).toEqual(mine);
+  });
+  it("a skipped lead ticked in starts with everything it allows", () => {
+    expect(tickRow({ approved: false, channels: [], offer: null }, r, true)).toEqual({ approved: true, channels: ["email", "form", "call"], offer: "website_build" });
   });
 });

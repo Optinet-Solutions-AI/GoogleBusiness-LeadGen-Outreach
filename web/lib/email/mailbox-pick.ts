@@ -43,3 +43,12 @@ export function assignMailboxes<T extends { email: string }>(pool: T[], sent: Re
   }
   return out;
 }
+
+/**
+ * The mailbox an edited email was written from (the Autopilot plan's Email window signed it with that name), when it
+ * can still send; else the least used one (review fix, 30 Nov 2026: From Ethan signed "Grace").
+ */
+export function pinnedOrLeastUsed<T extends { email: string }>(pool: T[], sent: Record<string, number>, pinned: string | null | undefined): T {
+  const want = (pinned ?? "").trim().toLowerCase();
+  return (want ? pool.find((m) => m.email.toLowerCase() === want) : undefined) ?? leastUsed(pool, sent);
+}

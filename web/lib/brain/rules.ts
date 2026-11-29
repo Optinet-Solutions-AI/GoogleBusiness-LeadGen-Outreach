@@ -108,6 +108,17 @@ export function operatorOffers(allowed: readonly string[]): ServiceKey[] {
   return [...(allowed as ServiceKey[]), ...GENERAL_OFFERS.filter((o) => !allowed.includes(o))];
 }
 
+/**
+ * May this row use this saved template? (review fix, 30 Nov 2026) A normal lead: any. A closing business, an
+ * exhibitor or a low-rated business: only a template written for its own offer (it is never pitched anything else,
+ * a website least of all). `serviceKey` = the offer the template was saved for (null = any).
+ */
+export function templateFits(allowed: readonly string[], serviceKey: string | null | undefined): boolean {
+  if (!allowed.length) return false;
+  if (!allowed.some((o) => SIGNAL_OFFERS.includes(o))) return true;
+  return !!serviceKey && allowed.includes(serviceKey);
+}
+
 /** What the code knows about a lead before the AI is asked. */
 export interface LeadFacts {
   id: string;

@@ -25,7 +25,7 @@ import { staggerSends, type SendWindow } from "@/lib/campaigns/send-window";
 import { byScoreDesc } from "@/lib/leads/lead-score";
 import { fetchLeadScores } from "@/lib/leads/lead-score-load";
 import { countMailboxSends } from "@/lib/email/mailbox-usage";
-import { leastUsed } from "@/lib/email/mailbox-pick";
+import { leastUsed, pinnedOrLeastUsed } from "@/lib/email/mailbox-pick";
 import { SERVICES, type ServiceKey } from "@/lib/email/service-templates";
 import { listTemplates } from "@/lib/email/template-library";
 import { listTests, runningWithCounts, winnersByOffer } from "@/lib/email/email-tests";
@@ -260,7 +260,7 @@ export async function startBatchEmail(
     /** Only these leads, each with this offer (a Brain job's approved plan, lib/brain/approve.ts). */
     only?: Record<string, ServiceKey>;
     /** Per lead (Autopilot's plan, 30 Nov 2026): a saved template instead of the usual email, and / or the operator's own wording. */
-    overrides?: Record<string, { key?: string; subject?: string; body?: string }>;
+    overrides?: Record<string, { key?: string; subject?: string; body?: string; sender?: string }>;
     /** The campaign's name (default "Batch email · niche · city · date"). */
     name?: string;
   },
@@ -333,7 +333,8 @@ export async function startBatchEmail(
       const pool = poolFor(offer, ctx.mailboxes);
       const n = turn.get(offer) ?? 0;
       turn.set(offer, n + 1);
-      const box = leastUsed(pool, sentToday);
+      // An edited email goes from the mailbox it was written from (its name signs it), while that one can still send.
+      const box = pinnedOrLeastUsed(pool, sentToday, o.overrides?.[l.id]?.sender);
       sentToday[box.email.toLowerCase()] = (sentToday[box.email.toLowerCase()] ?? 0) + 1;
       const ov = o.overrides?.[l.id];
       // A template the operator chose for this lead is outside any wording test.

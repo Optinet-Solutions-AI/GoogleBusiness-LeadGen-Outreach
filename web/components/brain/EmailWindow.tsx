@@ -20,6 +20,9 @@ interface Preview {
   subject: string;
   body: string;
   label: string;
+  /** The version shown and the mailbox whose name signs it: kept with an edit, so the send uses the same ones. */
+  key: string;
+  sender: string;
 }
 
 const FIELD = "w-full rounded-lg border border-rule-strong bg-white px-3 py-2 text-[13px] text-ink outline-none focus:border-action focus:ring-2 focus:ring-action/20";
@@ -39,8 +42,8 @@ export function EmailWindow({
   businessName: string;
   offer: string;
   emailKey: string | null;
-  edited: { subject: string; body: string } | null;
-  onSave: (email: { subject: string; body: string } | null) => void;
+  edited: { subject: string; body: string; key?: string; sender?: string } | null;
+  onSave: (email: { subject: string; body: string; key?: string; sender?: string } | null) => void;
   onClose: () => void;
 }) {
   const [original, setOriginal] = useState<Preview | null>(null);
@@ -141,7 +144,7 @@ export function EmailWindow({
             <Button
               disabled={!original || empty || !changed}
               onClick={() => {
-                onSave({ subject: subject.trim(), body: body.trim() });
+                onSave({ subject: subject.trim(), body: body.trim(), key: original?.key, sender: original?.sender });
                 onClose();
               }}
             >

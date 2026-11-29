@@ -36,7 +36,13 @@ export async function getTestMode(): Promise<TestMode> {
   return mode;
 }
 
-/** For the operator's script only. */
+/** The setting read again now (the chip on every page: it must not show a remembered answer after a switch). */
+export async function freshTestMode(): Promise<TestMode> {
+  cache = null;
+  return getTestMode();
+}
+
+/** For the operator's script and the chip's switch (switchTestMode). */
 export async function setTestMode(mode: TestMode): Promise<void> {
   // Keep when it was switched on / off (cost per reply leaves those times out). A failed read refuses (the history
   // must never lose a switch); no row yet saves `mode` as given.

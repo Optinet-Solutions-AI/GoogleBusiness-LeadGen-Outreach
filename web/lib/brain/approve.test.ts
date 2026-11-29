@@ -47,6 +47,7 @@ function deps(leads: JudgeLead[], rows: SavedRow[], over: Partial<ApproveDeps> =
     saveRow: vi.fn(async (_job, leadId, patch) => void saved.set(leadId, patch)),
     testMode: async () => ({ on: false, emails: [], phones: [], hosts: [] }),
     formsReady: () => true,
+    templateOffers: vi.fn(async () => ({ "saved:11111111-2222-3333-4444-555555555555": null }) as Record<string, string | null>),
     ...over,
   };
   return { d, saved };
@@ -234,5 +235,37 @@ describe("the operator's own offer and email on a row (30 Nov 2026)", () => {
     await approvePlan("J1", [pick("A")], d);
     expect((d.startEmails as ReturnType<typeof vi.fn>).mock.calls[0][1].overrides).toEqual({});
     expect("email" in (saved.get("A") ?? {})).toBe(false);
+  });
+});
+
+describe("review fixes (30 Nov 2026)", () => {
+  const general = "saved:11111111-2222-3333-4444-555555555555";
+  const booth = "saved:99999999-2222-3333-4444-555555555555";
+  const templateOffers = vi.fn(async () => ({ [general]: null, [booth]: "booth_build" }) as Record<string, string | null>);
+  const exhibitor = () => deps([lead("A", { signal_type: "exhibitor", call_segment: "exhibitor" })], [row("A", { offer: "booth_build", allowed_offers: ["booth_build"] })], { templateOffers });
+
+  it("an exhibitor is never sent a template that isn't written for its own offer", async () => {
+    const { d, saved } = exhibitor();
+    const r = await approvePlan("J1", [pick("A", { offer: "booth_build", channels: ["email"], emailKey: general })], d);
+    expect(r).toMatchObject({ ok: true });
+    expect((d.startEmails as ReturnType<typeof vi.fn>).mock.calls[0][1].overrides).toEqual({});
+    expect("email" in (saved.get("A") ?? {})).toBe(false);
+  });
+  it("an exhibitor may get a template written for exhibition stands", async () => {
+    const { d } = exhibitor();
+    await approvePlan("J1", [pick("A", { offer: "booth_build", channels: ["email"], emailKey: booth })], d);
+    expect((d.startEmails as ReturnType<typeof vi.fn>).mock.calls[0][1].overrides).toEqual({ A: { key: booth } });
+  });
+  it("a template that no longer exists is ignored (the offer's usual email goes)", async () => {
+    const { d } = deps([lead("A")], [row("A")], { templateOffers: vi.fn(async () => ({})) });
+    await approvePlan("J1", [pick("A", { channels: ["email"], emailKey: general })], d);
+    expect((d.startEmails as ReturnType<typeof vi.fn>).mock.calls[0][1].overrides).toEqual({});
+  });
+  it("an edited email carries the version and the mailbox it was written from", async () => {
+    const { d, saved } = deps([lead("A")], [row("A")]);
+    const email = { subject: "Hello", body: "Words. Best regards, Ethan", key: "service:website_build", sender: "ethan@rp.optiratessolutions.com" };
+    await approvePlan("J1", [pick("A", { channels: ["email", "form"], email })], d);
+    expect((d.startEmails as ReturnType<typeof vi.fn>).mock.calls[0][1].overrides).toEqual({ A: email });
+    expect(saved.get("A")).toMatchObject({ email });
   });
 });

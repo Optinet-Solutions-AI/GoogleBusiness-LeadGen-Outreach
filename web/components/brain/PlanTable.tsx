@@ -19,8 +19,8 @@ import Link from "next/link";
 import { AlertTriangle, ClipboardList, Mail, PhoneCall } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { SERVICES } from "@/lib/email/service-templates";
-import { operatorOffers, type Channel } from "@/lib/brain/rules";
-import { pickOffer, type RowPick } from "@/lib/brain/view";
+import { operatorOffers, templateFits, type Channel } from "@/lib/brain/rules";
+import { pickOffer, tickRow, type RowPick } from "@/lib/brain/view";
 import { EmailWindow } from "./EmailWindow";
 import type { ScoreSummary } from "@/lib/leads/lead-score";
 import { ScoreChip } from "@/components/leads/ScoreChip";
@@ -92,7 +92,7 @@ export function PlanTable({
   onSelectAll?: (on: boolean) => void;
   /** Review step: the job (for the Email window) and the Offer box's saved templates (the same list as Send email). */
   jobId?: string;
-  savedTemplates?: { key: string; label: string }[];
+  savedTemplates?: { key: string; label: string; serviceKey?: string | null }[];
 }) {
   const shown = readOnly && !preview ? rows.filter((r) => r.approved) : rows;
   const ticks = !readOnly && !preview;
@@ -136,14 +136,8 @@ export function PlanTable({
                       checked={on}
                       disabled={!canTick}
                       title={canTick ? "Tick to contact this lead" : "This lead can't be reached, so it can't be ticked"}
-                      onChange={(e) =>
-                        onPick(r.lead_id, {
-                          approved: e.target.checked,
-                          // A skipped lead ticked back in starts with everything it allows.
-                          channels: e.target.checked && !p.channels.length ? r.allowed_channels : p.channels,
-                          offer: p.offer ?? r.allowed_offers[0] ?? null,
-                        })
-                      }
+                      // Keeps the lead's own template and edited email; a skipped lead ticked in starts with everything it allows.
+                      onChange={(e) => onPick(r.lead_id, tickRow(p, r, e.target.checked))}
                     />
                   </td>
                 )}
@@ -158,8 +152,10 @@ export function PlanTable({
                 <td className="px-2 py-2">
                   {(() => {
                     const others = operatorOffers(r.allowed_offers).filter((o) => !r.allowed_offers.includes(o));
-                    const templateLabel = p.emailKey ? savedTemplates.find((t) => t.key === p.emailKey)?.label : null;
-                    if (!ticks || !on || (r.allowed_offers.length < 2 && !others.length && !savedTemplates.length)) {
+                    // A closing business, an exhibitor or a low-rated business only sees templates written for its own offer.
+                    const templates = savedTemplates.filter((t) => templateFits(r.allowed_offers, t.serviceKey));
+                    const templateLabel = p.emailKey ? templates.find((t) => t.key === p.emailKey)?.label : null;
+                    if (!ticks || !on || (r.allowed_offers.length < 2 && !others.length && !templates.length)) {
                       return <span>{templateLabel ?? (offerLabel(p.offer ?? r.offer) || "—")}</span>;
                     }
                     const unusual = !p.emailKey && !!p.offer && !r.allowed_offers.includes(p.offer);
@@ -187,9 +183,9 @@ export function PlanTable({
                               ))}
                             </optgroup>
                           )}
-                          {savedTemplates.length > 0 && (
+                          {templates.length > 0 && (
                             <optgroup label="Saved templates">
-                              {savedTemplates.map((t) => (
+                              {templates.map((t) => (
                                 <option key={t.key} value={t.key}>
                                   {t.label}
                                 </option>
