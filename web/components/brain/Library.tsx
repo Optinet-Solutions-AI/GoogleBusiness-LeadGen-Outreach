@@ -1,7 +1,7 @@
 /**
  * brain/Library.tsx — the side drawer with every Autopilot mission so far (30 Nov 2026; it was the "Logs" fold).
  *
- * Inputs:  open, the missions to list (already filtered: lib/brain/view.ts inLogs), the selected one
+ * Inputs:  open, the missions to list (all of them, stopped and cancelled ones too), the selected one
  * Outputs: onPick(id) (the drawer closes), onClose (Esc, the backdrop, the X)
  * Used by: components/brain/BrainClient.tsx
  *

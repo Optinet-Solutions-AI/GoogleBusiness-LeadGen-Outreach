@@ -97,14 +97,6 @@ export function statusText(job: ViewJob): string {
   return STATUS[job.status];
 }
 
-/** The Logs on the Brain page (27 Nov 2026): a stopped job (it always stops during the search) or one cancelled before
- *  Approve sent nothing, so it isn't shown. A job cancelled after it started sending stays. */
-export function inLogs(job: { status: JobStatus; approved_at?: string | null }): boolean {
-  if (job.status === "failed") return false;
-  if (job.status === "cancelled") return !!job.approved_at;
-  return true;
-}
-
 /** The control a job shows before Approve (27 Nov 2026): Pause while it searches or judges, Resume once paused there.
  *  null = none here (an approved job keeps its own Pause / Resume / Cancel). */
 export function earlyControl(job: { status: JobStatus; approved_at?: string | null; email_campaign_id?: string | null }): "pause" | "resume" | null {

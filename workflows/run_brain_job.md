@@ -112,8 +112,8 @@ Up to 5 files, 4 MB in all.
   OpenAI, ~1¢) and given to the AI with every lead it judges, as data: it can steer which allowed offer and why,
   never add an offer or channel or change the rules. A brief it can't read is skipped with a note; the job goes on.
 - The job shows "Using: list.csv (212 leads, 3 skipped: no business name) · offer.pdf (brief)".
-- Your jobs are under **Logs** in the same box (click to open). A job that stopped during its search, or that was
-  cancelled before Approve, sent nothing and isn't listed.
+- Your jobs are in the **Library** (☰, top right; click one to open it). Since 30 Nov 2026 every job is listed, also
+  one that stopped during its search or was cancelled before Approve: open it to read why it stopped.
 - Missing migration 081 → sending files says to run it (a plain message still works).
 
 ## Send now (29 Nov 2026)

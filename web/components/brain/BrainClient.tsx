@@ -17,7 +17,6 @@ import { useCallback, useState } from "react";
 import { Menu, Plus, Rocket, X } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
 import type { JobStatus } from "@/lib/brain/rules";
-import { inLogs } from "@/lib/brain/view";
 import { InfoTip } from "@/components/ui/InfoTip";
 import { JobView } from "./JobView";
 import { Composer } from "./Composer";
@@ -41,7 +40,9 @@ const TOP_BUTTON = "inline-flex h-8 items-center gap-1.5 rounded-lg border borde
 export function BrainClient({ initialJobs }: { initialJobs: JobListItem[] }) {
   const [jobs, setJobs] = useState<JobListItem[]>(initialJobs);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const library = jobs.filter(inLogs);
+  // Every mission is listed, stopped and cancelled ones too (operator decision, 30 Nov 2026: a stopped mission carries
+  // its reason, and it could not be opened again once the page was left; QA AP22).
+  const library = jobs;
   const [selected, setSelected] = useState<string | null>(initialJobs.find((j) => !["done", "cancelled", "failed"].includes(j.status))?.id ?? null);
   // The message box is the whole page until a mission exists; after that it opens from "+ New mission".
   const [composing, setComposing] = useState(false);

@@ -176,8 +176,8 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    left out (app_settings.test_mode.history, kept by setTestMode). lib/analytics/cost-per-reply{,-load}.ts.
    BRAIN FILES + VOICE (27 Nov 2026, migration 081, spec docs/superpowers/specs/2026-11-27-brain-composer-design.md): the
    Brain's box is a chat-style composer (components/brain/Composer.tsx): + / drag & drop files (≤5, 4 MB), mic = useSpeech
-   (the browser's language, no switch); the jobs sit folded under it as "Logs" (stopped jobs and ones cancelled before
-   Approve are left out: lib/brain/view.ts inLogs). A list (.csv/.xlsx, ≤1,000 rows; lib/brain/attachments.ts rowsFromTable, read-files.ts) → intent work_list:
+   (the browser's language, no switch); the jobs sit folded under it as "Logs" (now the Library; since 30 Nov 2026 it
+   lists every job, stopped and cancelled ones too). A list (.csv/.xlsx, ≤1,000 rows; lib/brain/attachments.ts rowsFromTable, read-files.ts) → intent work_list:
    known / opted-out rows skipped, rows held in brain_jobs.import_rows (never sent to the browser: forBrowser) until
    Start → a batch with scraper 'import' (leads inserted at scraped, resume_from enrich, every row checked, 4 h job,
    ~3.5¢/row). A brief (.pdf/.docx/.txt/.md/image; PDF + image read once by OpenAI readBriefFile) → brain_jobs.brief,

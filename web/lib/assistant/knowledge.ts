@@ -367,7 +367,7 @@ Autopilot (or "the Brain") works, give all of these parts:
   The **mic** button types what you say (Chrome voice typing, in the browser's language); press Send or Enter to send, Shift+Enter for
   a new line. The job shows "Using: …" with what it took from the files. Once a mission exists the box folds away:
   **+ New mission** (top right) opens it again. Your missions are in the **Library** (the ☰ button, top right);
-  missions that stopped or were cancelled before Approve sent nothing and aren't listed.
+  every mission is listed, also one that stopped or was cancelled (open it to read why it stopped).
 - **Set up the mission:** **Leads** (a new search, 1–300) and **Budget** follow each other: the budget can't go
   under the estimate, and a smaller budget lowers the leads to what it is enough for. Three **AI checks** are off
   unless you tick them: check their websites with AI, AI Lookup (emails, phones, owner) and AI analysis of each lead
