@@ -228,7 +228,7 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
             {statusText(job)}
           </span>
         </div>
-        <Stepper step={stepOf(job.status)} working={isWorking(job.status) && !data.progress?.paused} stopped={job.status === "cancelled" || job.status === "failed"} />
+        <Stepper step={stepOf(job.status, { planned: data.rows.length > 0, approved: !!job.approved_at })} working={isWorking(job.status) && !data.progress?.paused} stopped={job.status === "cancelled" || job.status === "failed"} />
         {(job.status !== "asking" || job.attachments?.length) && (
           <p className="text-[12px] text-ink-muted">
             {job.status !== "asking" && spendText(job)}

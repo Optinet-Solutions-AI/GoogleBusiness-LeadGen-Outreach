@@ -178,6 +178,8 @@ export async function runBatch(
       clearInterval(heartbeat);
       await db.from("batches").update({ status: "failed", last_error: String(err).slice(0, 500) }).eq("id", batchId);
       log.error({ batch_id: batchId, err: String(err) }, "orchestrator.resume_failed");
+      // An Autopilot mission waiting on this batch is closed now, with the reason (QA AP13). Never throws.
+      await planJobForBatch(batchId, "failed");
       throw err;
     }
   }
@@ -189,6 +191,9 @@ export async function runBatch(
     clearInterval(heartbeat);
     await db.from("batches").update({ status: "failed", last_error: String(err).slice(0, 500) }).eq("id", batchId);
     log.error({ batch_id: batchId, err: String(err) }, "orchestrator.scrape_failed");
+    // An Autopilot mission waiting on this search is closed now, with the reason: it used to sit on "search paused"
+    // until the automation tick noticed, up to 15 minutes later (QA AP13, 30 Nov 2026). Never throws.
+    await planJobForBatch(batchId, "failed");
     throw err;
   }
   clearInterval(heartbeat);

@@ -190,4 +190,13 @@ Pure rules with tests: `lib/brain/{rules,command,judge,schedule,due,view}.ts`.
 - The plan says "AI wasn't available, so this plan uses the standard rules" → OpenAI key / credit; the plan is still
   usable (the usual offer per lead, every available channel).
 - A job paused with "Budget reached" → Raise budget, then Resume.
+- A mission that ends **Stopped** a minute after Continue, with "The search couldn't run: the Google Maps search
+  service (Apify) refused our key, so it needs a new one" → the Apify token is no longer accepted (30 Nov 2026: every
+  search failed with Apify 401 `user-or-token-not-found`). Make a new token in the Apify console (Settings → API &
+  Integrations), put it in the repo-root `.env` as `APIFY_TOKEN` (and in Vercel), redeploy the Cloud Run job. "…is
+  out of credit" → top up the Apify account. Any other failure says only "The search didn't finish": the raw error
+  is on the batch (`batches.last_error`, shown on the batch page). Wording: `lib/brain/search-stop.ts` (pure).
+  The mission is closed the moment its search fails (`lib/pipeline/orchestrator.ts` calls `planJobForBatch(…,
+  "failed")`); before 30 Nov it sat on "search paused" until the automation tick noticed. Its step row stays on
+  "Find & check" (`lib/brain/view.ts` stepOf).
 - Forms / calls not going out → is "automation-tick" created? Is the job running (not paused)? Inside Mon–Fri 9–17?

@@ -113,6 +113,22 @@ describe("review fixes (27 Nov 2026)", () => {
     expect(brainProgress("searching", null, null, NOW, { missing: true })).toBeNull();
     expect(brainProgress("planning", null, null, NOW, { missing: true })).toBeNull();
   });
+
+  it("a search that failed or was cancelled is never called paused (QA AP13)", () => {
+    for (const batchStatus of ["failed", "cancelled"]) {
+      const p = brainProgress("searching", null, null, NOW, { batchStatus })!;
+      expect(p.line).toBe("the search stopped before it finished");
+      expect(p.paused).toBeUndefined();
+      expect(p.current).toBe("search");
+    }
+  });
+
+  it("a search that just finished is on its way to picking the leads, not paused", () => {
+    const done = progressAt(BATCH_STEPS, "finished", "Finished: 9 leads saved", NOW);
+    const p = brainProgress("searching", done, null, NOW, { batchStatus: "done" })!;
+    expect(p).toMatchObject({ current: "judge", line: "picking the best leads…" });
+    expect(p.paused).toBeUndefined();
+  });
 });
 
 describe("Autopilot names (30 Nov 2026)", () => {

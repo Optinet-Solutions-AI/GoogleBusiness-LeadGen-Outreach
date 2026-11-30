@@ -24,6 +24,7 @@ import { siteLabel } from "./view";
 import { byScoreDesc, type ScoreSummary } from "@/lib/leads/lead-score";
 import { fetchLeadScores } from "@/lib/leads/lead-score-load";
 import { JUDGE_SCHEMA, judgeInput, judgeInstructions, leadFacts, type FactsContext, type JudgeLead } from "./judge";
+import { searchStoppedNotice } from "./search-stop";
 import { JUDGE_USD_PER_LEAD, allowedMoves, canSpend, defaultDecision, validateDecision, type Channel, type Decision, type JobStatus } from "./rules";
 
 const log = getLogger("brain-plan");
@@ -67,6 +68,8 @@ export interface PlanDeps {
   addSpend: (id: string, usd: number) => Promise<number>;
   /** The job (still searching) that started this batch. */
   jobForBatch: (batchId: string) => Promise<BrainJob | null>;
+  /** What the batch recorded when it failed (batches.last_error), for a plain note on the job. */
+  batchError?: (batchId: string) => Promise<string | null>;
   /** The batch's leads, without the ones its filters rejected. */
   loadLeads: (batchId: string) => Promise<JudgeLead[]>;
   batchCity: (batchId: string) => Promise<string | null>;
@@ -153,6 +156,10 @@ const defaultDeps: PlanDeps = {
     const { data, error } = await getDb().from("brain_jobs").select("id").eq("batch_id", batchId).eq("status", "searching").limit(1).maybeSingle();
     if (error || !data) return null;
     return getJob((data as { id: string }).id);
+  },
+  batchError: async (batchId) => {
+    const { data } = await getDb().from("batches").select("last_error").eq("id", batchId).maybeSingle();
+    return (data as { last_error: string | null } | null)?.last_error ?? null;
   },
   loadLeads: loadJobLeads,
   batchCity: async (batchId) => {
@@ -341,7 +348,8 @@ export async function planJobForBatch(batchId: string, status: string, deps: Pla
     if (!job) return;
     if (status === "paused") return;
     if (status !== "done") {
-      await deps.updateJob(job.id, { status: "failed", notice: `The search didn't finish (${status}). Give me the job again, or work the batch as it is.` }, ["searching"]);
+      const why = status === "failed" ? await deps.batchError?.(batchId).catch(() => null) : null;
+      await deps.updateJob(job.id, { status: "failed", notice: searchStoppedNotice(status, why) }, ["searching"]);
       return;
     }
     await buildPlan(job.id, deps);

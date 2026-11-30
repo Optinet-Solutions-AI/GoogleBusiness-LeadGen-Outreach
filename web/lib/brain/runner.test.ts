@@ -170,6 +170,10 @@ describe("runBrainJobs — finishing and repairing", () => {
     await runBrainJobs(NOW, f);
     expect(f.plan).not.toHaveBeenCalled();
     expect(f.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "failed" }), ["searching"]);
+    // The note says why in plain words when the batch recorded it (QA AP13).
+    const w = deps([], {}, { jobs: vi.fn(async (s) => (s.includes("searching") ? [searching] : [])), batchStatus: vi.fn(async () => "failed"), batchError: vi.fn(async () => "Error: apify.run.error 401: user-or-token-not-found") });
+    await runBrainJobs(NOW, w);
+    expect(w.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ notice: expect.stringContaining("refused our key") }), ["searching"]);
   });
 
   it("a planning step that died (30+ minutes) is run again", async () => {

@@ -379,6 +379,14 @@
 }
 
 /* Autopilot motion (30 Nov 2026): step cards rise in, tips pop, the drawer slides. Only when motion is welcome. */
+/* A card that plays (or has played) an entrance animation is its own layer, so an (i) text that hangs below it was
+   painted UNDER the next card and its last lines were hidden (QA AP05, 30 Nov 2026). While a tip is open, its card
+   comes to the front. */
+.ap-rise:has([role="tooltip"]) {
+  position: relative;
+  z-index: 30;
+}
+
 @keyframes ap-rise {
   from { opacity: 0; transform: translateY(8px); }
 }

@@ -161,6 +161,12 @@ describe("planJobForBatch (the hook at the end of a batch run)", () => {
     expect(p.d.updateJob).not.toHaveBeenCalled();
   });
 
+  it("a failed search's note says why in plain words (QA AP13)", async () => {
+    const { d } = deps([lead("A")], { batchError: vi.fn(async () => "Error: apify.run.error 401: user-or-token-not-found") });
+    await planJobForBatch("B1", "failed", d);
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ notice: expect.stringContaining("refused our key") }), ["searching"]);
+  });
+
   it("never throws into the batch run", async () => {
     const { d } = deps([lead("A")], { loadLeads: vi.fn(async () => { throw new Error("db down"); }) });
     await expect(planJobForBatch("B1", "done", d)).resolves.toBeUndefined();

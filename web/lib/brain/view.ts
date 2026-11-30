@@ -29,12 +29,17 @@ export interface ViewRow {
 /** The flow's five steps (30 Nov 2026): one on screen at a time. */
 export const FLOW = ["Describe", "Set up", "Find & check", "Review", "Running"] as const;
 
-/** Which step a job is on (no job yet = Describe). */
-export function stepOf(status: JobStatus | null): number {
+/**
+ * Which step a job is on (no job yet = Describe). A mission that stopped early stays on the step it stopped at
+ * (QA AP13, 30 Nov 2026: a search that failed showed Review and Running as done): a job only ever fails during
+ * its search; a cancelled one stopped at the plan if it had one, and counts as run only once it was approved.
+ */
+export function stepOf(status: JobStatus | null, at: { planned?: boolean; approved?: boolean } = {}): number {
   if (!status) return 0;
   if (status === "asking") return 1;
-  if (status === "searching" || status === "planning") return 2;
+  if (status === "searching" || status === "planning" || status === "failed") return 2;
   if (status === "review") return 3;
+  if (status === "cancelled" && !at.approved) return at.planned ? 3 : 2;
   return 4;
 }
 

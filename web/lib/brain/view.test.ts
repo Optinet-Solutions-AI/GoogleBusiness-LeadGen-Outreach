@@ -130,7 +130,14 @@ describe("the flow's step (30 Nov 2026)", () => {
     expect(stepOf("searching")).toBe(2);
     expect(stepOf("planning")).toBe(2);
     expect(stepOf("review")).toBe(3);
-    for (const s of ["running", "paused", "done", "cancelled", "failed"] as const) expect(stepOf(s)).toBe(4);
+    for (const s of ["running", "paused", "done"] as const) expect(stepOf(s)).toBe(4);
+  });
+  it("a mission that stopped early stays on the step it stopped at (QA AP13: Review and Running were ticked)", () => {
+    expect(stepOf("failed")).toBe(2);
+    expect(stepOf("cancelled")).toBe(2);
+    expect(stepOf("cancelled", { planned: true })).toBe(3);
+    expect(stepOf("cancelled", { planned: true, approved: true })).toBe(4);
+    expect(stepOf("failed", { approved: true })).toBe(2);
   });
 });
 

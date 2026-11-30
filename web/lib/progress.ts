@@ -75,9 +75,12 @@ export function brainProgress(
 ): Progress | null {
   if (opts.missing) return null;
   if (status === "searching") {
-    if (opts.batchStatus && opts.batchStatus !== "running" && opts.batchStatus !== "queued") {
+    if (opts.batchStatus === "paused") {
       return { ...progressAt(BRAIN_STEPS, "search", "search paused: resume it on the batch page", now), paused: true };
     }
+    // The search ended and the mission is about to follow it (QA AP13: a failed search was shown as "paused").
+    if (opts.batchStatus === "done") return progressAt(BRAIN_STEPS, "judge", "picking the best leads…", now);
+    if (opts.batchStatus === "failed" || opts.batchStatus === "cancelled") return progressAt(BRAIN_STEPS, "search", "the search stopped before it finished", now);
     if (!batch) return progressAt(BRAIN_STEPS, "search", "starting up…", now);
     // The batch's "save" step is part of checking for the Brain; its "finished" means judging is next.
     const current = batch.current === "save" ? "check" : batch.current === "finished" ? "judge" : batch.current;
