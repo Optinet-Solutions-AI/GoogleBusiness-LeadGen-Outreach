@@ -5,14 +5,14 @@
  * side as progress, like Explee"): each batch / Autopilot mission at work with its steps, live line and clock; ones
  * waiting for you (paused, plan ready); ones that just finished, for 10 minutes.
  *
- * Inputs:  the items from useRunning (lib/running/running.ts decides what shows); folded + onFold (remembered by SideNav)
+ * Inputs:  the items from useRunning (lib/running/running.ts decides what shows); the minimize button (RunningShell)
  * Outputs: a small card with a link per item; nothing at all when nothing is running
- * Used by: components/SideNav.tsx
+ * Used by: components/running/RunningShell.tsx
  *
  * Dumb.
  */
 import Link from "next/link";
-import { Check, ChevronDown, CircleAlert, Hand, Loader2, Pause } from "lucide-react";
+import { Check, CircleAlert, Hand, Loader2, Pause } from "lucide-react";
 import { ProgressSteps } from "@/components/ProgressSteps";
 import type { RunningItem, RunningState } from "@/lib/running/running";
 
@@ -71,7 +71,7 @@ function Item({ item }: { item: RunningItem }) {
   );
 }
 
-export function RunningPanel({ items, folded, onFold }: { items: RunningItem[]; folded: boolean; onFold: (folded: boolean) => void }) {
+export function RunningPanel({ items, minimizeButton }: { items: RunningItem[]; minimizeButton?: React.ReactNode }) {
   if (!items.length) return null;
   const working = items.filter((i) => i.state === "working").length;
   const waiting = items.some((i) => i.state === "paused" || i.state === "ready");
@@ -79,30 +79,21 @@ export function RunningPanel({ items, folded, onFold }: { items: RunningItem[]; 
   const more = items.length - SHOWN;
   return (
     <section aria-label="Running now" className="rounded-lg border border-action/30 bg-surface px-3 py-2.5">
-      <button
-        type="button"
-        onClick={() => onFold(!folded)}
-        aria-expanded={!folded}
-        className="flex w-full items-center gap-2 text-left"
-      >
+      <div className="flex w-full items-center gap-2">
         {working > 0 ? <Loader2 className="h-3.5 w-3.5 animate-spin text-action" aria-hidden /> : <Check className="h-3.5 w-3.5 text-positive" strokeWidth={2.5} aria-hidden />}
         <span className="flex-1 text-[12px] font-semibold text-ink">{heading}</span>
         <span className="rounded-full bg-surface-alt px-1.5 text-[10.5px] font-bold text-ink-muted mono-num">{items.length}</span>
-        <ChevronDown className={`h-3.5 w-3.5 text-ink-subtle transition-transform ${folded ? "-rotate-90" : ""}`} aria-hidden />
-      </button>
-      {!folded && (
-        <>
-          <ul className="mt-2.5 space-y-3 border-t border-rule pt-2.5">
-            {items.slice(0, SHOWN).map((i) => (
-              <Item key={i.key} item={i} />
-            ))}
-          </ul>
-          {more > 0 && (
-            <Link href="/batches" className="mt-2.5 block text-[11.5px] font-semibold text-action hover:underline">
-              {more} more on Lead Finder
-            </Link>
-          )}
-        </>
+        {minimizeButton}
+      </div>
+      <ul className="mt-2.5 space-y-3 border-t border-rule pt-2.5">
+        {items.slice(0, SHOWN).map((i) => (
+          <Item key={i.key} item={i} />
+        ))}
+      </ul>
+      {more > 0 && (
+        <Link href="/batches" className="mt-2.5 block text-[11.5px] font-semibold text-action hover:underline">
+          {more} more on Lead Finder
+        </Link>
       )}
     </section>
   );

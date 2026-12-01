@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../db", () => ({ getDb: () => ({}) }));
 
 import type { NormalizedLead } from "../services/types";
-import { dedupeByCompany, dedupeByPlace, isWrongCountry, rowFromNormalized, tallyRows, scoreBudget, scoreRow, stillToSave, withoutMissing } from "./stage-1-scrape";
+import { dedupeByCompany, dedupeByPlace, isWrongCountry, rowFromNormalized, tallyRows, scoreBudget, scoreRow, stillToSave, withinTime, withoutMissing } from "./stage-1-scrape";
 
 function lead(over: Partial<NormalizedLead> = {}): NormalizedLead {
   return {
@@ -170,5 +170,24 @@ describe("stillToSave (review fix: the final save never overwrites what the oper
     const c = { business_name: "C" };
     const saved = new WeakSet<object>([a, c]);
     expect(stillToSave([a, b, c], saved)).toEqual([b]);
+  });
+});
+
+describe("withinTime (1 Dec 2026: one business that never answers can't hold the whole search)", () => {
+  it("gives the answer when it comes in time", async () => {
+    await expect(withinTime(Promise.resolve(7), 1000)).resolves.toEqual({ ok: true, value: 7 });
+  });
+  it("gives up after the limit when the work never finishes", async () => {
+    vi.useFakeTimers();
+    try {
+      const r = withinTime(new Promise<number>(() => {}), 5 * 60_000);
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      await expect(r).resolves.toEqual({ ok: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("passes an error on", async () => {
+    await expect(withinTime(Promise.reject(new Error("boom")), 1000)).rejects.toThrow("boom");
   });
 });

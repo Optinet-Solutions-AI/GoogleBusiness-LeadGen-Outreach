@@ -31,3 +31,7 @@
 - **Instant start:** starting a batch or handing one to Autopilot pokes the sidebar to look at once (`pokeRunning`).
 - **Without migration 079:** no steps are shown, only the item and its state.
 - **Without migration 074:** batches only.
+
+## Minimize
+
+The arrow-into-panel button at the top right of "Running now" folds the side to a thin strip (a spinner or tick and the count). Click the strip to open it again. Each browser remembers your choice.

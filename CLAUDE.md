@@ -226,7 +226,7 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    the page (portal), so it works from inside a menu; the top-bar weekly cost
    chip is gone (operator: "not SaaS for now"). On every
    page "Running now" (components/running/RunningPanel.tsx) lists batches / Autopilot missions at work (steps, live
-   line, clock), paused or plan ready (≤1 day), or finished in the last 10 min. GET /api/running (read only) →
+   line, clock), paused or plan ready (≤1 day), or finished in the last 10 min. A minimize button folds it to a thin strip (spinner + count; remembered per browser, RunningShell). GET /api/running (read only) →
    lib/running/running{,-load}.ts (pure: runningItems, foldedGroups); 4 s / 20 s polls, pokeRunning on start.
    ONE FIND-LEADS PLACE (1 Dec 2026, spec docs/superpowers/specs/2026-12-01-batches-autopilot-merge-design.md): Autopilot
    left the sidebar and lives in Batches. Find leads (NewBatchModal) = three AI checks in one row (manual all ticked,
@@ -273,6 +273,9 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    Least-used mailbox first for batch / Brain emails and Send email (lib/email/mailbox-pick.ts, mailbox-usage.ts).
    AI text always English (reply drafts follow their language). Our own calling hours for live AI calls: Mon–Fri
    CALL_START_HOUR–CALL_END_HOUR (9–17) in the lead's local time (lib/calls/lead-hours.ts); Voizo dials shadow calls 24/7.
+   ONE SLOW BUSINESS (1 Dec 2026): each lead's checks in a search get 5 minutes (stage-1 withinTime /
+   LEAD_ENRICH_TIMEOUT_MS); past that the search moves on and the lead stays "found, not checked" (a hung website had
+   held a whole search until Cloud Run's 30-minute limit). Outscraper is hidden from Find leads and the Lead Finder filter.
    RESULTS FILL IN + DEAD LINKS (27 Nov 2026, from the Explee walkthrough, migration 080): each lead is saved as soon
    as it's checked and the batch page reloads its table every ~10 s while running; the Brain plan saves its decisions
    every 5 leads and shows them (read-only) while judging. During scraping one free request checks the contact page

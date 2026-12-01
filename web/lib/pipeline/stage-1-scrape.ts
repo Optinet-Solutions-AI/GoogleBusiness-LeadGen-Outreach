@@ -68,6 +68,18 @@ import { exhibitorNotice } from "./exhibitor-notice";
 import { env } from "../config";
 
 const ENRICH_CONCURRENCY = 5;
+/** Longest one business may take to be checked (1 Dec 2026: a website that never answered held a whole search until
+ *  Cloud Run's 30-minute limit killed it). Past this the search moves on; that lead stays "found, not checked". */
+const LEAD_ENRICH_TIMEOUT_MS = 5 * 60_000;
+
+/** `work`'s answer, or `{ ok: false }` once `ms` have passed without one. An error is passed on. Pure. */
+export function withinTime<T>(work: Promise<T>, ms: number): Promise<{ ok: true; value: T } | { ok: false }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<{ ok: false }>((resolve) => {
+    timer = setTimeout(() => resolve({ ok: false }), ms);
+  });
+  return Promise.race([work.then((value) => ({ ok: true as const, value })), late]).finally(() => clearTimeout(timer));
+}
 
 const log = getLogger("stage-1");
 
@@ -569,6 +581,7 @@ async function enrichInParallel(
   // An imported list stops starting new rows at its time budget: the run ends "done" with what it checked instead of
   // being killed by Cloud Run mid-way (review I4). The rows not reached stay as imported.
   const stopAt = stopsNewRowsAtBudget(scraper) ? site.until : Infinity;
+  let skipped = 0;
   const workers = Array.from(
     { length: Math.min(ENRICH_CONCURRENCY, queue.length) },
     async () => {
@@ -576,12 +589,25 @@ async function enrichInParallel(
       while (queue.length && !ctl?.stopRequested() && Date.now() < stopAt) {
         const row = queue.shift();
         if (!row) break;
-        await enrichOne(row, scraper, countryCode, ai, site);
-        await scoreRow(row, score);
-        if (onEnriched) await onEnriched(row);
-        done.push(row);
+        // One business that never answers (a hung website, a stuck AI call) must not hold the whole search.
+        const r = await withinTime(
+          enrichOne(row, scraper, countryCode, ai, site).then(() => scoreRow(row, score)),
+          LEAD_ENRICH_TIMEOUT_MS,
+        ).catch((err) => {
+          log.warn({ name: row.business_name, err: String(err).slice(0, 200) }, "stage_1.lead_check_failed");
+          return { ok: false as const };
+        });
+        if (!r.ok) {
+          // Left at "found, not checked" (its early save already happened at stage 'scraped'); Resume / Build covers it.
+          log.warn({ name: row.business_name, minutes: LEAD_ENRICH_TIMEOUT_MS / 60_000 }, "stage_1.lead_check_timed_out");
+          skipped += 1;
+        } else {
+          if (onEnriched) await onEnriched(row);
+          done.push(row);
+        }
         const name = typeof row.business_name === "string" ? row.business_name.slice(0, 60) : "";
-        ctl?.report?.("check", `checking websites and researching contacts… ${done.length} of ${rows.length}${name ? ` (${name})` : ""}`, done.length, rows.length);
+        const n = done.length + skipped;
+        ctl?.report?.("check", `checking websites and researching contacts… ${n} of ${rows.length}${name ? ` (${name})` : ""}`, n, rows.length);
       }
     },
   );
