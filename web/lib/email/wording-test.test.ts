@@ -37,7 +37,12 @@ describe("startTestRefusal", () => {
   it("two saved templates are fine", () => expect(startTestRefusal({ ...ok, a_key: "saved:old2", b_key: "saved:b1" }, [], [...templates, { id: "old2", archived: false }])).toBeNull());
   it("needs a real offer", () => expect(startTestRefusal({ ...ok, service_key: "custom" }, [], templates)).toBe("Pick the offer to test."));
   it("version B must be a saved template", () =>
-    expect(startTestRefusal({ ...ok, b_key: "service:seo" }, [], templates)).toBe("Version B must be a saved template. Write it on this page first."));
+    expect(startTestRefusal({ ...ok, b_key: "service:seo" }, [], templates)).toBe('Version B must be a saved template (or the ready-made "ask first" version). Write it on this page first.'));
+  it("version B may be the ready-made ask-first email of the same website offer (1 Dec 2026)", () => {
+    const web = { service_key: "website_build", a_key: "service:website_build", b_key: "service:website_build:ask" };
+    expect(startTestRefusal(web, [], templates)).toBeNull();
+    expect(startTestRefusal({ ...web, b_key: "service:website_redesign:ask" }, [], templates)).toMatch(/^Version B must be/);
+  });
   it("two different emails", () => expect(startTestRefusal({ ...ok, a_key: "saved:b1" }, [], templates)).toBe("Pick two different emails."));
   it("a saved template that doesn't exist or is archived", () => {
     expect(startTestRefusal({ ...ok, b_key: "saved:gone" }, [], templates)).toBe("That saved template can't be used (it was deleted or archived).");

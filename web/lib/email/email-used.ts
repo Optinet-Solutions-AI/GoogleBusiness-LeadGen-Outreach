@@ -12,7 +12,7 @@
  */
 import "@/lib/server-guard";
 import { getLogger } from "@/lib/logger";
-import { SERVICES } from "@/lib/email/service-templates";
+import { serviceKeyLabel } from "@/lib/email/service-templates";
 import { getTemplate } from "@/lib/email/template-library";
 import { getTest } from "@/lib/email/email-tests";
 import type { EmailUsed } from "./email-results";
@@ -40,9 +40,10 @@ const defaultDeps: UsedDeps = {
 export async function resolveEmailUsed(raw: UsedInput, deps: UsedDeps = defaultDeps): Promise<EmailUsed | null> {
   let used: EmailUsed;
   if (raw.key.startsWith("service:")) {
-    const offer = SERVICES.find((s) => `service:${s.key}` === raw.key);
-    if (!offer) return null;
-    used = { key: raw.key, label: offer.label, edited: raw.edited };
+    // "service:<offer>" or its "ask first" version "service:<offer>:ask" (1 Dec 2026).
+    const label = serviceKeyLabel(raw.key);
+    if (!label) return null;
+    used = { key: raw.key, label, edited: raw.edited };
   } else if (raw.key.startsWith("saved:")) {
     const t = await deps.template(raw.key.slice("saved:".length)).catch((err) => {
       log.warn({ err: String(err) }, "email_used.template_lookup_failed");

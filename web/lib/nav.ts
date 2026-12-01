@@ -10,6 +10,7 @@
  */
 
 import {
+  BellRing,
   Brain,
   FlaskConical,
   LayoutDashboard,
@@ -46,6 +47,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Overview",
     items: [
       { href: "/", label: "Today", icon: LayoutDashboard },
+      // Needs you (1 Dec 2026): everything waiting for a person on one page (said yes, sample opens, forms, follow-ups).
+      { href: "/today", label: "Needs you", icon: BellRing },
       { href: "/analytics", label: "Analytics", icon: LineChart },
       { href: "/revenue", label: "Revenue", icon: Wallet },
       { href: "/status", label: "Status", icon: BarChart3 },

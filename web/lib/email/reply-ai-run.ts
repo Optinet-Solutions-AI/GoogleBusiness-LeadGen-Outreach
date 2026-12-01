@@ -18,7 +18,7 @@ import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
 import { brainJson, BrainError } from "@/lib/services/openai-brain";
 import { resolveSegment, type SegmentLead } from "@/lib/segment";
-import { defaultService, serviceEmail, SERVICES, type ServiceKey } from "@/lib/email/service-templates";
+import { defaultService, readServiceKey, serviceEmail, SERVICES, type ServiceKey } from "@/lib/email/service-templates";
 import { getTestMode, isTesterReply } from "@/lib/test-mode";
 import { actLink, notifyTeam } from "@/lib/alerts/notify";
 import { replyAlertReason, type TeamAlert } from "@/lib/alerts/rules";
@@ -94,7 +94,8 @@ const realDeps: DraftDeps = {
       sender = (acc as { from_name: string | null } | null)?.from_name?.trim() || "";
     }
     const usedKey = ((sent ?? []) as { key: string | null }[])[0]?.key ?? "";
-    const fromUsed = usedKey.startsWith("service:") ? usedKey.slice("service:".length) : "";
+    // "service:<offer>" or its "ask first" version "service:<offer>:ask" (1 Dec 2026).
+    const fromUsed = readServiceKey(usedKey)?.offer ?? "";
     const offerKey: ServiceKey = isServiceKey(fromUsed) ? fromUsed : defaultService(resolveSegment(lead));
     const parts = (lead.address ?? "").split(",").map((s) => s.trim());
     return {
@@ -186,7 +187,7 @@ export async function draftMessage(
   let draft: ReplyDraft | null = null;
   let error = "The AI's answer couldn't be used";
   try {
-    const { data, usd } = await deps.ask<unknown>({ name: "reply_draft", model: env.OPENAI_REPLY_MODEL, instructions: replyInstructions(), input, schema: REPLY_SCHEMA, maxOutputTokens: 900 });
+    const { data, usd } = await deps.ask<unknown>({ name: "reply_draft", model: env.OPENAI_REPLY_MODEL, instructions: replyInstructions({ bookingUrl: env.BOOKING_URL }), input, schema: REPLY_SCHEMA, maxOutputTokens: 900 });
     draft = parseReplyDraft(data, { model: env.OPENAI_REPLY_MODEL, usd, at });
   } catch (err) {
     if (err instanceof BrainError && (err.code === "key_invalid" || err.code === "no_credit" || err.code === "not_configured")) throw err;

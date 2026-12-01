@@ -125,6 +125,15 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    opinion, never a check >90 days old; lib/email/opening-fact.ts, TemplateLead.opening). Send email shows it with a
    switch; batch email / Autopilot / auto contact forms use it too (emailFor). DEFAULT_FOLLOW_UPS = 2 everywhere
    (Send email, batch email, auto-email, Autopilot DEFAULT_SETTINGS).
+   "THEY SAID YES" ALERT + NEEDS YOU (1 Dec 2026, workflows alert_the_team.md / work_the_needs_you_list.md): an
+   Interested / Question reply (reply-ai-run), an AI call ending interested (call-scheduler applyRoute) or a sample-site
+   claim / view → notifyTeam (lib/alerts/notify.ts): Telegram (TELEGRAM_BOT_TOKEN / _CHAT_ID) + team email
+   (TEAM_ALERT_EMAIL, sendEmailOngage directly: never Test-mode redirected, never an outreach email), once per event
+   (outreach_events team_alert, meta.key; views once a day per lead). Red strip on every page (YesWaitingBanner:
+   alerted leads still inbox needs_reply). /today "Needs you" (lib/today/*): said yes, sample opens (72 h), interested
+   calls, Autopilot holds, CAPTCHA forms, follow-ups due, paused mailboxes. Reply drafts ask for a day/time
+   (BOOKING_URL empty; set = offer that link). Wording test version B may be the ready-made "ask first" email
+   (key service:<offer>:ask, New website / Website redesign with a built sample; readServiceKey / serviceKeyLabel).
    lib/campaigns/batch-email{,-plan}.ts, /api/batches/:id/email.
    LEAD SCORE (27 Nov 2026, migration 076, workflow score_leads.md): during scraping, after AI Lookup and the website
    check, OpenAI scores each lead AI Lookup ran on 0–100 (how likely to reply AND buy the offer we'd pitch; Hot 70+ /

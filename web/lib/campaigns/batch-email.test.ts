@@ -223,3 +223,18 @@ describe("an email edited on the Autopilot plan (30 Nov 2026)", () => {
     expect(p.seq_copy_overrides["1"].used?.edited).toBe(true);
   });
 });
+
+describe("emailFor: the ask-first version of a wording test (1 Dec 2026)", () => {
+  const withDemo = { ...LEAD, demo_url: "https://joes.pages.dev" };
+  it("fills the ask-first email and keeps its key, so results count it as version B", () => {
+    const e = emailFor("service:website_build:ask", "website_build", withDemo, { city: null, senderName: "Grace" }, []);
+    expect(e.key).toBe("service:website_build:ask");
+    expect(e.label).toBe("New website (ask first)");
+    expect(e.body).toContain("Want me to send it over?");
+    expect(e.body).not.toContain("https://joes.pages.dev");
+  });
+  it("no sample yet: the usual email under the usual key", () => {
+    const e = emailFor("service:website_build:ask", "website_build", LEAD, { city: null, senderName: "Grace" }, []);
+    expect(e.key).toBe("service:website_build");
+  });
+});

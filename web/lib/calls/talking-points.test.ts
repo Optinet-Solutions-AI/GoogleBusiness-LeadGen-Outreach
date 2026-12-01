@@ -109,3 +109,7 @@ describe("pickTalkingPoints", () => {
     expect(pickTalkingPoints("custom", sent("service:seo"), lead)).toBeNull();
   });
 });
+
+describe("emailOffer: the ask-first version (1 Dec 2026)", () => {
+  it("reads the offer from service:<offer>:ask", () => expect(emailOffer("service:website_build:ask", null)).toBe("website_build"));
+});

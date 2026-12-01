@@ -13,7 +13,7 @@
 import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
-import { SERVICES } from "@/lib/email/service-templates";
+import { serviceKeyLabel } from "@/lib/email/service-templates";
 import { listTemplates } from "@/lib/email/template-library";
 import { loadSends } from "@/lib/email/email-events";
 import { usedOf } from "./email-results";
@@ -60,7 +60,7 @@ export async function startTest(input: { service_key: string; a_key: string; b_k
   const refusal = startTestRefusal(input, tests, templates);
   if (refusal) throw new TestError(refusal);
   const label = (key: string) => {
-    if (key.startsWith("service:")) return `Ready-made: ${SERVICES.find((s) => `service:${s.key}` === key)?.label ?? key}`;
+    if (key.startsWith("service:")) return `Ready-made: ${serviceKeyLabel(key) ?? key}`;
     const t = templates.find((x) => `saved:${x.id}` === key);
     return t ? t.name : "A saved template";
   };

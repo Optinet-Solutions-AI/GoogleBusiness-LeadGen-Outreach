@@ -46,7 +46,10 @@ complaints) · Bounced. Last 30 / 90 days / all time.
 
 Two versions of one offer's email, to see which gets more replies.
 
-1. Write version B as a saved template (New template, set its offer).
+1. Write version B as a saved template (New template, set its offer). For New website / Website redesign, version B
+   can instead be the ready-made **"ask first"** email (`service:<offer>:ask`, 1 Dec 2026): same opening fact, then
+   "I made a sample … Want me to send it over?", no link until they say yes (leads without a built sample get the
+   usual email, outside the test). The competitor review's test: A = ready-made (link first), B = ask first.
 2. Results → **Start a wording test**: pick the offer, version A (the ready-made email or a saved template, i.e. what
    is used now) and version B.
 3. While it runs, Send email for that offer fills **whichever version has fewer sends** (half and half) and says

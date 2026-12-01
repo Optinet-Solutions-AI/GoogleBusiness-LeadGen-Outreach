@@ -10,8 +10,10 @@
  * Version A = the email used now for the offer (its ready-made email, or a saved template); version B = a saved
  * template. While a test runs, Send email for that offer fills whichever version has fewer sends (half and half).
  * The operator ends it and keeps A or B (operator decision, 24 Nov 2026: no automatic winner). Email keys:
- * "service:<offer>" (a ready-made email) or "saved:<template id>". Pure, safe in client components.
+ * "service:<offer>" (a ready-made email), "service:<offer>:ask" (its "ask first" version, New website / Website
+ * redesign, 1 Dec 2026) or "saved:<template id>". Pure, safe in client components.
  */
+import { readServiceKey } from "@/lib/email/service-templates";
 
 export type Variant = "A" | "B";
 
@@ -52,7 +54,11 @@ export function startTestRefusal(
   templates: { id: string; archived: boolean }[],
 ): string | null {
   if (!input.service_key || input.service_key === "custom") return "Pick the offer to test.";
-  if (!input.b_key.startsWith("saved:")) return "Version B must be a saved template. Write it on this page first.";
+  const bReady = readServiceKey(input.b_key);
+  // Version B: a saved template, or the offer's ready-made "ask first" version (1 Dec 2026).
+  if (!input.b_key.startsWith("saved:") && !(bReady?.askFirst && bReady.offer === input.service_key)) {
+    return "Version B must be a saved template (or the ready-made \"ask first\" version). Write it on this page first.";
+  }
   if (input.a_key === input.b_key) return "Pick two different emails.";
   const usable = (key: string) => {
     const id = key.slice("saved:".length);
@@ -61,7 +67,7 @@ export function startTestRefusal(
   for (const key of [input.a_key, input.b_key]) {
     if (key.startsWith("saved:") && !usable(key)) return "That saved template can't be used (it was deleted or archived).";
   }
-  if (input.a_key.startsWith("service:") && input.a_key !== `service:${input.service_key}`) return "Version A's ready-made email is for a different offer.";
+  if (input.a_key.startsWith("service:") && readServiceKey(input.a_key)?.offer !== input.service_key) return "Version A's ready-made email is for a different offer.";
   if (!input.a_key.startsWith("service:") && !input.a_key.startsWith("saved:")) return "Pick version A.";
   if (testForOffer(running, input.service_key)) return "This offer already has a wording test running. End it first.";
   return null;

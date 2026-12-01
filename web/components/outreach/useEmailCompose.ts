@@ -18,7 +18,7 @@ import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
 import { spamCheck } from "@/lib/email/spam-check";
 import { textToHtml } from "@/lib/email/plain-text";
-import { DEFAULT_FOLLOW_UPS, greetingLine, isServiceKey, serviceEmail, swapGreeting, type GreetingStyle, type ServiceKey } from "@/lib/email/service-templates";
+import { askFirstKey, DEFAULT_FOLLOW_UPS, greetingLine, isServiceKey, serviceEmail, swapGreeting, type GreetingStyle, type ServiceKey } from "@/lib/email/service-templates";
 import { openingFact, type LeadFacts, type OpeningFact } from "@/lib/email/opening-fact";
 import { leftoverTokens, renderTemplate, tokenize, usesToken, varsForLead } from "@/lib/email/template-render";
 import { startingEmail, type Variant, type WindowTest } from "@/lib/email/wording-test";
@@ -122,13 +122,17 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
   const [greet, setGreet] = useState<GreetingStyle>("none");
   // The ready-made email opens with one fact we measured (1 Dec 2026); the operator can leave it out.
   const [useFact, setUseFact] = useState(true);
+  // A wording test's "ask first" turn (1 Dec 2026): the sample exists, the link waits for their yes.
+  const [askFirst, setAskFirst] = useState(false);
 
   const senderName = (mailboxes ?? []).find((m) => m.email === from)?.from_name ?? null;
   const startCount = (n: number) => (showFollowUps ? (Math.min(DEFAULT_FOLLOW_UPS, n) as 0 | 1 | 2) : 0);
 
-  function fill(next: ServiceKey, c: ComposeContext, sender: string | null, link: boolean = includeLink, fact: boolean = useFact) {
+  function fill(next: ServiceKey, c: ComposeContext, sender: string | null, link: boolean = includeLink, fact: boolean = useFact, ask: boolean = false) {
+    setAskFirst(ask);
     const t = serviceEmail(next, {
       opening: fact ? factFor(next, c) : null,
+      askFirst: ask,
       businessName: c.businessName,
       ownerName: c.ownerName,
       city: c.city,
@@ -193,6 +197,10 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
     } else if (s.key === `service:${offer}`) {
       fill(offer, c, sender);
       setTest(s.test);
+    } else if (s.key === askFirstKey(offer) && c.demoUrl) {
+      // The test's "ask first" version (only with a sample made; without one it is the usual email, outside the test).
+      fill(offer, c, sender, includeLink, useFact, true);
+      setTest(s.test);
     } else {
       // The template a test or a winner names was archived: the ready-made email, outside any test.
       fill(offer, c, sender);
@@ -204,7 +212,7 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
   function refill(c: ComposeContext, sender: string | null, link: boolean, fact: boolean = useFact) {
     const t = savedId ? saved.find((x) => x.id === savedId) : undefined;
     if (t) fillSaved(t, c, sender, link);
-    else fill(service, c, sender, link, fact);
+    else fill(service, c, sender, link, fact, askFirst);
   }
 
   /** AI rewrite (same offer, facts, links). `subjectOnly` = a fresh subject line, the text stays (Meny, 25 Nov 2026). */
@@ -383,8 +391,9 @@ ${preview.slice(0, 900)}`)) return;
   const opening: OpeningFact | null = !savedTpl && ctx ? factFor(service, ctx) : null;
 
   /** Which email this is, sent with the email for the Templates page's Results (the server adds the name). */
+  const askOn = !savedId && askFirst && includeLink && !!ctx?.demoUrl;
   const used = {
-    key: savedId ? `saved:${savedId}` : `service:${service}`,
+    key: savedId ? `saved:${savedId}` : askOn ? askFirstKey(service) : `service:${service}`,
     edited,
     ...(test ? { testId: test.id, variant: test.variant } : {}),
   };

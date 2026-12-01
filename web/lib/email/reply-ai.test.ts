@@ -132,3 +132,18 @@ describe("English summaries (29 Nov 2026)", () => {
   it("the summary is English; the draft follows their language", () =>
     expect(replyInstructions()).toContain("Write the summary in English; write the draft in the language of their reply."));
 });
+
+describe("asking for a time (1 Dec 2026, competitor review item 4)", () => {
+  it("no booking link: ask which day and time suits and the best number, never invent a slot", () => {
+    const t = replyInstructions();
+    expect(t).toContain("ask which day and time this week suits them for a 10-minute call, and the best number");
+    expect(t).toContain("Never propose a specific date or time yourself.");
+    expect(t).not.toContain("http");
+  });
+  it("with a booking link: offer it exactly", () => {
+    expect(replyInstructions({ bookingUrl: " https://cal.example.com/rateup " })).toContain("offer this link exactly as written: https://cal.example.com/rateup");
+  });
+  it("a question is answered first, then a short call is offered", () => {
+    expect(replyInstructions()).toContain("question: answer ONLY from OFFER FACTS and OUR LAST EMAIL, then offer a short call");
+  });
+});

@@ -31,6 +31,10 @@ one, reaches out (email sequence, AI phone calls), and tracks every deal to "won
 Overview
 - [Today](/) — home. The "Needs you" card lists what waits on a person: replies, leads missing an email, meetings,
   running batches. Every card is clickable.
+- [Needs you](/today) — everything waiting for a person on one page, most urgent first: businesses that said yes
+  (replied Interested / Question, ended an AI call interested, or pressed "Yes, I want it" on their sample site),
+  owners looking at their sample site right now, interested calls to ring back, Autopilot leads held, contact forms
+  to send by hand (CAPTCHA), follow-up dates due, paused mailboxes. Each line opens where you act.
 - [Analytics](/analytics) — funnel, conversion rates, cost per finished lead.
 - [Revenue](/revenue) — setup fees and monthly hosting from won clients.
 - [Status](/status) — plain-English activity summary for a week, month or year.
@@ -194,7 +198,13 @@ Resources (bottom of the sidebar): [User manual](/manual).
   never sends anything. Interested and Question replies are at the top; there's a filter by label. **Redraft** asks
   for a new draft (once a minute); **Draft with AI** does it for an older reply. "Asked to stop" unsubscribes the
   lead at once; "Not now" sets a follow-up in 30 days. The "Sync replies" button reads replies but the drafts come
-  a few minutes later.
+  a few minutes later. For Interested and Question replies the draft proposes a 10-minute call and asks which day
+  and time suits and the best number (no booking link yet; it never invents a time).
+- **"They said yes" alert** (since 1 Dec 2026): an Interested or Question reply, an AI call that ends interested, or
+  an owner pressing "Yes, I want it" on their sample site sends the team a **Telegram** message and a **team email**
+  at once (the email includes the drafted answer), once per event; in Test mode it says [TEST]. A **red strip on every
+  page** counts the businesses still waiting for an answer and how long the oldest has waited; it goes away when you
+  answer or close them in the Inbox. Telegram and the team email work once the developer has set them up.
 - **Mailbox auto-pause**: every 15 minutes the app checks each sending mailbox's last 7 days. With 2 or more spam
   complaints, or at least 20 emails with 5% or more hard bounces (and at least 2), it **pauses that mailbox** and a
   yellow strip on every page says which one and why. Its emails wait (new ones use the other mailboxes; follow-ups
@@ -441,7 +451,9 @@ When asked how batches run or email by themselves, give all four parts below: th
   Emails sent before 24 Nov 2026 show as "Before tracking". With under about 50 sends the rate swings a lot.
 - **Wording test**: compare two versions of one offer's email. Write version B as a saved template first (New
   template, set its offer), then Results → **Start a wording test**, pick the offer, version A (what you use now) and
-  version B. While it runs, Send email for that offer fills A or B taking turns and says which; you can still edit.
+  version B. For **New website** and **Website redesign** version B can also be the ready-made **"ask first"** email:
+  it says a sample was made and asks "Want me to send it over?", and the link follows their yes (only for leads with a
+  sample built; others get the usual email). While it runs, Send email for that offer fills A or B taking turns and says which; you can still edit.
   When each version has 30 sends, compare and press **Keep A** or **Keep B**. If you keep a saved template, Send
   email starts that offer with it from then on. One test per offer at a time. If the page says it needs database
   update 066, tell the developer.

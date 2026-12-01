@@ -14,7 +14,7 @@ import { FlaskConical, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
-import { SERVICES } from "@/lib/email/service-templates";
+import { ASK_FIRST_OFFERS, askFirstKey, SERVICES } from "@/lib/email/service-templates";
 import { ENOUGH_SENDS, type Variant, type WordingTest } from "@/lib/email/wording-test";
 import type { ResultRow } from "@/lib/email/email-results";
 
@@ -189,9 +189,13 @@ export function EmailResults() {
                   </select>
                 </label>
                 <label className="block text-[11px] font-semibold text-ink-muted">
-                  Version B (a saved template)
+                  Version B (a saved template, or the ready-made &ldquo;ask first&rdquo;)
                   <select className={INPUT} value={form.b_key} onChange={(e) => setForm({ ...form, b_key: e.target.value })}>
                     <option value="">Pick a saved template…</option>
+                    {/* The ready-made "ask first" version (1 Dec 2026): no link until they say yes. */}
+                    {(ASK_FIRST_OFFERS as readonly string[]).includes(form.service_key) && form.a_key !== askFirstKey(form.service_key) && (
+                      <option value={askFirstKey(form.service_key)}>Ready-made, ask first: {offerLabel(form.service_key)} (no link until they say yes)</option>
+                    )}
                     {offerSaved
                       .filter((s) => `saved:${s.id}` !== form.a_key)
                       .map((s) => (

@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { SERVICES, serviceEmail, defaultService, replySubject, isServiceKey, greetingLine, swapGreeting, followUpSubject, type ServiceKey } from "./service-templates";
+import { SERVICES, serviceEmail, defaultService, replySubject, isServiceKey, greetingLine, swapGreeting, followUpSubject, askFirstKey, readServiceKey, serviceKeyLabel, type ServiceKey } from "./service-templates";
 import { spamCheck } from "./spam-check";
 import { textToHtml } from "./plain-text";
 
@@ -193,5 +193,46 @@ describe("the opening fact (1 Dec 2026)", () => {
     const op = { kind: "not_secure" as const, text: `noticed browsers mark it as "Not secure"`, label: "", checkedAt: at };
     const e = serviceEmail("website_redesign", { ...LEAD, opening: op });
     expect(spamCheck(e.subject, textToHtml(e.body)).level).toBe("low");
+  });
+});
+
+describe("ask first (1 Dec 2026, competitor review item 6)", () => {
+  const demo = "https://joes.pages.dev";
+  it("with a sample made: no link, it asks whether to send it; the fact stays", () => {
+    const op = { kind: "google_reviews" as const, text: "52 reviews on Google (4.8★)", label: "", checkedAt: null };
+    const e = serviceEmail("website_build", { ...LEAD, demoUrl: demo, opening: op, askFirst: true });
+    expect(e.body).toContain("52 reviews on Google (4.8★), but I couldn't find a website for you.");
+    expect(e.body).toContain("Want me to send it over?");
+    expect([e.body, ...e.followUps].join("\n")).not.toContain(demo);
+  });
+  it("redesign asks too, and its follow-up offers the link instead of sending it", () => {
+    const e = serviceEmail("website_redesign", { ...LEAD, demoUrl: demo, askFirst: true });
+    expect(e.body).toContain("Want me to send it over so you can compare?");
+    expect([e.body, ...e.followUps].join("\n")).not.toContain(demo);
+    expect(e.followUps[0]).toContain("Shall I send you the link");
+  });
+  it("without a sample, or for other offers, ask first changes nothing", () => {
+    expect(serviceEmail("website_build", { ...LEAD, askFirst: true })).toEqual(serviceEmail("website_build", LEAD));
+    expect(serviceEmail("seo", { ...LEAD, demoUrl: demo, askFirst: true })).toEqual(serviceEmail("seo", { ...LEAD, demoUrl: demo }));
+  });
+  it("keys and labels", () => {
+    expect(askFirstKey("website_build")).toBe("service:website_build:ask");
+    expect(readServiceKey("service:website_build:ask")).toEqual({ offer: "website_build", askFirst: true });
+    expect(readServiceKey("service:seo")).toEqual({ offer: "seo", askFirst: false });
+    expect(readServiceKey("service:seo:ask")).toBeNull();
+    expect(readServiceKey("saved:x")).toBeNull();
+    expect(serviceKeyLabel("service:website_redesign:ask")).toBe("Website redesign (ask first)");
+    expect(serviceKeyLabel("service:website_build")).toBe("New website");
+  });
+  it("passes the spam check", () => {
+    const e = serviceEmail("website_build", { ...LEAD, demoUrl: demo, askFirst: true });
+    expect(spamCheck(e.subject, textToHtml(e.body)).level).toBe("low");
+  });
+});
+
+describe("ask first: later follow-ups fit a sample that exists", () => {
+  it("never says a sample still has to be made", () => {
+    const e = serviceEmail("website_build", { ...LEAD, demoUrl: "https://joes.pages.dev", askFirst: true });
+    expect(e.followUps.join("\n")).not.toMatch(/takes me a day or two|happy to make you a sample/);
   });
 });

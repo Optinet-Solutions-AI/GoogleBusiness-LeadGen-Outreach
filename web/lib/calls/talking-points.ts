@@ -10,7 +10,7 @@
  * never read aloud, put in the agent's own words. Prose, not bullets (Voizo's advice). The email the lead got is used
  * when it was for the same offer; otherwise that offer's ready-made email. Greeting, sign-off and links are dropped.
  */
-import { isServiceKey, serviceEmail, type ServiceKey, type TemplateLead } from "@/lib/email/service-templates";
+import { isServiceKey, readServiceKey, serviceEmail, type ServiceKey, type TemplateLead } from "@/lib/email/service-templates";
 
 /** Voizo's limit: a longer value is refused (400 variable_too_long), never cut. */
 export const TALKING_POINTS_MAX = 500;
@@ -47,7 +47,8 @@ export function serviceOffer(offer: string | null | undefined): ServiceKey | nul
 /** The offer an email was for, from its email_used key; unknown → null. */
 export function emailOffer(usedKey: string | null | undefined, templateOffer: string | null | undefined): ServiceKey | null {
   if (!usedKey) return null;
-  if (usedKey.startsWith("service:")) return serviceOffer(usedKey.slice("service:".length));
+  // "service:<offer>" or its "ask first" version "service:<offer>:ask" (1 Dec 2026).
+  if (usedKey.startsWith("service:")) return serviceOffer(readServiceKey(usedKey)?.offer ?? usedKey.slice("service:".length));
   if (usedKey.startsWith("saved:")) return serviceOffer(templateOffer);
   return null;
 }

@@ -89,6 +89,38 @@ export interface TemplateLead {
    * The follow-ups never repeat it.
    */
   opening?: OpeningFact | null;
+  /**
+   * "Ask first" version (1 Dec 2026, competitor review item 6, a wording test against today's "link first"): when a
+   * sample site exists, the email says one was made and asks whether to send it; the link follows their yes. Only New
+   * website / Website redesign; ignored without a demo.
+   */
+  askFirst?: boolean;
+}
+
+/** Offers with a second ready-made version, "ask first" (key "service:<offer>:ask"). */
+export const ASK_FIRST_OFFERS: readonly ServiceKey[] = ["website_build", "website_redesign"];
+
+export function askFirstKey(offer: string): string {
+  return `service:${offer}:ask`;
+}
+
+/** "service:<offer>" or "service:<offer>:ask" → the offer and its version; null for anything else. */
+export function readServiceKey(key: string): { offer: ServiceKey; askFirst: boolean } | null {
+  if (!key.startsWith("service:")) return null;
+  const rest = key.slice("service:".length);
+  const ask = rest.endsWith(":ask");
+  const offer = ask ? rest.slice(0, -":ask".length) : rest;
+  if (!isServiceKey(offer)) return null;
+  if (ask && !ASK_FIRST_OFFERS.includes(offer)) return null;
+  return { offer, askFirst: ask };
+}
+
+/** A ready-made email's name for lists and results ("New website", "New website (ask first)"); null if unknown. */
+export function serviceKeyLabel(key: string): string | null {
+  const k = readServiceKey(key);
+  if (!k) return null;
+  const label = SERVICES.find((s) => s.key === k.offer)?.label ?? k.offer;
+  return k.askFirst ? `${label} (ask first)` : label;
 }
 
 export type GreetingStyle = "none" | "business" | "contact";
@@ -172,6 +204,35 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
   const fact = l.opening ?? null;
   const reviews = fact?.kind === "google_reviews" ? fact.text : null;
   const siteFact = fact && fact.kind !== "google_reviews" ? fact.text : null;
+  const buildOpen = reviews
+    ? `I came across ${biz} on Google${inCity(l)}: ${reviews}, but I couldn't find a website for you. Most people look a business up online before they call, so a simple site can bring in work you're missing today.`
+    : `I came across ${biz} on Google${inCity(l)} and couldn't find a website for you. Most people look a business up online before they call, so a simple site can bring in work you're missing today.`;
+  const redesignOpen = siteFact
+    ? `I had a look at the ${biz} website and ${siteFact}. Most visitors arrive on a phone, and a faster, cleaner site usually turns more of them into calls.`
+    : `I had a look at the ${biz} website. I think it could be working harder for you: most visitors arrive on a phone, and a faster, cleaner site usually turns more of them into calls.`;
+
+  // "Ask first" (wording test, 1 Dec 2026): the sample exists but the link waits for their yes.
+  if (l.askFirst && demo && (key === "website_build" || key === "website_redesign")) {
+    const redo = key === "website_redesign";
+    // Its 2nd / 3rd follow-ups are the link-first ones (neither carries the link; both fit a sample that exists).
+    const plain = serviceEmail(key, { ...l, askFirst: false });
+    return {
+      subject: plain.subject,
+      body: join(
+        hi,
+        redo ? redesignOpen : buildOpen,
+        redo
+          ? `I went ahead and made a sample of a refreshed version of the ${biz} site, on us. Want me to send it over so you can compare?`
+          : `I went ahead and made a sample of what a website for ${biz} could look like, on us, with nothing to sign. Want me to send it over?`,
+        bye,
+      ),
+      followUps: [
+        join(hi, `Just checking you saw my note: the sample ${redo ? "refreshed site" : "website"} for ${biz} is ready. Shall I send you the link?`, bye),
+        plain.followUps[1],
+        plain.followUps[2],
+      ],
+    };
+  }
 
   switch (key) {
     case "website_build":
@@ -179,9 +240,7 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
         subject: `A website for ${biz}`,
         body: join(
           hi,
-          reviews
-            ? `I came across ${biz} on Google${inCity(l)}: ${reviews}, but I couldn't find a website for you. Most people look a business up online before they call, so a simple site can bring in work you're missing today.`
-            : `I came across ${biz} on Google${inCity(l)} and couldn't find a website for you. Most people look a business up online before they call, so a simple site can bring in work you're missing today.`,
+          buildOpen,
           demo
             ? `I went ahead and made a sample so you can see what it could look like:\n${demo}\n\nIt's on us, with nothing to sign.`
             : "I build clean, fast websites for local businesses, and I'm happy to make you a sample first, on us, so you can see it before deciding anything.",
@@ -217,9 +276,7 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
         subject: `Your website, ${biz}`,
         body: join(
           hi,
-          siteFact
-            ? `I had a look at the ${biz} website and ${siteFact}. Most visitors arrive on a phone, and a faster, cleaner site usually turns more of them into calls.`
-            : `I had a look at the ${biz} website. I think it could be working harder for you: most visitors arrive on a phone, and a faster, cleaner site usually turns more of them into calls.`,
+          redesignOpen,
           demo
             ? `I made a sample of a refreshed version so you can compare:\n${demo}`
             : "I rebuild websites for local businesses so they look modern, load fast and make it easy to call or book. I'm happy to make you a sample of a refreshed version first, on us.",

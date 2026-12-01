@@ -16,7 +16,7 @@
  */
 import { isNoCallCountry } from "@/lib/leads/contact-readiness";
 import { resolveSegment } from "@/lib/segment";
-import { defaultService, followUpSubject, serviceEmail, SERVICES, type ServiceKey } from "@/lib/email/service-templates";
+import { askFirstKey, defaultService, followUpSubject, readServiceKey, serviceEmail, serviceKeyLabel, SERVICES, type ServiceKey } from "@/lib/email/service-templates";
 import { leftoverTokens, renderTemplate, usesToken, varsForLead } from "@/lib/email/template-render";
 import { armKey, nextVariant, type Variant } from "@/lib/email/wording-test";
 import type { EmailUsed } from "@/lib/email/email-results";
@@ -214,10 +214,14 @@ export function emailFor(
     }
   }
   // The ready-made email opens with one fact we measured, when there is one (1 Dec 2026). Saved templates don't.
-  const e = serviceEmail(offer, { ...d, opening: openingFact(offer, factsFromLead(l)) });
+  // A wording test's "ask first" turn ("service:<offer>:ask") keeps its key; any other key falls back to the offer's.
+  const ready = readServiceKey(key);
+  const askFirst = !!ready?.askFirst && ready.offer === offer && !!(l.demo_url ?? "").trim();
+  const e = serviceEmail(offer, { ...d, opening: openingFact(offer, factsFromLead(l)), askFirst });
+  const finalKey = askFirst ? askFirstKey(offer) : `service:${offer}`;
   return {
-    key: `service:${offer}`,
-    label: SERVICES.find((s) => s.key === offer)?.label ?? offer,
+    key: finalKey,
+    label: serviceKeyLabel(finalKey) ?? SERVICES.find((s) => s.key === offer)?.label ?? offer,
     subject: e.subject,
     body: e.body,
     followUps: e.followUps.map((body) => ({ subject: followUpSubject("", e.subject), body })),

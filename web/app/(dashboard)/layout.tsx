@@ -13,6 +13,7 @@ import { ConnectSupabaseBanner } from "@/components/ConnectSupabaseBanner";
 import { OpenAiBanner } from "@/components/OpenAiBanner";
 import { TestModeBanner } from "@/components/TestModeBanner";
 import { MailboxPausedBanner } from "@/components/MailboxPausedBanner";
+import { YesWaitingBanner } from "@/components/YesWaitingBanner";
 import { Toaster } from "@/components/ui/Toaster";
 import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
 import { AssistantWidget } from "@/components/assistant/AssistantWidget";
@@ -50,6 +51,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <ConnectSupabaseBanner />
           {/* Test mode (075): QA always sees that nothing reaches a real business. */}
           <TestModeBanner />
+          {/* A business that said yes and waits for an answer (1 Dec 2026). */}
+          <YesWaitingBanner />
           <MailboxPausedBanner />
           <OpenAiBanner />
           <main className="min-w-0 px-6 lg:px-10 py-8 overflow-x-clip">{children}</main>

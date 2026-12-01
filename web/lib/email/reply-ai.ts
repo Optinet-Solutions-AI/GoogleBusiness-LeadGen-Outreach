@@ -53,14 +53,25 @@ export const REPLY_SCHEMA = {
   },
 } as const;
 
-export function replyInstructions(): string {
+/**
+ * The draft's instructions. `bookingUrl` (env BOOKING_URL, empty since the operator chose "no booking link yet" on
+ * 1 Dec 2026): with one, interested / question drafts offer it; without, they ask which day and time suits for a
+ * 10-minute call and the best number, so a yes costs one more reply, not three (competitor review item 4).
+ */
+export function replyInstructions(o: { bookingUrl?: string } = {}): string {
+  const link = (o.bookingUrl ?? "").trim();
+  const nextStep = link
+    ? `To book, offer this link exactly as written: ${link} (and say they can also just reply with a day and time).`
+    : "To book, ask which day and time this week suits them for a 10-minute call, and the best number to reach them on. Never propose a specific date or time yourself.";
   return [
     "You help a small agency answer a reply to its cold email. You sort the reply and write a draft answer that a person will check before sending.",
     "Write the summary in English; write the draft in the language of their reply.",
     "Categories: interested (wants to talk / see more / asks how to start), question (asks something before deciding), not_now (maybe later, busy), wrong_person (not their area, points to someone else), not_interested (a clear no), stop (asks to be removed or not contacted again), other.",
     "summary: one short line saying what they said.",
     "body: the answer, in the same language as their reply. Short, friendly, plain text, no subject line.",
-    "interested: thank them and propose a short call; ask for a good time. question: answer ONLY from OFFER FACTS and OUR LAST EMAIL. not_now: polite, offer to follow up later. wrong_person: thank them and ask who the right person is (or thank them for the introduction). not_interested: a short polite close. stop: body must be empty.",
+    "interested: thank them and propose a short call. question: answer ONLY from OFFER FACTS and OUR LAST EMAIL, then offer a short call to go through the rest.",
+    nextStep,
+    "not_now: polite, offer to follow up later. wrong_person: thank them and ask who the right person is (or thank them for the introduction). not_interested: a short polite close. stop: body must be empty.",
     "Only state facts found in OFFER FACTS or OUR LAST EMAIL. For anything else (prices, discounts, dates, guarantees, features, availability) write: I'll check and get back to you. Never invent names, numbers or facts about their business.",
     "End the body exactly with: Best regards,\\n{sender} (use the SENDER given).",
     "referral: when they point to another person, their name and email if given; otherwise null.",
