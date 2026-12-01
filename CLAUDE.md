@@ -154,6 +154,13 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    token SITE_BEACON_SECRET). Leads with a website check under 90 days get <slug>.pages.dev/compare (their site beside
    ours + measured problems only; website_review.compare_url), linked by the redesign follow-up. Existing samples:
    scripts/republish-samples.ts or MODE=republish-samples (copy the live site + redeploy, no Gemini).
+   AUTOPILOT SAMPLES + GAPS (1 Dec 2026, migration 084, workflow run_brain_job.md): Approve holds New website / Website
+   redesign leads with email or form (brain_job_leads.sample_state waiting→building→built|failed|skipped), builds their
+   sample site on Cloud Run (MODE=brain STEP=samples + 2 per automation tick, lib/brain/samples{,-run}.ts), then sends
+   with the link (addToBatchEmail); failed = HELD (sample_note) until Try again / Send without a sample, listed on Needs
+   you. Gap missions (lib/brain/gaps.ts, settings.gap): No website + good reviews (10+ at 4.0★), Old website + busy
+   (20+), Good website + no booking, Low rating (<4.0★, 10+); website gaps lock the AI website check. Plan rows: reason
+   labels + steps strip (view.ts). /brain?job=<id> opens a mission. Without 084 Autopilot sends as before.
    lib/campaigns/batch-email{,-plan}.ts, /api/batches/:id/email.
    LEAD SCORE (27 Nov 2026, migration 076, workflow score_leads.md): during scraping, after AI Lookup and the website
    check, OpenAI scores each lead AI Lookup ran on 0–100 (how likely to reply AND buy the offer we'd pitch; Hot 70+ /
@@ -577,7 +584,8 @@ Authoritative SQL: `db/schema.sql`. Summary:
 | `lifecycle_stage` / `inbox_status` | text | suppression (`unsubscribed`/`dnc`) + inbox triage |
 | `created_at` / `updated_at` | timestamptz | |
 
-> Authoritative + complete column list: `db/schema.sql` (migrations through **082**).
+> Authoritative + complete column list: `db/schema.sql` (migrations through **084**; 083 unused).
+> AUTOPILOT SAMPLES (084, 1 Dec 2026): `brain_job_leads.sample_state` ('waiting'|'building'|'built'|'failed'|'skipped'), `.sample_note`, `.sample_at`. Code tolerates them missing.
 > AUTOPILOT ROW EMAIL (082, 30 Nov 2026): `brain_job_leads.email` (jsonb `{key, subject, body}`: the lead's own saved template / edited wording from the plan, so its contact form says the same). Code tolerates it missing.
 > BRAIN FILES (081, 27 Nov 2026): `brain_jobs.brief` (text), `.attachments` (jsonb, what each file gave), `.import_rows` (jsonb, an attached list until Start / Cancel); batches scraper adds `import`. Only sending files needs it.
 > LINK CHECKS (080, 27 Nov 2026): `leads.link_checks` (jsonb, the contact page's check). Code tolerates it missing.
@@ -812,7 +820,7 @@ This project is tracked in an external Project Management System (PMS). **Keep i
 | Cloud Run job (any mode) | `npm run run:job` with `MODE=batch\|build\|regenerate\|screenshot\|sequence\|call\|brand-brain\|creative\|content-plan\|reel\|ad-pull\|contact-form` (+ LEAD_ID/BATCH_ID/CLIENT_ID/CREATIVE_ID/PLAN_ID/REEL_ID/PULL_ID) |
 | Deploy the Cloud Run job | `bash scripts/deploy-cloud-run-job.sh` (builds image from local source) |
 | Run tests | `npm test` (vitest) |
-| Apply DB migration | run the SQL in Supabase SQL editor (or `psql`); latest = `082` |
+| Apply DB migration | run the SQL in Supabase SQL editor (or `psql`); latest = `084` |
 | Production deploy | push `main` → Vercel auto-deploys (build first) |
 
 ---

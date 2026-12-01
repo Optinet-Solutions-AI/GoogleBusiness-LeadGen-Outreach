@@ -35,7 +35,7 @@ export async function loadToday(now: Date = new Date()): Promise<{ sections: Tod
   const endOfToday = new Date(now);
   endOfToday.setUTCHours(23, 59, 59, 999);
 
-  const [waiting, samples, calls, forms, followUps, mailboxes] = await Promise.all([
+  const [waiting, samples, calls, forms, followUps, mailboxes, held] = await Promise.all([
     part("waiting", () => loadWaiting(now), { count: 0, oldestAt: null, leadIds: [], since: {}, why: {} }),
     part("samples", async () => {
       const { data, error } = await db
@@ -88,6 +88,23 @@ export async function loadToday(now: Date = new Date()): Promise<{ sections: Tod
       );
     }, []),
     part("mailboxes", () => loadAutoPaused(), [] as { email: string; reason: string }[]),
+    // Autopilot leads held because their sample site failed (migration 084; missing = left out).
+    part("held", async () => {
+      const { data, error } = await db
+        .from("brain_job_leads")
+        .select("lead_id,job_id,sample_note,brain_jobs!inner(status)")
+        .eq("sample_state", "failed")
+        .eq("approved", true)
+        .is("outcome", null)
+        .in("brain_jobs.status", ["running", "paused"])
+        .limit(200);
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as unknown as { lead_id: string; job_id: string; sample_note: string | null }[]).map((r) => ({
+        leadId: r.lead_id,
+        jobId: r.job_id,
+        why: r.sample_note,
+      }));
+    }, [] as { leadId: string; jobId: string; why: string | null }[]),
   ]);
 
   const claimed = new Set(samples.filter((s) => s.kind === "sample_claimed").map((s) => s.lead_id));
@@ -96,7 +113,7 @@ export async function loadToday(now: Date = new Date()): Promise<{ sections: Tod
     if (s.kind === "sample_viewed" && !opens.has(s.lead_id)) opens.set(s.lead_id, { at: s.created_at, seconds: typeof s.meta?.seconds === "number" ? s.meta.seconds : null });
   }
 
-  const ids = new Set<string>([...waiting.leadIds, ...opens.keys(), ...calls.map((c) => c.id), ...forms.map((f) => f.leadId), ...followUps.map((f) => f.id)]);
+  const ids = new Set<string>([...waiting.leadIds, ...opens.keys(), ...calls.map((c) => c.id), ...forms.map((f) => f.leadId), ...followUps.map((f) => f.id), ...held.map((h) => h.leadId)]);
   const names = await part("names", async () => {
     if (!ids.size) return new Map<string, string>();
     const { data, error } = await db.from("leads").select("id,business_name,lifecycle_stage").in("id", [...ids].slice(0, 1000));
@@ -138,7 +155,7 @@ export async function loadToday(now: Date = new Date()): Promise<{ sections: Tod
     })),
     sampleOpens: [...opens].filter(([id]) => known(id)).map(([id, o]) => ({ leadId: id, business: name(id), at: o.at, seconds: o.seconds, claimed: claimed.has(id) })),
     callBacks: calls.filter((c) => known(c.id)).map((c) => ({ leadId: c.id, business: name(c.id), at: c.updated_at, quote: quotes.get(c.id) ?? null })),
-    autopilotHeld: [],
+    autopilotHeld: held.filter((h) => known(h.leadId)).map((h) => ({ leadId: h.leadId, business: name(h.leadId), jobId: h.jobId, why: h.why })),
     formsByHand: forms.filter((f) => known(f.leadId)).map((f) => ({ leadId: f.leadId, business: name(f.leadId), at: f.at })),
     followUps: followUps.filter((f) => known(f.id)).map((f) => ({ leadId: f.id, business: name(f.id), due: f.next_follow_up_at })),
     mailboxes: mailboxes.map((m) => ({ email: m.email, reason: m.reason })),

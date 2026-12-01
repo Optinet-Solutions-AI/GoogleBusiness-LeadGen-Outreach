@@ -268,6 +268,12 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
   template's own follow-ups fill in) and editable, from the same mailbox. **Save as template** keeps them too.
   They stop by themselves on a reply, a bounce or an unsubscribe. The lead page's follow-up card
   and **Email selected** stay hidden for now.
+- **Autopilot samples and gap missions**: the "Find by gap" buttons start a mission that keeps only businesses with
+  that gap (no website but good reviews, old website but busy, good website without online booking, low Google
+  rating). Leads offered a new website or a redesign get a sample site built before their first email, which then
+  includes the link. If the build fails, the lead waits for you: press "Try again" or "Send without a sample" on the
+  running mission (it is also listed on Needs you). Each lead shows why it's in the plan and its steps (for example
+  "Email sent", "Call Thu").
 - **Sample sites**: every demo has a bar "This sample was made for {business}. Want it live?" with "Yes, I want it"
   and "Reply by email". When a real person opens their sample (10 seconds or a scroll) or clicks Yes, the team gets an
   alert and the lead's timeline shows it; Yes also puts the lead in Inbox → Needs reply. Your own visits from the
