@@ -168,7 +168,7 @@ export default async function BatchDetailPage({
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <nav className="flex items-center text-[11px] font-mono uppercase tracking-[0.14em] text-ink-subtle mb-2">
-            <Link href="/batches" className="hover:text-ink transition-colors">Batches</Link>
+            <Link href="/batches" className="hover:text-ink transition-colors">Lead Finder</Link>
             <span className="mx-2">/</span>
             <span className="text-ink-muted">{batch.id.slice(0, 8)}</span>
           </nav>
