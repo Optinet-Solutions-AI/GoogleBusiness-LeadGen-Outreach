@@ -198,6 +198,24 @@ describe("emailFor: the opening fact (1 Dec 2026)", () => {
   });
 });
 
+describe("emailFor: the compare page (1 Dec 2026)", () => {
+  const review = { checked_at: new Date().toISOString(), checks: { https: true, mobile_meta: true, load_seconds: 2, copyright_year: 2026, has_booking: true } };
+  it("the redesign follow-up links their site beside our sample once it is published", () => {
+    const l = { ...LEAD, demo_url: "https://joes.pages.dev", website_review: { ...review, compare_url: "https://joes.pages.dev/compare" } };
+    const e = emailFor("service:website_redesign", "website_redesign", l, { city: null, senderName: "Grace" }, []);
+    expect(e.followUps[0].body).toContain("side by side with your current site, so you can compare:\nhttps://joes.pages.dev/compare");
+  });
+  it("no compare page (or no demo): the follow-up still asks", () => {
+    for (const l of [
+      { ...LEAD, demo_url: "https://joes.pages.dev", website_review: review },
+      { ...LEAD, demo_url: null, website_review: { ...review, compare_url: "https://joes.pages.dev/compare" } },
+    ]) {
+      const e = emailFor("service:website_redesign", "website_redesign", l, { city: null, senderName: "Grace" }, []);
+      expect(e.followUps[0].body).toContain("Would it be useful to see it side by side with your current site?");
+    }
+  });
+});
+
 describe("an email edited on the Autopilot plan (30 Nov 2026)", () => {
   const filled = emailFor("service:ai_receptionist", "ai_receptionist", LEAD, { city: null, senderName: "Grace" }, []);
   it("no edit: the email as it was", () => {
