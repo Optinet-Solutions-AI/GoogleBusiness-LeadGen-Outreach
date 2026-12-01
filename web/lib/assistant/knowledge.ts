@@ -268,6 +268,11 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
   template's own follow-ups fill in) and editable, from the same mailbox. **Save as template** keeps them too.
   They stop by themselves on a reply, a bounce or an unsubscribe. The lead page's follow-up card
   and **Email selected** stay hidden for now.
+- **Sample sites**: every demo has a bar "This sample was made for {business}. Want it live?" with "Yes, I want it"
+  and "Reply by email". When a real person opens their sample (10 seconds or a scroll) or clicks Yes, the team gets an
+  alert and the lead's timeline shows it; Yes also puts the lead in Inbox → Needs reply. Your own visits from the
+  app's "Open demo website" links never count. Leads with a website check also get a "Their site beside our sample"
+  page (lead page, Website check box); the Website redesign follow-up links it.
 - **Message on Facebook / Instagram**: when a business has no email and no website of its own but we found its
   Facebook or Instagram page, the lead page (under Contact) and the Leads list (speech-bubble button) show the message
   to paste. Copy it, Open their page, send it yourself, then press Mark as sent. The app never sends it.

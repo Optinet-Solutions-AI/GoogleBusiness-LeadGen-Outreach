@@ -146,6 +146,14 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    questions, 3 openers}; written before the team alert (summary = the quote). Lead page "Call back brief" box ("Write
    the brief", 2-min cooldown, fetches a missing transcript from Voizo) + Call logs viewer + Needs you ring-back lines.
    lib/calls/call-brief{,-run}.ts.
+   SAMPLE SITES (1 Dec 2026, workflow track_sample_sites.md, no migration): every sample gets a bottom bar at deploy
+   (lib/pipeline/sample-publish.ts, lib/sample-site/bar.ts): "Yes, I want it" → POST /api/sites/claim (outreach_events
+   sample_claimed, inbox needs_reply, notifyTeam) + "Reply by email" (seq_sender_email / first mailbox), no price, only
+   on *.pages.dev, never after Improve / handover. Real visits → POST /api/sites/visit (sample_viewed + notifyTeam; 10 s
+   or scroll after input; never webdriver / frames / #rateup-preview browsers / opted-out; 1 per lead per 10 min; HMAC
+   token SITE_BEACON_SECRET). Leads with a website check under 90 days get <slug>.pages.dev/compare (their site beside
+   ours + measured problems only; website_review.compare_url), linked by the redesign follow-up. Existing samples:
+   scripts/republish-samples.ts or MODE=republish-samples (copy the live site + redeploy, no Gemini).
    lib/campaigns/batch-email{,-plan}.ts, /api/batches/:id/email.
    LEAD SCORE (27 Nov 2026, migration 076, workflow score_leads.md): during scraping, after AI Lookup and the website
    check, OpenAI scores each lead AI Lookup ran on 0–100 (how likely to reply AND buy the offer we'd pitch; Hot 70+ /
@@ -310,7 +318,7 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
 
 Each stage is **idempotent** — safe to re-run for any lead; status lives on the lead row.
 
-Long work (scrape, build, screenshot, the sequence tick) runs on the **Cloud Run job** `lead-batch-runner` (`MODE=batch|queue|build|regenerate|improve|screenshot|sequence|call|brand-brain|creative|content-plan|reel|ad-pull|contact-form|website-review|lead-score|automation|brain`), NOT in a Vercel Route Handler (60s cap). Stages 2–6 are **per-lead, operator-triggered** (the Build / Enroll buttons) — only stage-1 auto-runs across a batch. The HTTP `POST /api/batches/:id/run` exists for tiny ad-hoc re-runs, not production.
+Long work (scrape, build, screenshot, the sequence tick) runs on the **Cloud Run job** `lead-batch-runner` (`MODE=batch|queue|build|regenerate|improve|screenshot|sequence|call|brand-brain|creative|content-plan|reel|ad-pull|contact-form|website-review|lead-score|automation|brain|republish-samples`), NOT in a Vercel Route Handler (60s cap). Stages 2–6 are **per-lead, operator-triggered** (the Build / Enroll buttons) — only stage-1 auto-runs across a batch. The HTTP `POST /api/batches/:id/run` exists for tiny ad-hoc re-runs, not production.
 
 ---
 
@@ -502,6 +510,7 @@ This is non-negotiable. The point is: open any file, read 4 lines, know what it 
 | `OPENAI_BRAIN_MODEL` | The Brain's model (default `gpt-5.4-mini`): reads the job typed on `/brain` (Vercel) and judges each lead (Cloud Run), ~1¢ a lead, priced with the `OPENAI_CONTACT_USD_PER_MTOK_*` rates. Uses `OPENAI_API_KEY` | no |
 | `OPENAI_CALL_BRIEF_MODEL` / `CALL_BRIEF_MAX_PER_RUN` | Call back brief: model (default gpt-5.4-mini, priced with `OPENAI_CONTACT_USD_PER_MTOK_*`) / most briefs per call tick (10; 0 = button only). Cloud Run + Vercel | no |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` / `TEAM_ALERT_EMAIL` / `BOOKING_URL` / `MAIL_POSTAL_ADDRESS` | "They said yes" alert channels (empty = off; workflow alert_the_team.md) / a booking page for reply drafts (empty = ask for a time) / our postal address in every cold email's footer. Cloud Run + Vercel | no |
+| `SITE_BEACON_SECRET` | Sample-site token secret, same on Vercel + Cloud Run (empty = derived from the service key) | no |
 | `OPENAI_ASSISTANT_MODEL` | In-app assistant model (default `gpt-5.4-mini`); uses `OPENAI_API_KEY`, which must also be in **Vercel** (empty = panel says "not switched on") | no |
 | `APIFY_ADS_USD_PER_AD` / `ADS_MAX_PER_PULL` | Ad Library: pay-per-result price of the Meta Ad Library actor (0.0058) / most ads per pull (200) | no |
 | `SEC_USER_AGENT` | Declared identity for SEC EDGAR requests (`"Company contact@email"`; default RateUp ops address) | no |
