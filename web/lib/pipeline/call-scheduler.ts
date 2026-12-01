@@ -32,6 +32,7 @@ import { agentNameFor, captureRecording, sweepRecordings } from "../calls/record
 import { dialAgentName } from "../calls/recordings";
 import { defaultVoiceOffer, voiceVariables } from "../calls/voice-test";
 import { offerOfVoizoCampaign, talkingPointsFor, talkingPointsVar } from "../calls/talking-points-load";
+import { actLink, notifyTeam } from "../alerts/notify";
 
 const log = getLogger("call-scheduler");
 
@@ -588,6 +589,21 @@ async function applyRoute(
     kind: route.event,
     meta: { ...evidence, campaign_id: ctx.campaignId, attempt_id: ctx.attemptId },
   });
+  // An owner who ended the AI call interested: tell the team at once (1 Dec 2026). Never throws.
+  if (route.callStatus === "qualified") {
+    const { data: l } = await db.from("leads").select("business_name").eq("id", ctx.leadId).maybeSingle();
+    const secs = typeof evidence.duration_seconds === "number" ? Math.round(evidence.duration_seconds) : null;
+    await notifyTeam({
+      reason: "call_interested",
+      leadId: ctx.leadId,
+      business: (l as { business_name: string } | null)?.business_name ?? "A business",
+      summary: `Ended the AI call interested${secs ? ` after ${secs < 90 ? `${secs} seconds` : `${Math.round(secs / 60)} minutes`}` : ""}. The recording is in Call logs.`,
+      draft: null,
+      link: actLink(ctx.leadId, "lead"),
+      test: (await getTestMode().catch(() => ({ on: true }))).on,
+      sourceId: ctx.attemptId,
+    });
+  }
 }
 
 /** The greeting name saved on this queue entry, or null. Tolerates migration 059 not being applied. */

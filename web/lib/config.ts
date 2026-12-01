@@ -255,6 +255,17 @@ const Schema = z.object({
   HUNTER_MAX_CALLS_PER_HOUR: z.coerce.number().default(20),
   SMTP_PROBE_HELO: z.string().default("rateupdigital.com"),
   SMTP_PROBE_FROM: z.string().default("verify@rateupdigital.com"),
+
+  // "They said yes" team alert (1 Dec 2026, workflow alert_the_team.md). Each channel is off while its value is empty.
+  //   TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID — a bot made with @BotFather, added to the team group (chat id of that group).
+  //   TEAM_ALERT_EMAIL                      — the team inbox the alert email goes to (sent through Ongage from a
+  //                                           connected mailbox; never redirected by Test mode: it goes to us).
+  TELEGRAM_BOT_TOKEN: z.string().default(""),
+  TELEGRAM_CHAT_ID: z.string().default(""),
+  TEAM_ALERT_EMAIL: z.string().default(""),
+  //   BOOKING_URL — a calendar booking page (Calendly or similar). Empty (the operator's choice on 1 Dec 2026: no link
+  //                 yet) = AI reply drafts ask for a time in words instead.
+  BOOKING_URL: z.string().default(""),
 });
 
 export const env = Schema.parse(process.env);

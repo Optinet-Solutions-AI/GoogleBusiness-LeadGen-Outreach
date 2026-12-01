@@ -6,7 +6,7 @@
  *          from-name, the offer of our last email (outreach_events email_sent meta.email_used) or the lead's default
  *          offer; OPENAI_REPLY_MODEL through lib/services/openai-brain.ts brainJson
  * Outputs: draftMessage (one reply: email_messages ai_* columns + the lead's reply_category / inbox_status /
- *          follow-up; "stop" = the existing opt-out path) · draftPending (the inbox tick's pass over pending replies:
+ *          follow-up; "stop" = the existing opt-out path; Interested / Question = a team alert, lib/alerts) · draftPending (the inbox tick's pass over pending replies:
  *          capped, time-budgeted, 3 tries each) · redraftLatest (the Inbox's Redraft, 60 s apart)
  * Used by: lib/pipeline/inbox-sync.ts (Cloud Run MODE=inbox), app/api/leads/[id]/reply-draft/route.ts
  *
@@ -20,6 +20,8 @@ import { brainJson, BrainError } from "@/lib/services/openai-brain";
 import { resolveSegment, type SegmentLead } from "@/lib/segment";
 import { defaultService, serviceEmail, SERVICES, type ServiceKey } from "@/lib/email/service-templates";
 import { getTestMode, isTesterReply } from "@/lib/test-mode";
+import { actLink, notifyTeam } from "@/lib/alerts/notify";
+import { replyAlertReason, type TeamAlert } from "@/lib/alerts/rules";
 import { categoryEffects, parseReplyDraft, REPLY_SCHEMA, replyInput, replyInstructions, trimQuoted, type ReplyDraft } from "./reply-ai";
 
 const log = getLogger("reply-ai");
@@ -57,6 +59,8 @@ export interface DraftDeps {
   save(messageId: string, patch: Record<string, unknown>): Promise<void>;
   applyLead(leadId: string, effects: LeadEffects, draft: ReplyDraft): Promise<void>;
   now(): Date;
+  /** Tell the team an Interested / Question reply came in (lib/alerts/notify.ts, 1 Dec 2026); absent = no alert. */
+  alert?(a: TeamAlert): Promise<unknown>;
 }
 
 const isServiceKey = (k: string): k is ServiceKey => SERVICES.some((s) => s.key === k);
@@ -154,9 +158,10 @@ const realDeps: DraftDeps = {
     }
   },
   now: () => new Date(),
+  alert: (a) => notifyTeam(a),
 };
 
-/** Sort and draft one reply. Never sends anything. */
+/** Sort and draft one reply. Never sends anything to the business (the team may get an alert). */
 export async function draftMessage(
   messageId: string,
   deps: DraftDeps = realDeps,
@@ -222,6 +227,20 @@ export async function draftMessage(
     ai_attempts: ctx.attempts + 1,
   });
   log.info({ message_id: messageId, lead_id: ctx.leadId, category: draft.category, usd: draft.usd }, "reply_ai.drafted");
+  // "They said yes": tell the team at once (Telegram + team email), once per reply (1 Dec 2026).
+  const reason = replyAlertReason(draft.category, { redraft: opts.redraft, isLatest: ctx.isLatest, optedOut });
+  if (reason && deps.alert) {
+    await deps.alert({
+      reason,
+      leadId: ctx.leadId,
+      business: ctx.lead.business_name,
+      summary: draft.summary,
+      draft: draft.body,
+      link: actLink(ctx.leadId, "inbox"),
+      test: !!ctx.testSender,
+      sourceId: messageId,
+    });
+  }
   return { ok: true, draft };
 }
 

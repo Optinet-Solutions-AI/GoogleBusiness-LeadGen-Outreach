@@ -174,3 +174,32 @@ describe("a stop from a test inbox (Test mode redirect, 28 Nov 2026)", () => {
     expect(effects.leadPatch).toMatchObject({ reply_category: "stop" });
   });
 });
+
+describe("the team alert (1 Dec 2026)", () => {
+  const yes = { category: "interested", summary: "Wants a price", body: "Hi Joe,\n\nThanks!\n\nBest regards,\nGrace", referral: null };
+  it("an Interested reply alerts the team with the summary, the draft and the Inbox link", async () => {
+    const alert = vi.fn(async () => {});
+    const { d } = deps(yes, { alert });
+    await draftMessage("M1", d);
+    expect(alert).toHaveBeenCalledWith(expect.objectContaining({ reason: "reply_interested", leadId: "L1", business: "Joe's Plumbing", summary: "Wants a price", sourceId: "M1", test: false }));
+    expect((alert.mock.calls[0] as unknown as [{ link: string }])[0].link).toMatch(/\/inbox\/L1$/);
+  });
+  it("a Question reply alerts too; a not-interested reply doesn't", async () => {
+    const q = vi.fn(async () => {});
+    await draftMessage("M1", deps({ ...yes, category: "question" }, { alert: q }).d);
+    expect(q).toHaveBeenCalledWith(expect.objectContaining({ reason: "reply_question" }));
+    const no = vi.fn(async () => {});
+    await draftMessage("M1", deps({ ...yes, category: "not_interested" }, { alert: no }).d);
+    expect(no).not.toHaveBeenCalled();
+  });
+  it("a Redraft never alerts again", async () => {
+    const alert = vi.fn(async () => {});
+    await draftMessage("M1", deps(yes, { alert }).d, { redraft: true });
+    expect(alert).not.toHaveBeenCalled();
+  });
+  it("a tester's reply alerts marked as a test", async () => {
+    const alert = vi.fn(async () => {});
+    await draftMessage("M1", deps(yes, { alert, load: async () => ctx({ testSender: true }) }).d);
+    expect(alert).toHaveBeenCalledWith(expect.objectContaining({ test: true }));
+  });
+});
