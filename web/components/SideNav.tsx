@@ -4,13 +4,13 @@
  * SideNav.tsx — fixed 224px left rail.
  *
  * Inputs:  NAV_GROUPS (from lib/nav) + current route (usePathname); what's running (useRunning → GET /api/running);
- *          the groups folded by hand (this browser's localStorage); the guided tour's state
+ *          the guided tour's state; `testMode` = the Test mode switch (server-read, passed in by the layout)
  * Outputs: white sidebar, 1px right rule. On top, "Running now" (components/running/RunningPanel) while a batch /
- *          Autopilot mission works, waits for you or just finished. Nav is split into labelled GROUPS (Overview /
- *          Pipeline / Clients / Outreach) that fold open and shut (1 Dec 2026); while something runs, the groups
- *          without the page you're on fold to make room, unless you set them yourself (lib/running/running.ts
- *          foldedGroups). Active item: black left-edge bar + surface-alt fill + black text. A Resources row + a
- *          user/workspace block pin to the bottom.
+ *          Autopilot mission works, waits for you or just finished. Nav is split into labelled SECTIONS (Overview /
+ *          Pipeline / Clients / Outreach), ONE open at a time (1 Dec 2026, operator): the section of the page you're
+ *          on opens, opening another closes it, clicking the open one closes it (lib/running/running.ts foldedGroups).
+ *          Active item: black left-edge bar + surface-alt fill + black text. At the bottom: the Test mode switch,
+ *          Resources, the user block.
  * Used by: (dashboard)/layout.tsx
  *
  * High-contrast monochrome: the only "accent" is ink (black) on the active item.
@@ -21,15 +21,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Settings, HelpCircle, BookOpen, Code2, Compass, ChevronDown } from "lucide-react";
 import { NAV_GROUPS } from "@/lib/nav";
-import { foldedGroups } from "@/lib/running/running";
+import { foldedGroups, type GroupPick } from "@/lib/running/running";
 import { startTour, subscribe as subscribeTour, getState as getTourState } from "@/components/onboarding/tour-store";
 import { InboxUnreadBadge } from "@/components/inbox/InboxUnreadBadge";
 import { RunningPanel } from "@/components/running/RunningPanel";
 import { useRunning } from "@/components/running/useRunning";
 
-// This browser's choices (folded groups, the Running now card folded). Storage can be missing or blocked: then
-// nothing is remembered and the sidebar still works.
-const FOLD_KEY = "nav:folded";
+// This browser's choice for the Running now card (folded or not). Storage can be missing or blocked: then nothing is
+// remembered and the sidebar still works.
 const RUNNING_FOLD_KEY = "nav:running-folded";
 
 function readJson<T>(key: string, fallback: T): T {
@@ -73,7 +72,7 @@ const RESOURCE_ANCHORS = [
   },
 ];
 
-export function SideNav() {
+export function SideNav({ testMode }: { testMode?: React.ReactNode }) {
   const pathname = usePathname();
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname?.startsWith(href);
@@ -81,25 +80,17 @@ export function SideNav() {
   const { items: running } = useRunning();
   const touring = useSyncExternalStore(subscribeTour, getTourState, getTourState).active;
   // Read after the first paint (never on the server), so the page and the browser start the same.
-  const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [runningFolded, setRunningFolded] = useState(false);
   useEffect(() => {
-    setSaved(readJson<Record<string, boolean>>(FOLD_KEY, {}));
     setRunningFolded(readJson<boolean>(RUNNING_FOLD_KEY, false));
   }, []);
 
-  const busy = running.some((i) => i.state === "working" || i.state === "paused" || i.state === "ready");
-  const folded = foldedGroups(GROUP_HREFS, pathname, saved, { running: busy, touring });
-
+  // One section open at a time: the page's own, or the one picked on this page.
+  const [pick, setPick] = useState<GroupPick | null>(null);
+  const folded = foldedGroups(GROUP_HREFS, pathname, pick, { touring });
   const toggle = useCallback(
-    (label: string, nowFolded: boolean) => {
-      setSaved((prev) => {
-        const next = { ...prev, [label]: !nowFolded };
-        writeJson(FOLD_KEY, next);
-        return next;
-      });
-    },
-    [],
+    (label: string, nowFolded: boolean) => setPick({ open: nowFolded ? label : null, path: pathname ?? "" }),
+    [pathname],
   );
   const foldRunning = useCallback((f: boolean) => {
     setRunningFolded(f);
@@ -108,8 +99,10 @@ export function SideNav() {
 
   return (
     <aside className="fixed left-0 top-14 bottom-0 w-56 bg-surface border-r border-rule hidden md:flex flex-col">
-      <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
-        <RunningPanel items={running} folded={runningFolded} onFold={foldRunning} />
+      <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-1.5">
+        <div className="mb-3 empty:hidden">
+          <RunningPanel items={running} folded={runningFolded} onFold={foldRunning} />
+        </div>
         {NAV_GROUPS.map((group) => {
           const shut = folded[group.label];
           const listId = `nav-group-${group.label.toLowerCase()}`;
@@ -120,7 +113,7 @@ export function SideNav() {
               onClick={() => toggle(group.label, shut)}
               aria-expanded={!shut}
               aria-controls={listId}
-              className="flex w-full items-center gap-1.5 rounded px-3 mb-2 text-left text-ink-subtle hover:text-ink"
+              className={`flex w-full items-center gap-1.5 rounded px-3 py-1.5 text-left hover:bg-surface-alt hover:text-ink ${shut ? "text-ink-subtle" : "text-ink"}`}
             >
               <span className="eyebrow flex-1 text-inherit">{group.label}</span>
               {shut && group.items.some((i) => i.href === "/inbox") && <InboxUnreadBadge />}
@@ -131,7 +124,7 @@ export function SideNav() {
               />
             </button>
             {!shut && (
-            <div id={listId} className="space-y-0.5">
+            <div id={listId} className="ap-rise mt-1 mb-3 space-y-0.5">
               {group.items.map(({ href, label, icon: Icon }) => {
                 const active = isActive(href);
                 return (
@@ -168,6 +161,9 @@ export function SideNav() {
           );
         })}
       </nav>
+
+      {/* Test mode switch (moved here from the top of every page, 1 Dec 2026) */}
+      {testMode && <div className="border-t border-rule px-3 py-2.5">{testMode}</div>}
 
       {/* Resources — in-app guides + external links */}
       <div data-tour="resources" className="border-t border-rule px-3 py-2.5">

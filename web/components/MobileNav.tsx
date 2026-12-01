@@ -3,26 +3,32 @@
 /**
  * MobileNav.tsx — hamburger button + slide-in nav drawer for small screens.
  *
- * Inputs:  NAV_GROUPS (lib/nav) + current route (usePathname).
+ * Inputs:  NAV_GROUPS (lib/nav) + current route (usePathname); `testMode` = the Test mode switch (from the layout).
  * Outputs: a Menu button (md:hidden) in the TopBar that opens a left drawer
  *          mirroring the desktop SideNav — nav groups, Resources, and the
  *          "Take the tour" replay. Closes on navigate, backdrop tap, or Esc.
  * Used by: components/TopBar.tsx
  *
  * The desktop SideNav is `hidden md:flex`, so this is the ONLY navigation on
- * mobile. Reuses NAV_GROUPS so the two never drift.
+ * mobile. Reuses NAV_GROUPS so the two never drift; one section open at a time, like the desktop menu
+ * (lib/running/running.ts foldedGroups, 1 Dec 2026).
  */
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, BookOpen, Code2, HelpCircle, Compass } from "lucide-react";
+import { Menu, X, BookOpen, Code2, HelpCircle, Compass, ChevronDown } from "lucide-react";
 import { NAV_GROUPS } from "@/lib/nav";
+import { foldedGroups, type GroupPick } from "@/lib/running/running";
+
+const GROUP_HREFS = NAV_GROUPS.map((g) => ({ label: g.label, hrefs: g.items.map((i) => i.href) }));
 import { startTour } from "@/components/onboarding/tour-store";
 
-export function MobileNav() {
+export function MobileNav({ testMode }: { testMode?: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState<GroupPick | null>(null);
+  const folded = foldedGroups(GROUP_HREFS, pathname, pick, { touring: false });
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname?.startsWith(href);
@@ -96,11 +102,20 @@ export function MobileNav() {
             </button>
           </header>
 
-          <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
+          <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-1.5">
             {NAV_GROUPS.map((group) => (
               <div key={group.label}>
-                <p className="eyebrow px-3 mb-2 text-ink-subtle">{group.label}</p>
-                <div className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => setPick({ open: folded[group.label] ? group.label : null, path: pathname ?? "" })}
+                  aria-expanded={!folded[group.label]}
+                  className={`flex w-full items-center gap-1.5 rounded px-3 py-2 text-left ${folded[group.label] ? "text-ink-subtle" : "text-ink"}`}
+                >
+                  <span className="eyebrow flex-1 text-inherit">{group.label}</span>
+                  <ChevronDown className={`h-4 w-4 transition-transform ${folded[group.label] ? "-rotate-90" : ""}`} strokeWidth={2} aria-hidden />
+                </button>
+                {!folded[group.label] && (
+                <div className="ap-rise mt-1 mb-3 space-y-0.5">
                   {group.items.map(({ href, label, icon: Icon }) => {
                     const active = isActive(href);
                     return (
@@ -130,9 +145,12 @@ export function MobileNav() {
                     );
                   })}
                 </div>
+                )}
               </div>
             ))}
           </nav>
+
+          {testMode && <div className="border-t border-rule px-3 py-2.5 flex-shrink-0">{testMode}</div>}
 
           <div className="border-t border-rule px-3 py-3 flex-shrink-0">
             <Link

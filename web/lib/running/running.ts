@@ -138,24 +138,28 @@ export function runningItems(batches: RunningBatchRow[], missions: RunningMissio
     .map((x) => x.item);
 }
 
+/** The section the person opened (or closed: `open` null) by hand, on the page they were on when they did it. */
+export interface GroupPick {
+  open: string | null;
+  path: string;
+}
+
 /**
- * Which sidebar groups are folded. What the person folded or opened by hand wins. Otherwise everything is open,
- * except while something runs: then the groups without the page you're on fold, to make room for the panel. During
- * the guided tour everything is open (it points at Batches, Leads and Campaigns).
+ * Which sidebar sections are folded: one open at a time (operator, 1 Dec 2026: "expand one section and the others
+ * should be collapsed"). Open = the section picked by hand on this page, else the section holding the page you're on
+ * (a pick lasts until you move to another page). During the guided tour every section is open (it points at Batches,
+ * Leads and Campaigns).
  */
 export function foldedGroups(
   groups: { label: string; hrefs: string[] }[],
   pathname: string | null,
-  saved: Record<string, boolean>,
-  opts: { running: boolean; touring: boolean },
+  pick: GroupPick | null,
+  opts: { touring: boolean },
 ): Record<string, boolean> {
   const path = pathname ?? "";
-  const holds = (hrefs: string[]) => hrefs.some((h) => (h === "/" ? path === "/" : path === h || path.startsWith(`${h}/`) || path.startsWith(`${h}?`)));
+  const holds = (hrefs: string[]) => hrefs.some((h) => (h === "/" ? path === "/" : path === h || path.startsWith(`${h}/`)));
+  const open = pick && pick.path === path ? pick.open : (groups.find((g) => holds(g.hrefs))?.label ?? null);
   const out: Record<string, boolean> = {};
-  for (const g of groups) {
-    if (opts.touring) out[g.label] = false;
-    else if (typeof saved[g.label] === "boolean") out[g.label] = saved[g.label];
-    else out[g.label] = opts.running && !holds(g.hrefs);
-  }
+  for (const g of groups) out[g.label] = opts.touring ? false : g.label !== open;
   return out;
 }

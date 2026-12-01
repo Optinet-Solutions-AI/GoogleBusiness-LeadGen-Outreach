@@ -166,11 +166,13 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    gap buttons under "Ready-made missions"). Find leads (NewBatchModal) = four screens, Source → Search → AI & next
    step → Start (lib/find-leads/steps.ts, pure), sliding animations (globals.css fl-*, `backwards` fill only); a click
    outside / Esc asks "Close Find leads?" once anything was picked, typed or read (wouldLoseWork); X / Cancel close.
-   RUNNING NOW SIDEBAR (1 Dec 2026, workflow watch_running_work.md): the sidebar's groups fold (remembered per browser);
-   on every page "Running now" (components/running/RunningPanel.tsx) lists batches / Autopilot missions at work (steps,
-   live line, clock), paused (≤1 day), plan ready, or finished in the last 10 min; while something works the groups
-   without the current page fold unless set by hand; tour = all open. GET /api/running (read only) →
-   lib/running/running{,-load}.ts (pure rules: runningItems, foldedGroups); 4 s / 20 s polls, pokeRunning on start.
+   RUNNING NOW SIDEBAR (1 Dec 2026, workflow watch_running_work.md): sidebar sections are an accordion, ONE open at a
+   time (the current page's; a pick lasts until you move; tour = all open; lib/running/running.ts foldedGroups, the
+   phone menu too); the Test mode switch sits at the bottom of the sidebar / phone menu (TestModeBanner placement
+   "nav", passed in by the layout); the top-bar weekly cost chip is gone (operator: "not SaaS for now"). On every
+   page "Running now" (components/running/RunningPanel.tsx) lists batches / Autopilot missions at work (steps, live
+   line, clock), paused or plan ready (≤1 day), or finished in the last 10 min. GET /api/running (read only) →
+   lib/running/running{,-load}.ts (pure: runningItems, foldedGroups); 4 s / 20 s polls, pokeRunning on start.
    ONE FIND-LEADS PLACE (1 Dec 2026, spec docs/superpowers/specs/2026-12-01-batches-autopilot-merge-design.md): Autopilot
    left the sidebar and lives in Batches. Find leads (NewBatchModal) = three AI checks in one row (manual all ticked,
    Autopilot none unless the gap needs the website check), source "My own list" (draft list mission), and "Then: I'll

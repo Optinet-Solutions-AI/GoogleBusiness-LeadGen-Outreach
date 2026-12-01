@@ -13,12 +13,15 @@
 - **One entry per mission.** A mission and the batch it searches with appear once, as the mission.
 - **Sending missions are left out.** Missions that are sending run for days. You see them on their batch page and on Needs you.
 
-## Folding
+## One section open at a time
 
-- **Groups:** click a group name to fold it. The browser remembers your choice.
-- **While something works, pauses or waits for you:** groups without the page you're on fold to make room. Groups you set yourself stay as you set them.
-- **Guided tour:** every group is open during it.
-- **Unread replies:** a folded Outreach still shows the Inbox unread count.
+- **On each page:** only the section holding that page is open. Operator, 1 Dec 2026: "expand one section and the others should be collapsed".
+- **Opening another:** click its name and the open one closes. Click the open one to close it as well.
+- **Moving to another page:** that page's section opens again.
+- **Guided tour:** every section is open during it.
+- **Unread replies:** a closed Outreach still shows the Inbox unread count.
+- **Phone menu:** works the same way.
+- **Test mode switch:** at the bottom of the sidebar and of the phone menu.
 
 ## How it works
 

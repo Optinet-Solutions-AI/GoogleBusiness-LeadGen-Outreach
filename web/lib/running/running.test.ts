@@ -148,22 +148,27 @@ describe("foldedGroups", () => {
     { label: "Outreach", hrefs: ["/inbox"] },
   ];
 
-  it("nothing running and nothing saved: every group open", () => {
-    expect(foldedGroups(groups, "/leads", {}, { running: false, touring: false })).toEqual({ Overview: false, Pipeline: false, Outreach: false });
-  });
-
-  it("something running: the groups without the page you're on fold, to make room", () => {
-    expect(foldedGroups(groups, "/leads/abc", {}, { running: true, touring: false })).toEqual({ Overview: true, Pipeline: false, Outreach: true });
+  // One section open at a time (operator, 1 Dec 2026: "expand one section and the others should be collapsed").
+  it("by default only the section of the page you're on is open", () => {
+    expect(foldedGroups(groups, "/leads/abc", null, { touring: false })).toEqual({ Overview: true, Pipeline: false, Outreach: true });
     // Today ("/") is only the active page on "/" itself.
-    expect(foldedGroups(groups, "/", {}, { running: true, touring: false })).toEqual({ Overview: false, Pipeline: true, Outreach: true });
+    expect(foldedGroups(groups, "/", null, { touring: false })).toEqual({ Overview: false, Pipeline: true, Outreach: true });
   });
 
-  it("what the person folded or opened by hand wins, running or not", () => {
-    expect(foldedGroups(groups, "/leads", { Outreach: false, Pipeline: true }, { running: true, touring: false })).toEqual({ Overview: true, Pipeline: true, Outreach: false });
-    expect(foldedGroups(groups, "/leads", { Overview: true }, { running: false, touring: false })).toEqual({ Overview: true, Pipeline: false, Outreach: false });
+  it("a page outside every section (e.g. the manual): all collapsed", () => {
+    expect(foldedGroups(groups, "/manual", null, { touring: false })).toEqual({ Overview: true, Pipeline: true, Outreach: true });
   });
 
-  it("during the guided tour every group is open (the tour points at Batches, Leads and Campaigns)", () => {
-    expect(foldedGroups(groups, "/leads", { Pipeline: true, Outreach: true }, { running: true, touring: true })).toEqual({ Overview: false, Pipeline: false, Outreach: false });
+  it("opening another section closes the rest; closing the open one leaves all collapsed", () => {
+    expect(foldedGroups(groups, "/leads", { open: "Outreach", path: "/leads" }, { touring: false })).toEqual({ Overview: true, Pipeline: true, Outreach: false });
+    expect(foldedGroups(groups, "/leads", { open: null, path: "/leads" }, { touring: false })).toEqual({ Overview: true, Pipeline: true, Outreach: true });
+  });
+
+  it("going to another page opens that page's section again (a pick lasts until you move)", () => {
+    expect(foldedGroups(groups, "/inbox", { open: "Overview", path: "/leads" }, { touring: false })).toEqual({ Overview: true, Pipeline: true, Outreach: false });
+  });
+
+  it("during the guided tour every section is open (the tour points at Batches, Leads and Campaigns)", () => {
+    expect(foldedGroups(groups, "/leads", { open: null, path: "/leads" }, { touring: true })).toEqual({ Overview: false, Pipeline: false, Outreach: false });
   });
 });

@@ -3,7 +3,7 @@
  *
  * Inputs:  the setting as the server read it ({ on, contacts }); POST /api/test-mode { action: "set", on }
  * Outputs: the chip, an (i) with what Test mode does, and a warning window (Proceed / Cancel) before either switch
- * Used by: components/TestModeBanner.tsx (the server wrapper in the dashboard layout)
+ * Used by: components/TestModeBanner.tsx (the server wrapper; the layout hands it to SideNav and the phone menu)
  *
  * Operator decision (30 Nov 2026): a switch in the app with a simple confirm. Dumb: the server saves and reports.
  */
@@ -20,7 +20,8 @@ import { toast } from "@/components/ui/toast-store";
 import { InfoTip } from "@/components/ui/InfoTip";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
-export function TestModeChip({ on: serverOn, contacts }: { on: boolean; contacts: number }) {
+/** `nav` (1 Dec 2026): a full-width row in the side menu (and the phone menu) instead of a chip above every page. */
+export function TestModeChip({ on: serverOn, contacts, placement = "page" }: { on: boolean; contacts: number; placement?: "page" | "nav" }) {
   const router = useRouter();
   // What the switch just saved shows at once; the server's (fresh) read takes over whenever the page loads again.
   const [on, setOn] = useState(serverOn);
@@ -50,16 +51,17 @@ export function TestModeChip({ on: serverOn, contacts }: { on: boolean; contacts
 
   const Icon = on ? FlaskConical : Radio;
   return (
-    <div className="flex justify-end px-6 pt-3 lg:px-10">
+    <div className={placement === "nav" ? "" : "flex justify-end px-6 pt-3 lg:px-10"}>
       <div
         role="status"
         className={cx(
-          "inline-flex items-center gap-2 rounded-full border py-1 pl-2.5 pr-2 text-[12px] font-semibold",
+          "flex items-center gap-2 border text-[12px] font-semibold",
+          placement === "nav" ? "w-full rounded-lg px-3 py-2" : "inline-flex rounded-full py-1 pl-2.5 pr-2",
           on ? "border-action/30 bg-action/10 text-action" : "border-warning/40 bg-warning-soft text-ink",
         )}
       >
         <Icon className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
-        {on ? "Test mode" : "Live"}
+        <span className={placement === "nav" ? "flex-1" : ""}>{on ? "Test mode" : "Live"}</span>
         <button
           type="button"
           role="switch"
