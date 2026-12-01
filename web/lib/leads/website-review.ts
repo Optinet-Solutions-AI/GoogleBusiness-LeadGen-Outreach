@@ -218,7 +218,16 @@ export function bookingFrom(p: { text: string; html: string }): boolean {
 }
 
 /** The few review fields the leads lists read (lib/leads/website-verdicts.ts); score may come back as text. */
-export type VerdictSummary = { verdict: SiteVerdict; score: number | string | null; summary: string | null; pitch_why: string | null };
+export type VerdictSummary = {
+  verdict: SiteVerdict;
+  score: number | string | null;
+  summary: string | null;
+  pitch_why: string | null;
+  /** Online booking on the homepage (the check's own reading); null when unknown. For the lead labels (1 Dec 2026). */
+  has_booking?: boolean | null;
+  /** The check's first finding, in its own words. */
+  reason?: string | null;
+};
 
 const SHORT_LABEL: Record<SiteVerdict, string> = {
   no_website: "No website",

@@ -160,6 +160,13 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    token SITE_BEACON_SECRET). Leads with a website check under 90 days get <slug>.pages.dev/compare (their site beside
    ours + measured problems only; website_review.compare_url), linked by the redesign follow-up. Existing samples:
    scripts/republish-samples.ts or MODE=republish-samples (copy the live site + redeploy, no Gemini).
+   LEAD LABELS (1 Dec 2026, from the competitor review): under each lead's name in Leads and on a search's lead table,
+   a reach chip (Email ready / Email not checked / Contact form / Phone only / Facebook only / No way to reach), a gap
+   chip when the website badge doesn't already say it (No online booking / Low rating 10+ reviews under 4.0★ /
+   Closing down / Exhibitor) and one "why" line ("No website · 52 reviews at 4.8★", "<website check's first finding> ·
+   31 reviews at 4.5★"). Pure lib/leads/lead-tags.ts, components/leads/LeadTags.tsx; the verdict query
+   (lib/leads/website-verdicts.ts) also reads checks.has_booking and reasons[0]. Nothing paid; nothing claimed that
+   wasn't measured (an unchecked website gets no gap).
    BATCHES → "LEAD FINDER" (1 Dec 2026, operator): the menu item and page are "Lead Finder" and one run is "a search"
    in every word people read (nav, pages, buttons, messages, the assistant). URLs (/batches), tables (batches,
    batch_id), code names and MODE=batch are unchanged. Outreach "Campaigns" keeps its name.

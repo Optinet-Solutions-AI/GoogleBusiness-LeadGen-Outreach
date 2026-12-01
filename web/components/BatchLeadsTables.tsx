@@ -10,6 +10,8 @@
  * Used by: app/(dashboard)/batches/[id]/page.tsx
  */
 
+import type { TagLead } from "@/lib/leads/lead-tags";
+import { LeadTags } from "@/components/leads/LeadTags";
 import { useRouter } from "next/navigation";
 import { ScoreChip } from "@/components/leads/ScoreChip";
 import type { ScoreSummary } from "@/lib/leads/lead-score";
@@ -56,6 +58,9 @@ export interface BatchLead extends SignalFields {
   place_id: string | null;
   /** The OpenAI lead score (lib/leads/lead-score-load.ts); absent before migration 076 or when not scored. */
   score_ai?: ScoreSummary | null;
+  /** For the lead labels (components/leads/LeadTags.tsx). */
+  verification_status?: string | null;
+  contact_page_url?: string | null;
 }
 
 const HAS_NO = [
@@ -111,6 +116,7 @@ export function BatchLeadsTable({ leads }: { leads: BatchLead[] }) {
           <div className="mt-1">
             <LeadBadges lead={lead} />
           </div>
+          <LeadTags lead={tagLead(lead)} />
         </>
       ),
     },
@@ -289,4 +295,24 @@ export function RejectedLeadsTable({ leads }: { leads: BatchLead[] }) {
       }}
     />
   );
+}
+
+/** What the lead labels need from a row (lib/leads/lead-tags.ts). */
+function tagLead(l: BatchLead): TagLead {
+  return {
+    rating: l.rating,
+    review_count: l.review_count,
+    email: l.email,
+    verification_status: l.verification_status ?? null,
+    phone: l.phone,
+    website_url: l.website_url,
+    website_kind: l.website_kind,
+    has_website: l.has_website,
+    contact_page_url: l.contact_page_url ?? null,
+    social_page: null,
+    signal_type: (l as { signal_type?: string | null }).signal_type ?? null,
+    verdict: l.website_ai?.verdict ?? null,
+    has_booking: l.website_ai?.has_booking ?? null,
+    site_reason: l.website_ai?.reason ?? null,
+  };
 }

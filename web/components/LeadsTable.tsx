@@ -9,6 +9,8 @@
  * Used by: app/(dashboard)/leads/page.tsx
  */
 
+import type { TagLead } from "@/lib/leads/lead-tags";
+import { LeadTags } from "@/components/leads/LeadTags";
 import { TestTag } from "@/components/batches/TestBatchToggle";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -89,6 +91,11 @@ export interface LeadRow extends SignalFields {
   contact_owner_role: string | null;
   lifecycle_stage: string | null;
   call_status: string | null;
+  /** For the lead labels (components/leads/LeadTags.tsx). */
+  rating?: number | null;
+  review_count?: number | null;
+  has_website?: boolean | null;
+  contact_page_url?: string | null;
 }
 
 export function LeadsTable({
@@ -285,6 +292,7 @@ export function LeadsTable({
           <div className="mt-1">
             <LeadBadges lead={lead} />
           </div>
+          <LeadTags lead={tagLead(lead)} />
         </>
       ),
     },
@@ -534,4 +542,24 @@ export function LeadsTable({
       )}
     </div>
   );
+}
+
+/** What the lead labels need from a row (lib/leads/lead-tags.ts). */
+function tagLead(l: LeadRow): TagLead {
+  return {
+    rating: l.rating ?? null,
+    review_count: l.review_count ?? null,
+    email: l.email,
+    verification_status: l.verification_status,
+    phone: l.phone,
+    website_url: l.website_url,
+    website_kind: l.website_kind,
+    has_website: l.has_website ?? null,
+    contact_page_url: l.contact_page_url ?? null,
+    social_page: l.social_dm?.label ?? null,
+    signal_type: (l as { signal_type?: string | null }).signal_type ?? null,
+    verdict: l.website_ai?.verdict ?? null,
+    has_booking: l.website_ai?.has_booking ?? null,
+    site_reason: l.website_ai?.reason ?? null,
+  };
 }

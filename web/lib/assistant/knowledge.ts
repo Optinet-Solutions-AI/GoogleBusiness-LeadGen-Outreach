@@ -71,7 +71,9 @@ Pipeline
   **Find leads** is four short screens: Source → Search → AI & next step → Start (Back / Next at the bottom, Edit on
   the Start screen jumps back). A click outside or Esc asks "Close Find leads?" once you picked or typed anything;
   X and Cancel close at once.
-- [Leads](/leads) — every lead from every batch in one list. The **Contact** column shows email + its status, phone
+- [Leads](/leads) — under each name: how to reach them (Email ready / Email not checked / Contact form / Phone only /
+  Facebook only / No way to reach), the gap when the website badge doesn't already say it (No online booking, Low
+  rating), and one line on why this lead ("No website · 52 reviews at 4.8★"). Also — every lead from every batch in one list. The **Contact** column shows email + its status, phone
   and the owner. The **Reach out** column has three small buttons per lead: Send email, Call with AI, Research
   business (sparkle). Send email and Call with AI always open a window first; nothing goes out until you confirm there.
   Tick several leads for the bulk bar: **AI Lookup** (up to 25), **Call selected** (up to 25),

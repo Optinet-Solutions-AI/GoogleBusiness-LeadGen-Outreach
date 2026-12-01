@@ -106,7 +106,9 @@ async function getLeads(
             "id,business_name,address,country_code,category,email,stage,demo_url,custom_domain,updated_at,place_id," +
               "website_url,website_kind,business_status,is_service_area_only,is_franchise_flagged,language_code," +
               "category_off_niche,primary_offer,needs_improvement,website_score,verification_status,call_segment," +
-              "seq_status,seq_step,screenshot_url,phone,contact_owner_name,contact_owner_role,lifecycle_stage,call_status" +
+              "seq_status,seq_step,screenshot_url,phone,contact_owner_name,contact_owner_role,lifecycle_stage,call_status," +
+              // For the lead labels (1 Dec 2026): reviews, a website of their own, a contact page.
+              "rating,review_count,has_website,contact_page_url" +
               // The Test label (migration 085), once the column exists.
               (labelled ? ",is_test" : ""),
             { count: "exact" },
