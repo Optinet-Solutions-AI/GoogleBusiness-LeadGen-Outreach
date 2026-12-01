@@ -36,7 +36,7 @@ export function AutoEmailBanner(p: { batchId: string; state: string | null; at: 
         <CalendarClock className="h-4 w-4 text-ink-muted" />
         {p.state === "waiting" && p.at && (
           <span>
-            This batch&rsquo;s emails start by themselves around <span className="font-semibold">{new Date(p.at).toLocaleString()}</span> (10 a day, 2 follow-ups,
+            This search&rsquo;s emails start by themselves around <span className="font-semibold">{new Date(p.at).toLocaleString()}</span> (10 a day, 2 follow-ups,
             EU / UK out; leads with no email get the contact form).
           </span>
         )}

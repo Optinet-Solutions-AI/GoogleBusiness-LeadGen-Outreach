@@ -157,7 +157,7 @@ function BatchEmailModal({ batchId, onClose }: { batchId: string; onClose: () =>
                 )}
                 {plan.running && (
                   <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px]">
-                    This batch is already being emailed (&ldquo;{plan.running}&rdquo;). Pause or finish it on the Campaigns page before starting another.
+                    This search is already being emailed (&ldquo;{plan.running}&rdquo;). Pause or finish it on the Campaigns page before starting another.
                   </div>
                 )}
                 {plan.senders.length === 0 && (
