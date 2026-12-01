@@ -34,7 +34,7 @@ export function TestBatchToggle({ batchId, isTest: serverIsTest }: { batchId: st
     setBusy(false);
     if (!r.success) return void toast.warning(r.error);
     setOn(r.data.is_test);
-    toast.success(r.data.is_test ? "Marked as test: left out of the dashboard numbers." : "No longer a test batch: it counts in the numbers.");
+    toast.success(r.data.is_test ? "Marked as test: left out of the dashboard numbers." : "No longer a test search: it counts in the numbers.");
     router.refresh();
   }
 
@@ -45,7 +45,7 @@ export function TestBatchToggle({ batchId, isTest: serverIsTest }: { batchId: st
       aria-checked={on}
       disabled={busy}
       onClick={() => void flip()}
-      title={on ? "A test batch: shown with a Test label, left out of the dashboard, analytics and revenue numbers. Click to make it a real one." : "Mark this batch as test: it keeps showing in the lists with a Test label, but is left out of every number."}
+      title={on ? "A test search: shown with a Test label, left out of the dashboard, analytics and revenue numbers. Click to make it a real one." : "Mark this search as test: it keeps showing in the lists with a Test label, but is left out of every number."}
       className={cx(
         "inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-60",
         on ? "border-action/40 bg-action/10 text-action" : "border-rule bg-surface text-ink-muted hover:text-ink",

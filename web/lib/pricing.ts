@@ -148,7 +148,7 @@ export function estimate(scraper: Scraper, limit: number, opts: { aiCap?: number
     const cap = OUTSCRAPER_MAX_PER_QUERY;
     if (limit > cap) {
       warnings.push(
-        `limit ${limit} exceeds Outscraper per-query cap (${cap}); split into multiple batches`,
+        `limit ${limit} exceeds Outscraper per-query cap (${cap}); split into multiple searches`,
       );
     }
     eff = Math.min(limit, cap);
@@ -178,7 +178,7 @@ export function estimate(scraper: Scraper, limit: number, opts: { aiCap?: number
   } else if (scraper === "warn") {
     const cap = WARN_MAX_PER_QUERY;
     if (limit > cap) {
-      warnings.push(`limit ${limit} exceeds the WARN per-query cap (${cap}); split into multiple batches`);
+      warnings.push(`limit ${limit} exceeds the WARN per-query cap (${cap}); split into multiple searches`);
     }
     eff = Math.min(limit, cap);
     scrapeLines.push({ item: "WARN Feed (free)", qty: eff, unit_usd: 0, cost_usd: 0 });

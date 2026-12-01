@@ -336,8 +336,8 @@ export const REJECTION_REASON_LABEL: Record<string, string> = {
   no_phone: "No phone number",
   category_mismatch: "Doesn't look like the niche you searched",
   stale_signal: `Closure signal older than ${MAX_SIGNAL_AGE_DAYS} days`,
-  below_min_employees: "Fewer employees affected than the batch minimum",
-  duplicate_company: "Re-notice of a company already in this batch",
-  wrong_country: "Business is in a different country than the batch",
-  wrong_state: "Business is in a different US state than the batch's city",
+  below_min_employees: "Fewer employees affected than the search minimum",
+  duplicate_company: "Re-notice of a company already in this search",
+  wrong_country: "Business is in a different country than the search",
+  wrong_state: "Business is in a different US state than the search's city",
 };

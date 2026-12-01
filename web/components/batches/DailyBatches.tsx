@@ -51,7 +51,7 @@ export function DailyBatches({ bare = false }: { bare?: boolean } = {}) {
     void load();
   }
   async function remove(row: Row) {
-    if (!window.confirm(`Remove ${row.niche} / ${row.city} from Daily batches? Batches it already made stay.`)) return;
+    if (!window.confirm(`Remove ${row.niche} / ${row.city} from Daily searches? Searches it already made stay.`)) return;
     const r = await fetchJson(`/api/batch-schedules/${row.id}`, { method: "DELETE" });
     if (!r.success) return void toast.error(r.error);
     void load();

@@ -349,7 +349,7 @@ export async function buildPlan(jobId: string, deps: PlanDeps = defaultDeps): Pr
     const why = new Map<string, number>();
     for (const r of rows) why.set(r.reason, (why.get(r.reason) ?? 0) + 1);
     const top = [...why.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([reason, n]) => `${n} × ${reason}`);
-    notice = `Nothing to contact in this batch: ${top.join("; ") || "it has no usable leads"}.`;
+    notice = `Nothing to contact in this search: ${top.join("; ") || "it has no usable leads"}.`;
   } else if (aiOff && toJudge.length) notice = NOTICE_AI_OFF;
   else if (budgetHit) notice = NOTICE_BUDGET;
   await deps.updateJob(jobId, { status: "review", notice }, ["planning"]);

@@ -232,7 +232,7 @@ describe("startJob", () => {
   it("refuses a batch that is already being emailed", async () => {
     const d = deps({
       getJob: vi.fn(async () => job({ intent: "work_batch", batch_id: "B1" })),
-      batchBusy: vi.fn(async () => 'This batch is already being emailed ("Batch email · dentists"). Pause or cancel that first.'),
+      batchBusy: vi.fn(async () => 'This search is already being emailed ("Batch email · dentists"). Pause or cancel that first.'),
     });
     const r = await startJob("J1", { settings: DEFAULT_SETTINGS, oidcToken: null }, d);
     expect(r).toMatchObject({ ok: false });
@@ -393,17 +393,17 @@ describe("one-step missions (Batches + Autopilot merged, 1 Dec 2026)", () => {
     const d = deps();
     const r = await createBatchJob("B1", { settings: { ...DEFAULT_SETTINGS, budgetUsd: 20 }, oidcToken: null }, d);
     expect(r).toMatchObject({ ok: true });
-    expect((d.insertJob as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ intent: "work_batch", batch_id: "B1", command: "Work the dentists · Austin, TX batch" });
+    expect((d.insertJob as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ intent: "work_batch", batch_id: "B1", command: "Work the dentists · Austin, TX search" });
     expect(d.startPlan).toHaveBeenCalledOnce();
   });
 
   it("createBatchJob: refused while another mission works it, while it is emailed, or before it is done", async () => {
     const busy = deps({ activeMissionOnBatch: vi.fn(async () => true) });
     expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, busy)).toEqual({ ok: false, message: "Autopilot is already working this batch." });
-    const emailed = deps({ batchBusy: vi.fn(async () => "This batch is already being emailed.") });
-    expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, emailed)).toEqual({ ok: false, message: "This batch is already being emailed." });
+    const emailed = deps({ batchBusy: vi.fn(async () => "This search is already being emailed.") });
+    expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, emailed)).toEqual({ ok: false, message: "This search is already being emailed." });
     const running = deps({ batchById: vi.fn(async () => ({ id: "B1", niche: "dentists", city: "Austin, TX", status: "running", country_code: "us" })) });
-    expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, running)).toEqual({ ok: false, message: "Only a finished batch can be handed to Autopilot." });
+    expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, running)).toEqual({ ok: false, message: "Only a finished search can be handed to Autopilot." });
     for (const d of [busy, emailed, running]) expect(d.insertJob).not.toHaveBeenCalled();
   });
 

@@ -58,7 +58,7 @@ export async function setBatchTest(batchId: string, isTest: boolean): Promise<{ 
   if (!(await testLabelReady())) return { ok: false, status: 503, message: "The Test label needs database update 085. Run db/migrations/085_test_data.sql in Supabase, then try again." };
   const { data, error } = await getDb().from("batches").update({ is_test: isTest }).eq("id", batchId).select("id,is_test").maybeSingle();
   if (error) return { ok: false, status: 502, message: error.message };
-  if (!data) return { ok: false, status: 404, message: "Batch not found" };
+  if (!data) return { ok: false, status: 404, message: "Search not found" };
   log.info({ batch_id: batchId, is_test: isTest }, "test_label.batch_switched");
   return { ok: true, is_test: (data as { is_test: boolean }).is_test };
 }

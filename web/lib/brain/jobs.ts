@@ -200,10 +200,10 @@ const defaultDeps: JobsDeps = {
     const db = getDb();
     const { data: camp } = await db.from("call_campaigns").select("name").eq("batch_id", batchId).eq("channel", "email").in("status", ["active", "paused", "building"]).limit(1);
     const name = ((camp ?? []) as { name: string }[])[0]?.name;
-    if (name) return `This batch is already being emailed ("${name}"). Pause or cancel that on the Campaigns page first.`;
+    if (name) return `This search is already being emailed ("${name}"). Pause or cancel that on the Campaigns page first.`;
     const { data: b } = await db.from("batches").select("auto_email_state").eq("id", batchId).maybeSingle();
     if ((b as { auto_email_state?: string | null } | null)?.auto_email_state === "waiting") {
-      return "This batch is set to email itself automatically. Cancel that on the batch page first.";
+      return "This search is set to email itself automatically. Cancel that on the search page first.";
     }
     return null;
   },
@@ -393,7 +393,7 @@ export async function refineJob(
   if (job.status !== "asking") return { ok: false, message: "This job has already started." };
   if (input.batchId) {
     const batch = (await deps.batches()).find((b) => b.id === input.batchId && b.status === "done");
-    if (!batch) return { ok: false, message: "Pick a finished batch from the list." };
+    if (!batch) return { ok: false, message: "Pick a finished search from the list." };
     if (!(await deps.updateJob(id, { batch_id: batch.id }, ["asking"]))) return { ok: false, message: "This job has already started." };
     return { ok: true, ...(await jobAsk({ ...job, batch_id: batch.id }, deps)) };
   }
@@ -425,7 +425,7 @@ export async function startJob(
   if (!settings.channels.email && !settings.channels.form && !settings.channels.call) return { ok: false, message: "Tick at least one way to contact them." };
 
   if (job.intent === "work_batch") {
-    if (!job.batch_id) return { ok: false, message: "Pick the batch first." };
+    if (!job.batch_id) return { ok: false, message: "Pick the search first." };
     const busy = await deps.batchBusy(job.batch_id);
     if (busy) return { ok: false, message: busy };
     const n = await deps.batchLeadCount(job.batch_id);
@@ -670,7 +670,7 @@ export async function createBatchJob(
   deps: JobsDeps = defaultDeps,
 ): Promise<StartResult> {
   const batch = await deps.batchById(batchId);
-  if (!batch) return { ok: false, message: "Batch not found." };
+  if (!batch) return { ok: false, message: "Search not found." };
   const refusal = handOverRefusal({
     batchStatus: batch.status,
     activeMission: batch.status === "done" ? await deps.activeMissionOnBatch(batchId) : false,
@@ -679,7 +679,7 @@ export async function createBatchJob(
   if (refusal) return { ok: false, message: refusal };
   const ask: Ask = { intent: "work_batch", niche: batch.niche, place: batch.city, countryCode: batch.country_code ?? "us", count: null, batchHint: null, missing: null };
   const job = await deps.insertJob({
-    command: `Work the ${[batch.niche, batch.city].filter(Boolean).join(" · ")} batch`,
+    command: `Work the ${[batch.niche, batch.city].filter(Boolean).join(" · ")} search`,
     intent: "work_batch",
     ask,
     batch_id: batchId,

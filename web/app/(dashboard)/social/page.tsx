@@ -152,7 +152,7 @@ export default async function SocialPage() {
         <EmptyState
           icon={Share2}
           title="No social leads yet"
-          description="Leads scraped with a Facebook/Instagram page (and no website) show up here to DM. Run a batch to pull some in."
+          description="Leads scraped with a Facebook/Instagram page (and no website) show up here to DM. Run a search to pull some in."
         />
       ) : (
         <ul className="bg-surface border border-rule rounded-lg divide-y divide-rule overflow-hidden">

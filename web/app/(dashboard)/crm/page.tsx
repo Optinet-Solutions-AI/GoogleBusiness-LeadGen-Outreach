@@ -72,7 +72,7 @@ export default async function CrmPage({ searchParams }: { searchParams?: { all?:
         }
       />
       {cards.length === 0 && (showAll || notContacted === 0) ? (
-        <EmptyState icon={KanbanSquare} title="No leads yet" description="Run a batch and the leads land here, grouped by stage." />
+        <EmptyState icon={KanbanSquare} title="No leads yet" description="Run a search and the leads land here, grouped by stage." />
       ) : (
         <CrmBoard key={showAll ? "all" : "contacted"} initialCards={cards} crmReady={crmReady} showNotContacted={showAll} notContactedCount={notContacted} />
       )}

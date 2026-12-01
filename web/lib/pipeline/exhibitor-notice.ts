@@ -11,7 +11,7 @@ import type { ExhibitorRunLog } from "../services/exhibitors";
 import type { BatchNotice } from "./ai-notices";
 
 const MAX_LISTED = 8;
-const PASTE = "paste a conference's exhibitor page or ExpoFP floor-plan link in the batch form";
+const PASTE = "paste a conference's exhibitor page or ExpoFP floor-plan link in the search form";
 
 function place(country: string): string {
   const c = country.trim().toLowerCase();

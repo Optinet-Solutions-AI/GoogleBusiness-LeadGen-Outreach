@@ -208,7 +208,7 @@ export default async function HomePage() {
           href="/inbox"
         />
         <MetricCard
-          eyebrow="Active batches"
+          eyebrow="Active searches"
           value={activeBatches}
           caption={activeBatches === 1 ? "running now" : activeBatches > 1 ? "running now" : "none in flight"}
           href="/batches?status=running"

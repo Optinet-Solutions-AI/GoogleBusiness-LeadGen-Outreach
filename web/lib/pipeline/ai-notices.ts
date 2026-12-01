@@ -33,11 +33,11 @@ export function aiNotices(ai: AiRun, cap: number, opts: { unticked?: boolean } =
   // The operator unticked "Run AI Lookup on every lead" in the New batch form.
   if (opts.unticked) {
     return ai.skippedByCap > 0
-      ? [{ level: "info", text: "AI Lookup was unticked for this batch, so leads only got the free website crawl. Press AI Lookup on a lead to run it there." }]
+      ? [{ level: "info", text: "AI Lookup was unticked for this search, so leads only got the free website crawl. Press AI Lookup on a lead to run it there." }]
       : [];
   }
   if (ai.unavailable && ai.unavailable !== "ok") {
-    out.push({ level: "warning", text: `AI research was off for this batch: ${REASON[ai.unavailable]}. Leads were ${CRAWL_ONLY}.` });
+    out.push({ level: "warning", text: `AI research was off for this search: ${REASON[ai.unavailable]}. Leads were ${CRAWL_ONLY}.` });
     return out;
   }
   if (cap <= 0 && ai.skippedByCap > 0) {

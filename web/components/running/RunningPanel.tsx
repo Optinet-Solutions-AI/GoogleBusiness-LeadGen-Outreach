@@ -99,7 +99,7 @@ export function RunningPanel({ items, folded, onFold }: { items: RunningItem[]; 
           </ul>
           {more > 0 && (
             <Link href="/batches" className="mt-2.5 block text-[11.5px] font-semibold text-action hover:underline">
-              {more} more on Batches
+              {more} more on Lead Finder
             </Link>
           )}
         </>

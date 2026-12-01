@@ -16,7 +16,7 @@ export const MAX_TURN_CHARS = 4000;
 export const MAX_HISTORY_TURNS = 10;
 
 export const OFF_TOPIC_REPLY =
-  "I can only help with using the RateUp app — batches, leads, websites, outreach, clients and the other pages here. " +
+  "I can only help with using the RateUp app — searches, leads, websites, outreach, clients and the other pages here. " +
   "Ask me how to do something in the app.";
 
 export type ChatTurn = { role: "user" | "assistant"; text: string };

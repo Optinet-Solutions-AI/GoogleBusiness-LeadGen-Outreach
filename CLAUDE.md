@@ -160,6 +160,9 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    token SITE_BEACON_SECRET). Leads with a website check under 90 days get <slug>.pages.dev/compare (their site beside
    ours + measured problems only; website_review.compare_url), linked by the redesign follow-up. Existing samples:
    scripts/republish-samples.ts or MODE=republish-samples (copy the live site + redeploy, no Gemini).
+   BATCHES → "LEAD FINDER" (1 Dec 2026, operator): the menu item and page are "Lead Finder" and one run is "a search"
+   in every word people read (nav, pages, buttons, messages, the assistant). URLs (/batches), tables (batches,
+   batch_id), code names and MODE=batch are unchanged. Outreach "Campaigns" keeps its name.
    TEST LABEL + CLEAN START (1 Dec 2026, migration 085, workflow use_test_mode.md): before going live every old batch,
    lead, campaign and mission (all test data) was deleted after a full backup (operator: "clean everything");
    clients, templates, mailboxes and settings were kept. batches.is_test / leads.is_test: the database labels a new

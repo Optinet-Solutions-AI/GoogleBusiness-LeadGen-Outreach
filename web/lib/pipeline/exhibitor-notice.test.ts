@@ -15,7 +15,7 @@ describe("exhibitorNotice", () => {
     const n = exhibitorNotice({ ...base, run: { events: [], discovery_usd: 0.02 } });
     expect(n.level).toBe("warning");
     expect(n.text).toBe(
-      "No conferences with an exhibitor list were found for iGaming & betting in Portugal (PT). Try All of Europe or another country, or paste a conference's exhibitor page or ExpoFP floor-plan link in the batch form.",
+      "No conferences with an exhibitor list were found for iGaming & betting in Portugal (PT). Try All of Europe or another country, or paste a conference's exhibitor page or ExpoFP floor-plan link in the search form.",
     );
   });
 
@@ -38,7 +38,7 @@ describe("exhibitorNotice", () => {
     });
     expect(n.level).toBe("warning");
     expect(n.text).toBe(
-      "Conferences checked (4): SiGMA — the site blocks robots, paste its ExpoFP floor-plan link; ICE — no exhibitor list on its pages yet; Expo X — couldn't open its pages; bad — not a valid link. No companies kept. Paste a conference's exhibitor page or ExpoFP floor-plan link in the batch form to try a specific show.",
+      "Conferences checked (4): SiGMA — the site blocks robots, paste its ExpoFP floor-plan link; ICE — no exhibitor list on its pages yet; Expo X — couldn't open its pages; bad — not a valid link. No companies kept. Paste a conference's exhibitor page or ExpoFP floor-plan link in the search form to try a specific show.",
     );
   });
 

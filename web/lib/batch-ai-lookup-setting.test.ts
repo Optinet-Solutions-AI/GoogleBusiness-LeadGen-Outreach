@@ -23,7 +23,7 @@ describe("AI Lookup on every lead (batch setting)", () => {
     const [n] = aiNotices({ ...newAiRun(0), skippedByCap: 5 }, 0, { unticked: true });
     expect(n).toEqual({
       level: "info",
-      text: "AI Lookup was unticked for this batch, so leads only got the free website crawl. Press AI Lookup on a lead to run it there.",
+      text: "AI Lookup was unticked for this search, so leads only got the free website crawl. Press AI Lookup on a lead to run it there.",
     });
   });
 });

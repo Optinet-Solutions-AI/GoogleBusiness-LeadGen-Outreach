@@ -189,7 +189,7 @@ export function BatchesToolbar({
 
       <span className="mx-1 h-5 w-px bg-rule" aria-hidden />
 
-      <IconButton label="Daily batches" active={panel === "daily"} onClick={() => setPanel("daily")}>
+      <IconButton label="Daily searches" active={panel === "daily"} onClick={() => setPanel("daily")}>
         <CalendarClock className="h-4 w-4" strokeWidth={2} />
       </IconButton>
       {stopped.length > 0 && (
@@ -198,7 +198,7 @@ export function BatchesToolbar({
         </IconButton>
       )}
 
-      <SidePanel open={panel === "daily"} title="Daily batches" onClose={() => setPanel(null)}>
+      <SidePanel open={panel === "daily"} title="Daily searches" onClose={() => setPanel(null)}>
         <DailyBatches bare />
       </SidePanel>
       <SidePanel open={panel === "stopped"} title="Missions that stopped before finding anyone" onClose={() => setPanel(null)}>

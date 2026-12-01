@@ -191,11 +191,11 @@ export default async function BatchesPage({ searchParams }: PageProps) {
   return (
     <>
       <PageHeader
-        title="Batches"
+        title="Lead Finder"
         subtitle={
           <>
             <span className="mono-num text-ink font-semibold">{total}</span>{" "}
-            {total === 1 ? "batch" : "batches"}
+            {total === 1 ? "search" : "searches"}
             {hasRunning && (
               <>
                 {" · "}

@@ -52,7 +52,7 @@ export function BatchEmailButton({ batchId }: { batchId: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="secondary" size="sm" onClick={() => setOpen(true)} title="Email the leads in this batch automatically, a few a day">
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)} title="Email the leads in this search automatically, a few a day">
         <Mail className="h-4 w-4" /> Email this batch
       </Button>
       {open && <BatchEmailModal batchId={batchId} onClose={() => setOpen(false)} />}
@@ -115,7 +115,7 @@ function BatchEmailModal({ batchId, onClose }: { batchId: string; onClose: () =>
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="Email this batch"
+        aria-label="Email this search"
         className="bg-white w-full sm:max-w-[720px] max-h-[94vh] flex flex-col rounded-t-xl sm:rounded-xl border border-rule shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >

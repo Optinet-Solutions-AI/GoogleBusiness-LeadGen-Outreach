@@ -39,23 +39,23 @@ async function count(batchId: string): Promise<{ unscored: number; cap: number; 
 
 export const GET = withApi(async (_req, { params }) => {
   if (!isDbConfigured()) return fail("Supabase not configured", 503);
-  if (!params.id) return fail("Missing batch id", 400);
+  if (!params.id) return fail("Missing search id", 400);
   const c = await count(params.id);
   return "error" in c ? fail(c.error, 503) : ok(c);
 });
 
 export const POST = withApi(async (req, { params }) => {
   if (!isDbConfigured()) return fail("Supabase not configured", 503);
-  if (!params.id) return fail("Missing batch id", 400);
+  if (!params.id) return fail("Missing search id", 400);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("Confirm the cost first.", 400);
-  if (!isCloudRunConfigured()) return fail("Scoring a batch needs the Cloud Run worker (not available locally).", 503);
+  if (!isCloudRunConfigured()) return fail("Scoring a search needs the Cloud Run worker (not available locally).", 503);
   if (env.LEAD_SCORE_MAX_PER_BATCH === 0) return fail("Lead scoring is switched off (LEAD_SCORE_MAX_PER_BATCH=0).", 409);
   const c = await count(params.id);
   if ("error" in c) return fail(c.error, 503);
-  if (!c.unscored) return fail("Every lead in this batch already has a score.", 409);
+  if (!c.unscored) return fail("Every lead in this search already has a score.", 409);
   const claim = await claimBatchScoring(params.id);
-  if (!claim.ok) return fail("Scoring this batch has already started (or couldn't be checked). Refresh in a few minutes.", 409);
+  if (!claim.ok) return fail("Scoring this search has already started (or couldn't be checked). Refresh in a few minutes.", 409);
   const oidcToken = req.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN || null;
   try {
     await triggerJob({ MODE: "lead-score", BATCH_ID: params.id }, { oidcToken, timeoutSeconds: 1200 });

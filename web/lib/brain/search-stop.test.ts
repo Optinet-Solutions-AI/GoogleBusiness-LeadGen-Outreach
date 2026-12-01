@@ -37,6 +37,6 @@ describe("searchStoppedNotice", () => {
   });
   it("a cancelled search, and a batch that is gone", () => {
     expect(searchStoppedNotice("cancelled", null)).toBe("The search was cancelled before it finished. Nothing was contacted. Give me the mission again.");
-    expect(searchStoppedNotice(null)).toBe("The search didn't finish (its batch is gone). Nothing was contacted. Give me the mission again.");
+    expect(searchStoppedNotice(null)).toBe("The search didn't finish (it was deleted). Nothing was contacted. Give me the mission again.");
   });
 });

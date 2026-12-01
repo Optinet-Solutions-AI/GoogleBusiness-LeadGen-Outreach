@@ -20,7 +20,7 @@ export function AutoEmailBanner(p: { batchId: string; state: string | null; at: 
   if (!p.state) return null;
 
   async function cancel() {
-    if (!window.confirm("Cancel the automatic emails for this batch? You can still use Email this batch by hand.")) return;
+    if (!window.confirm("Cancel the automatic emails for this search? You can still use Email this search by hand.")) return;
     setBusy(true);
     const r = await fetchJson(`/api/batches/${p.batchId}/auto-email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel" }) });
     setBusy(false);

@@ -631,8 +631,8 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
     : source === "local"
       ? autopilotOn
         ? `Autopilot works them · budget $${budgetUsd}${includeEu ? " · EU / UK included" : ""}`
-        : "I'll work them myself (on the batch page)"
-      : "You work them from the batch page";
+        : "I'll work them myself (on the search page)"
+      : "You work them from the search page";
   const costNow = autopilotOn ? (apEst ? costShort(apEst.totalUsd, budgetUsd) : "…") : estimating ? "…" : estimate ? `$${estimate.total_usd.toFixed(2)}` : "";
 
   const limitField = (
@@ -1104,7 +1104,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
           {listMode ? null : (
             <div className="grid grid-cols-2 gap-2">
               {([
-                ["manual", "I'll work them myself", "Leads land on the batch page; you build, email and call."],
+                ["manual", "I'll work them myself", "Leads land on the search page; you build, email and call."],
                 ["autopilot", "Autopilot works them", "It plans who to contact; you approve; it sends, fills forms and calls by itself."],
               ] as const).map(([v, title, hint]) => (
                 <button
@@ -1173,7 +1173,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
         <label className="flex items-start gap-2 rounded-lg border border-rule px-3 py-2 text-[12px] text-ink">
           <input type="checkbox" className="mt-0.5" checked={autoEmail} onChange={(e) => setAutoEmail(e.target.checked)} />
           <span>
-            <span className="font-semibold">Email this batch automatically</span>
+            <span className="font-semibold">Email this search automatically</span>
             <span
               className="block text-[11px] text-ink-muted"
               title="10 a day, Mon–Fri 9–17, 2 follow-ups, EU / UK left out; leads with no email get the contact form."
@@ -1212,7 +1212,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
         <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[11px] leading-relaxed text-ink" role="status">
           <span className="font-semibold text-warning">AI research is unavailable</span> ({aiDown}).{" "}
           {isExhibitors && !exUrls.trim()
-            ? "Finding the conferences needs AI, so paste the conference links on Search or this batch will fail. "
+            ? "Finding the conferences needs AI, so paste the conference links on Search or this search will fail. "
             : ""}
           Leads will be looked up with the free website crawl only: expect fewer emails and no owner names.
         </div>
@@ -1635,7 +1635,7 @@ function CostChip({ estimate, loading }: { estimate: Estimate | null; loading: b
             <div className="mt-2 space-y-3">
               <CostGroupBlock
                 title="Scraping"
-                subtitle="Stage 1 — one-time per batch"
+                subtitle="Stage 1 — one-time per search"
                 group={estimate.scrape}
               />
               <CostGroupBlock

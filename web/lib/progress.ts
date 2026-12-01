@@ -76,7 +76,7 @@ export function brainProgress(
   if (opts.missing) return null;
   if (status === "searching") {
     if (opts.batchStatus === "paused") {
-      return { ...progressAt(BRAIN_STEPS, "search", "search paused: resume it on the batch page", now), paused: true };
+      return { ...progressAt(BRAIN_STEPS, "search", "search paused: resume it on the search page", now), paused: true };
     }
     // The search ended and the mission is about to follow it (QA AP13: a failed search was shown as "paused").
     if (opts.batchStatus === "done") return progressAt(BRAIN_STEPS, "judge", "picking the best leads…", now);

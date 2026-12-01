@@ -106,7 +106,7 @@ export function CostPerReply({ rows, groupBy, days, params }: { rows: CprRow[]; 
           </table>
         </div>
       ) : (
-        <p className="text-[13px] text-ink-muted">No batches in this range yet.</p>
+        <p className="text-[13px] text-ink-muted">No searches in this range yet.</p>
       )}
     </section>
   );

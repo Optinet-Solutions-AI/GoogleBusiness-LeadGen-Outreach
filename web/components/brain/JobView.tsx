@@ -263,11 +263,11 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
 
       {job.status === "asking" && !job.ask.missing && data.candidates && (
         <div className={BOX}>
-          <p className="text-[13px] font-semibold text-ink">Which batch should I work?</p>
+          <p className="text-[13px] font-semibold text-ink">Which search should I work?</p>
           {data.candidates.length ? (
             <div className="flex gap-2">
               <select value={batchId} onChange={(e) => setBatchId(e.target.value)} className={`${INPUT} flex-1`} aria-label="Batch">
-                <option value="">Pick a finished batch…</option>
+                <option value="">Pick a finished search…</option>
                 {data.candidates.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label}
@@ -279,7 +279,7 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
               </Button>
             </div>
           ) : (
-            <p className="text-[12px] text-ink-muted">There is no finished batch yet. Ask me to find new leads instead.</p>
+            <p className="text-[12px] text-ink-muted">There is no finished search yet. Ask me to find new leads instead.</p>
           )}
         </div>
       )}

@@ -121,7 +121,7 @@ export async function runScheduledBatch(now: number = Date.now()): Promise<{ ran
   const { spent, ranToday } = await monthAndToday(now);
   if (!scheduleDue(now, ranToday)) return { ran: false, note: ranToday ? "already ran today" : "not a weekday morning yet" };
   const row = pickSchedule(rows);
-  if (!row) return { ran: false, note: "no active row in Daily batches" };
+  if (!row) return { ran: false, note: "no active row in Daily searches" };
   const cost = nextEstimate();
   if (!withinCap(spent, cost)) return { ran: false, note: `monthly cap reached ($${spent.toFixed(2)} of $${MONTHLY_CAP_USD})` };
 

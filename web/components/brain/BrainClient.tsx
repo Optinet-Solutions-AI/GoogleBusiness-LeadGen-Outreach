@@ -37,7 +37,7 @@ export interface JobListItem {
   approved_at?: string | null;
 }
 
-const EXAMPLES = ["Get me 100 plumbers in Texas and work them", "Work the leads from the Austin dentists batch"];
+const EXAMPLES = ["Get me 100 plumbers in Texas and work them", "Work the leads from the Austin dentists search"];
 const TOP_BUTTON = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-rule bg-white px-2.5 text-[12px] font-semibold text-ink transition-colors hover:border-rule-strong hover:bg-surface-alt";
 
 export function BrainClient({ initialJobs, openJob = null }: { initialJobs: JobListItem[]; openJob?: string | null }) {

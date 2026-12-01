@@ -87,7 +87,7 @@ export function needsOperator(status: JobStatus): boolean {
 
 /** Why a batch can't be given to Autopilot now, or null when it can. */
 export function handOverRefusal(i: { batchStatus: string; activeMission: boolean; emailBusy: string | null }): string | null {
-  if (i.batchStatus !== "done") return "Only a finished batch can be handed to Autopilot.";
+  if (i.batchStatus !== "done") return "Only a finished search can be handed to Autopilot.";
   if (i.activeMission) return "Autopilot is already working this batch.";
   if (i.emailBusy) return i.emailBusy;
   return null;

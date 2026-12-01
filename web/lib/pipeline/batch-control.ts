@@ -39,7 +39,7 @@ export function controlPatch(status: string, action: BatchAction): { patch: Cont
     if (status === "running") return { patch: { stop_requested: "cancel" }, run: false };
   }
   if (action === "resume" && status === "paused") return { patch: { status: "queued" }, run: true };
-  throw new BatchControlError(`can't ${action} a ${status} batch`);
+  throw new BatchControlError(`can't ${action} a ${status} search`);
 }
 
 export async function controlBatch(
@@ -50,8 +50,8 @@ export async function controlBatch(
   // Two tries: the queue runner may claim a queued batch (queued → running) between our read and write.
   for (let attempt = 0; attempt < 2; attempt++) {
     const { data: batch, error } = await db.from("batches").select("id,status").eq("id", batchId).maybeSingle();
-    if (error) throw new Error(`batch read failed: ${error.message}`);
-    if (!batch) throw new BatchControlError("batch not found");
+    if (error) throw new Error(`search read failed: ${error.message}`);
+    if (!batch) throw new BatchControlError("search not found");
     const status = (batch as { status: string }).status;
     const { patch, run } = controlPatch(status, action);
     // Only applies if the status is still the one we decided on.
@@ -61,12 +61,12 @@ export async function controlBatch(
       .eq("id", batchId)
       .eq("status", status)
       .select("status,stop_requested");
-    if (uErr) throw new Error(`batch update failed: ${uErr.message}`);
+    if (uErr) throw new Error(`search update failed: ${uErr.message}`);
     const row = (updated ?? [])[0] as { status: string; stop_requested: string | null } | undefined;
     if (row) {
       log.info({ batch_id: batchId, action, from: status, to: row.status, stop_requested: row.stop_requested }, "batch_control.done");
       return { ...row, run };
     }
   }
-  throw new BatchControlError("the batch changed while updating; try again");
+  throw new BatchControlError("the search changed while updating; try again");
 }

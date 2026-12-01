@@ -16,7 +16,7 @@ describe("aiNotices", () => {
   it("warns when AI was off from the start, with the reason", () => {
     const [n] = aiNotices({ ...newAiRun(100), unavailable: "key_invalid" }, 100);
     expect(n.level).toBe("warning");
-    expect(n.text).toMatch(/AI research was off for this batch: the OpenAI key was refused/);
+    expect(n.text).toMatch(/AI research was off for this search: the OpenAI key was refused/);
     expect(n.text).toMatch(/free website crawl only/);
   });
 

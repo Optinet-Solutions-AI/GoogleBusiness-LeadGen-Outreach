@@ -53,7 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Pipeline",
     items: [
-      { href: "/batches", label: "Batches", icon: Layers },
+      { href: "/batches", label: "Lead Finder", icon: Layers },
       { href: "/leads", label: "Leads", icon: UserSearch },
       { href: "/crm", label: "CRM", icon: KanbanSquare },
     ],

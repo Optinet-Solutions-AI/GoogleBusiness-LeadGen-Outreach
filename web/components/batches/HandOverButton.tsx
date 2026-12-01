@@ -67,7 +67,7 @@ export function HandOverButton({ batchId, leads, refusal, openOnLoad }: { batchI
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" onClick={() => !busy && setOpen(false)}>
           <section className="w-full max-w-[440px] rounded-xl border border-rule bg-white shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby="handover-title">
             <header className="flex items-center justify-between border-b border-rule px-5 py-4">
-              <h2 id="handover-title" className="text-[15px] font-semibold text-ink">Let Autopilot work this batch</h2>
+              <h2 id="handover-title" className="text-[15px] font-semibold text-ink">Let Autopilot work this search</h2>
               <button type="button" onClick={() => setOpen(false)} disabled={busy} aria-label="Close" className="text-ink-subtle hover:text-ink">
                 <X className="h-5 w-5" />
               </button>

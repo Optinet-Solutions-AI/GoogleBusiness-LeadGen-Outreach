@@ -176,7 +176,7 @@ export default async function BatchDetailPage({
           <StatusChip status={batch.status} />
           <a
             href={`/api/batches/${batch.id}/export`}
-            title="Download every lead in this batch as a CSV file (rejected leads are marked)"
+            title="Download every lead in this search as a CSV file (rejected leads are marked)"
             className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-surface px-3 py-1.5 text-[13px] font-medium text-ink-muted hover:text-ink hover:bg-surface-alt transition-colors"
           >
             <Download className="h-4 w-4" />
@@ -239,7 +239,7 @@ export default async function BatchDetailPage({
 
       {batch.status === "failed" && (
         <div className="rounded bg-urgent-soft border border-urgent/30 px-4 py-3 text-[13px] text-urgent">
-          <p className="font-bold mb-1">This batch failed.</p>
+          <p className="font-bold mb-1">This search failed.</p>
           {batch.last_error && <p className="mb-1 break-words">{batch.last_error}</p>}
           <p>
             Fix the cause, then click <span className="font-semibold">Re-run</span> above to retry.

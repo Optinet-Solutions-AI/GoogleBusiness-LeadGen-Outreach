@@ -121,7 +121,7 @@ describe("buildPlan", () => {
     expect(r.contact).toBe(0);
     const last = (d.updateJob as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
     expect(last[1].status).toBe("review");
-    expect(last[1].notice).toMatch(/^Nothing to contact in this batch: /);
+    expect(last[1].notice).toMatch(/^Nothing to contact in this search: /);
   });
 
   it("records what the judging cost even when saving the plan fails (so a retry can't spend it again unseen)", async () => {

@@ -32,8 +32,8 @@ export const POST = withApi(async (req, { params }) => {
 
   // A paused batch is resumed (control route), never re-run: that would pay for the scrape twice.
   const { data: current } = await getDb().from("batches").select("status,scraper").eq("id", params.id).maybeSingle();
-  if (!current) return fail("batch not found", 404);
-  if ((current as { status: string }).status === "paused") return fail("batch is paused; use Resume", 409);
+  if (!current) return fail("search not found", 404);
+  if ((current as { status: string }).status === "paused") return fail("search is paused; use Resume", 409);
 
   if (isCloudRunConfigured()) {
     // In production Vercel injects the OIDC token via the

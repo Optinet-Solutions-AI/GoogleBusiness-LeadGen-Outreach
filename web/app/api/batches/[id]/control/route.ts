@@ -23,7 +23,7 @@ export const POST = withApi(async (req, { params }) => {
   try {
     return ok(await controlBatch(params.id, parsed.data.action));
   } catch (err) {
-    if (err instanceof BatchControlError) return fail(err.message, err.message === "batch not found" ? 404 : 409);
+    if (err instanceof BatchControlError) return fail(err.message, err.message === "search not found" ? 404 : 409);
     throw err;
   }
 });

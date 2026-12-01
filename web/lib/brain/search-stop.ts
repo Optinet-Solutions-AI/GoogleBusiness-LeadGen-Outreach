@@ -23,7 +23,7 @@ export function searchStopReason(lastError: string | null | undefined): string |
 /** The notice on a mission whose search didn't produce a plan. Nothing was contacted in any of these cases. */
 export function searchStoppedNotice(status: string | null, lastError?: string | null): string {
   const tail = "Nothing was contacted. Give me the mission again";
-  if (status === null) return `The search didn't finish (its batch is gone). ${tail}.`;
+  if (status === null) return `The search didn't finish (it was deleted). ${tail}.`;
   if (status === "cancelled") return `The search was cancelled before it finished. ${tail}.`;
   const reason = searchStopReason(lastError);
   return reason ? `The search couldn't run: ${reason}. ${tail} once that's fixed.` : `The search didn't finish. ${tail}.`;

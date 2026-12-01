@@ -60,9 +60,9 @@ describe("handOverRefusal", () => {
   const ok = { batchStatus: "done", activeMission: false, emailBusy: null };
   it("a finished batch with nothing else on it can be handed over", () => expect(handOverRefusal(ok)).toBeNull());
   it("refusals, in order: not finished, Autopilot already on it, an email running", () => {
-    expect(handOverRefusal({ ...ok, batchStatus: "running", activeMission: true })).toBe("Only a finished batch can be handed to Autopilot.");
+    expect(handOverRefusal({ ...ok, batchStatus: "running", activeMission: true })).toBe("Only a finished search can be handed to Autopilot.");
     expect(handOverRefusal({ ...ok, activeMission: true, emailBusy: "busy" })).toBe("Autopilot is already working this batch.");
-    expect(handOverRefusal({ ...ok, emailBusy: "This batch is already being emailed." })).toBe("This batch is already being emailed.");
+    expect(handOverRefusal({ ...ok, emailBusy: "This search is already being emailed." })).toBe("This search is already being emailed.");
   });
 });
 

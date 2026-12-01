@@ -109,7 +109,7 @@ describe("review fixes (27 Nov 2026)", () => {
   it("a paused search says so instead of spinning; no progress at all before migration 079", () => {
     const stopped = progressAt(BATCH_STEPS, "finished", "Stopped: 12 leads saved", NOW);
     const p = brainProgress("searching", stopped, null, NOW, { batchStatus: "paused" })!;
-    expect(p).toMatchObject({ paused: true, line: "search paused: resume it on the batch page" });
+    expect(p).toMatchObject({ paused: true, line: "search paused: resume it on the search page" });
     expect(brainProgress("searching", null, null, NOW, { missing: true })).toBeNull();
     expect(brainProgress("planning", null, null, NOW, { missing: true })).toBeNull();
   });

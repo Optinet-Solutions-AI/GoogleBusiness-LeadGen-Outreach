@@ -84,7 +84,7 @@ export function DescribeBox({ bare = false }: { bare?: boolean } = {}) {
         return true;
       }
       setPick(r.data.candidates ?? []);
-      setReply(r.data.candidates?.length ? "Which batch should Autopilot work?" : "I couldn't find a finished batch like that.");
+      setReply(r.data.candidates?.length ? "Which search should Autopilot work?" : "I couldn't find a finished search like that.");
       return true;
     }
     setPrefill({

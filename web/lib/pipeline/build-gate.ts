@@ -32,7 +32,7 @@ export async function skipIfNotBuildable(
     .eq("id", leadId)
     .single<{ batch_id: string; category: string | null; address: string | null; country_code: string | null }>();
   if (lead && isWrongCountryLead(lead)) {
-    const reason = "This business is in a different country than its batch (a stray scrape result), so it isn't built.";
+    const reason = "This business is in a different country than its search (a stray scrape result), so it isn't built.";
     await db.from("leads").update({ last_error: reason }).eq("id", leadId);
     return { reason, templateSlug: null };
   }

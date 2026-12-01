@@ -52,7 +52,7 @@ const PAGES: { group: string; rows: { name: string; what: string }[] }[] = [
   {
     group: "Overview",
     rows: [
-      { name: "Today", what: "Your home base. A “needs you” card (replies, missing emails, meetings, active batches) plus key metric cards. Every card is clickable and filters to the matching leads." },
+      { name: "Today", what: "Your home base. A “needs you” card (replies, missing emails, meetings, active searches) plus key metric cards. Every card is clickable and filters to the matching leads." },
       { name: "Analytics", what: "The “are we winning?” view. The number that matters is cost per finished lead — the go/stop signal — alongside the funnel and conversion rates." },
       { name: "Status", what: "A plain-English activity summary for a week, month, or year." },
     ],
@@ -60,8 +60,8 @@ const PAGES: { group: string; rows: { name: string; what: string }[] }[] = [
   {
     group: "Pipeline",
     rows: [
-      { name: "Batches", what: "The raw scrapes — where leads come from. Re-run or export a batch; open one to see its stats, the stage funnel, and why any leads were filtered out." },
-      { name: "Leads", what: "Every lead across all batches, searchable and filterable by stage, email status, and verification status." },
+      { name: "Lead Finder", what: "Your searches — where leads come from. Re-run or export a search; open one to see its stats, the stage funnel, and why any leads were filtered out." },
+      { name: "Leads", what: "Every lead across all searches, searchable and filterable by stage, email status, and verification status." },
       { name: "CRM", what: "The deal board: one column per sales stage, drag a card to move it. Click a card for the timeline (emails, calls, stage changes, notes), set a follow-up date, an owner and tags. The strip at the top shows follow-ups overdue / today / this week." },
     ],
   },
@@ -78,13 +78,13 @@ const PAGES: { group: string; rows: { name: string; what: string }[] }[] = [
 
 const TASKS: { title: string; steps: string[]; note?: string }[] = [
   {
-    title: "Run a scraping batch",
+    title: "Run a search",
     steps: [
-      "Click + New batch (on Today or Batches).",
+      "Click + Find leads (on Today or Lead Finder).",
       "Choose what you are looking for: Local businesses (Google Maps), Closing businesses (US notices) or Conference exhibitors (Europe).",
       "Local businesses: pick the category + niche, country and city (“Suggest best market” picks a high-yield city), and a limit. The data provider (Apify by default) sits in a collapsed row.",
       "Check the live cost preview, then Find leads — it queues and runs.",
-      "Watch the status on the Batches list: queued → running → done (or failed).",
+      "Watch the status on the Lead Finder list: queued → running → done (or failed).",
     ],
   },
   {
@@ -108,7 +108,7 @@ const TASKS: { title: string; steps: string[]; note?: string }[] = [
   {
     title: "Verify email addresses",
     steps: [
-      "On Leads, use the Verify filter and the Verify leads button for a batch check.",
+      "On Leads, use the Verify filter and the Verify leads button for a search check.",
       "On a single lead, Reverify re-checks an email you changed — status shows valid / invalid / catch-all.",
     ],
     note: "Only matters for the email channel — it stops you emailing dead addresses. Leads with no email are reached by SMS or DM instead, so a missing email is never a dead end.",
@@ -162,9 +162,9 @@ const LIFECYCLE: { stage: string; meaning: string; next: string }[] = [
 ];
 
 const TROUBLE: { symptom: string; check: string }[] = [
-  { symptom: "Batch shows failed", check: "Open it — the per-lead “last error” explains why. Re-run after fixing." },
+  { symptom: "Search shows failed", check: "Open it — the per-lead “last error” explains why. Re-run after fixing." },
   { symptom: "Build spinner stuck", check: "Builds run in the background; refresh the lead. A persistent error shows in “last error.”" },
-  { symptom: "All leads filtered out", check: "The batch detail shows the rejection breakdown (had a website, low rating, too few reviews, no phone, category mismatch). Adjust the niche/city and re-scrape." },
+  { symptom: "All leads filtered out", check: "The search detail shows the rejection breakdown (had a website, low rating, too few reviews, no phone, category mismatch). Adjust the niche/city and re-scrape." },
   { symptom: "Outreach won’t send", check: "Confirm a mailbox is connected and tested on the Email page, and that the lead has a valid email." },
   { symptom: "No replies syncing", check: "Click Sync replies in the Inbox; confirm the mailbox’s IMAP test passed." },
   { symptom: "“Supabase not configured”", check: "The deployment is missing its database keys — a setup/ops issue, not a data problem." },
@@ -241,9 +241,9 @@ export default function ManualPage() {
               <p className="eyebrow mb-3">A normal day</p>
               <ol className="space-y-2.5 text-[14px] text-ink leading-relaxed list-none">
                 {[
-                  "Open Today — it shows what needs you: replies waiting, leads blocked on a missing email, meetings booked, batches still running.",
+                  "Open Today — it shows what needs you: replies waiting, leads blocked on a missing email, meetings booked, searches still running.",
                   "Clear the Inbox — read replies, decide yes/no, book meetings.",
-                  "Work any new batch results — build demos, send outreach.",
+                  "Work any new search results — build demos, send outreach.",
                   "Glance at Analytics to confirm the numbers are healthy (cost per finished lead).",
                 ].map((line, i) => (
                   <li key={i} className="flex gap-3">

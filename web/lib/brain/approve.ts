@@ -164,7 +164,7 @@ export async function approvePlan(
   };
   try {
     const job = await deps.getJob(jobId);
-    if (!job?.batch_id) return await backToReview("This job has no batch to work.");
+    if (!job?.batch_id) return await backToReview("This job has no search to work.");
     // The plan's choices win (budget and EU/UK stay as chosen before the search). Clamp, never re-judge: allowedMoves
     // below drops every switched-off channel from every row.
     if (chosen) {
@@ -196,7 +196,7 @@ export async function approvePlan(
       // A gap mission's rule is re-checked too (1 Dec 2026): a lead that no longer has the gap isn't contacted.
       const today = facts && lead ? applyGap(allowedMoves(facts, job.settings), job.settings.gap, lead) : null;
       if (!facts || !today || today.skip) {
-        dropped.push({ leadId: row.lead_id, reason: today?.skip ?? "This lead is no longer in the batch" });
+        dropped.push({ leadId: row.lead_id, reason: today?.skip ?? "This lead is no longer in the search" });
         continue;
       }
       // A person may pick beyond Autopilot's own list (operatorOffers: the general offers for a normal lead; a closing

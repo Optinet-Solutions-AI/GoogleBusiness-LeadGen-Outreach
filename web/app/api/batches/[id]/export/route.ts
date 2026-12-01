@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     .select("niche,city")
     .eq("id", params.id)
     .single();
-  if (!batch) return fail("batch not found", 404);
+  if (!batch) return fail("search not found", 404);
 
   const { data, error } = await db
     .from("leads")

@@ -61,7 +61,7 @@ async function getNumbers(start: string, end: string): Promise<PeriodNumbers> {
 function buildSummary(n: PeriodNumbers): string[] {
   const plural = (count: number, one: string, many = `${one}s`) => (count === 1 ? one : many);
   const lines: string[] = [];
-  if (n.batches) lines.push(`${n.batches} ${plural(n.batches, "batch", "batches")} run`);
+  if (n.batches) lines.push(`${n.batches} ${plural(n.batches, "search", "searches")} run`);
   if (n.leads) lines.push(`${n.leads} new ${plural(n.leads, "lead")} scraped`);
   if (n.sites) lines.push(`${n.sites} demo ${plural(n.sites, "site")} deployed`);
   const sent = n.emails + n.sms;
@@ -129,7 +129,7 @@ export default async function StatusPage({
       </header>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <StatCard label="Batches" value={numbers.batches} hint={resolved.label} />
+        <StatCard label="Searches" value={numbers.batches} hint={resolved.label} />
         <StatCard label="Leads scraped" value={numbers.leads} hint={resolved.label} />
         <StatCard label="Sites deployed" value={numbers.sites} emphasis hint={resolved.label} />
         <StatCard label="Replies" value={numbers.replies} hintTone="positive" hint={resolved.label} />

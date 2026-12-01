@@ -110,7 +110,7 @@ const defaultDeps: ControlDeps = {
     const db = getDb();
     const { data } = await db.from("batches").select("status,scraper").eq("id", batchId).maybeSingle();
     const b = data as { status: string; scraper: string | null } | null;
-    if (!b) throw new Error("batch not found");
+    if (!b) throw new Error("search not found");
     if (b.status === "running" || b.status === "queued") {
       // The pause hadn't taken hold yet: just withdraw it.
       await db.from("batches").update({ stop_requested: null }).eq("id", batchId).eq("stop_requested", "pause");
@@ -201,7 +201,7 @@ export async function controlJob(
       await deps.startPlan(jobId, oidc);
       return done(patch);
     }
-    return { ok: false, message: `The search was stopped (its batch is ${batch ?? "gone"}). Give me the job again, or cancel this one.` };
+    return { ok: false, message: `The search was stopped (it is ${batch ?? "gone"}). Give me the job again, or cancel this one.` };
   }
 
   if (action.kind === "resume") {

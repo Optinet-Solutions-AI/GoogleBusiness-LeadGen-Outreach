@@ -32,7 +32,7 @@ export function BatchControls({
 
   async function act(action: Action) {
     if (busy) return;
-    if (action === "cancel" && !confirm("Cancel this batch? Leads found so far are kept; it can't be resumed.")) return;
+    if (action === "cancel" && !confirm("Cancel this search? Leads found so far are kept; it can't be resumed.")) return;
     setBusy(action);
     const res = await fetchJson<{ status: string; run: boolean }>(`/api/batches/${id}/control`, {
       method: "POST",
@@ -41,7 +41,7 @@ export function BatchControls({
     });
     if (!res.success) {
       setBusy(null);
-      toast.error(res.error, { title: "Couldn't update the batch" });
+      toast.error(res.error, { title: "Couldn't update the search" });
       return;
     }
     if (res.data.run) {

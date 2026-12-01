@@ -10,7 +10,7 @@
  */
 
 export const SUGGESTED_QUESTIONS: string[] = [
-  "What is the fastest way from a new batch to a client?",
+  "What is the fastest way from a new search to a client?",
   "How do I build a website for a lead?",
   "How do I email or call one lead?",
   "How do I find companies exhibiting at iGaming conferences?",
@@ -99,7 +99,7 @@ Help (the gear next to your name, bottom of the sidebar): [User manual](/manual)
 
 ## The main path: batch → leads → client → website / outreach
 
-1. **Create a batch.** Click **+ Find leads** on [Batches](/batches) (it was "New batch"). First choose what you are
+1. **Create a batch.** Click **+ Find leads** on [Batches](/batches) (it was "New search"). First choose what you are
    looking for: **Local businesses** (Google Maps), **Closing businesses** (US notices) or **Conference exhibitors**
    (Europe). For local businesses pick the category and niche (e.g. Home Services → locksmith), the country and
    city, and a limit. Check the cost shown, then click **Find leads**. The batch runs in the background (a few
@@ -394,7 +394,7 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
   (day 4 and 8; choose none, 1 or 3 instead), **EU / UK leads left out** (only switch on if Meny said so).
 - **Start sending** sets it up; nothing goes out at that moment. Never-checked emails are checked right before their
   first email. A reply, bounce or unsubscribe stops the emails to that lead.
-- It shows on the Campaigns page as "Batch email · …": pause, resume or delete it there. Results on the Templates
+- It shows on the Campaigns page as "Search email · …": pause, resume or delete it there. Results on the Templates
   page count its emails. If it says it needs database update 067, tell the developer.
 - **Fully automatic (batches that run and email by themselves):** tick **Email this batch automatically** in the New
   batch form (off by default) and its emails start 24 hours after it finishes (Cancel on the batch page).
@@ -423,7 +423,7 @@ sent. Leads used in testing count as contacted. The Test mode switch sits in the
   **Autopilot works them** → Budget and EU / UK appear → **Find leads and plan**. ("I'll work them myself" is the
   usual batch.) The three AI checks are one row for both; Autopilot starts with them off unless the mission needs one.
 - **Describe it** (the ✨ button joined to Find leads; it opens on the right, the gap buttons are under **Ready-made
-  missions**): type or say the mission, attach a list or a brief; it opens the Find leads form filled in for you to check. "Work the Austin dentists batch"
+  missions**): type or say the mission, attach a list or a brief; it opens the Find leads form filled in for you to check. "Work the Austin dentists search"
   opens that batch's hand-over window instead. Nothing starts from the box itself.
 - **Let Autopilot work this batch** (a finished batch's page): budget and EU / UK, then **Plan it**.
 In the Batches list an Autopilot batch shows "Autopilot" in the Mode column (filter Mode: Manual / Autopilot) and its
@@ -434,7 +434,7 @@ stopped before finding anyone are in a fold at the bottom of Batches.
 It goes one step at a time: Describe → Set up → Find & check → Review → Running. It shows ONE plan to approve, then
 sends by itself. When asked how Autopilot (or "the Brain") works, give all of these parts:
 - **Two jobs it understands:** "Get me 100 plumbers in Texas and work them" (a new Google Maps search, 300 leads at
-  most) or "Work the leads from the Austin dentists batch" (a finished batch you already have). Anything else gets a
+  most) or "Work the leads from the Austin dentists search" (a finished batch you already have). Anything else gets a
   short reply saying what it can do, and nothing happens.
 - **Files and voice:** press **+** (or drag files onto the box) to attach a **list of businesses** (CSV or Excel, up
   to 1,000 rows, needs a business-name column) — the job then works that list instead of searching Google, skipping
@@ -493,7 +493,7 @@ When asked how batches run or email by themselves, give all four parts below: th
 **Copy message** → open their page → paste, tick the box, send → **I sent it myself**), **Daily batches** on
 [Batches](/batches) (100 leads each weekday, stops at $40 a month), and how to stop it.
 
-- **New batch → "Email this batch automatically"** (off by default; tick it to use it): 24 hours after the batch finishes its emails
+- **New batch → "Email this search automatically"** (off by default; tick it to use it): 24 hours after the batch finishes its emails
   start by themselves with the usual settings (10 a day, Mon–Fri 9–17, 2 follow-ups, EU / UK out). The batch page
   shows when, with **Cancel**.
 - **Contact forms for leads with no email**: a running batch email also sends its offer through their own-site contact

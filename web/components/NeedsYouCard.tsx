@@ -57,7 +57,7 @@ export function NeedsYouCard({ replies, needsEmail, meetingsBooked, activeBatche
     },
     {
       count: activeBatches,
-      label: "Active batches",
+      label: "Active searches",
       caption: "Running now — leads + sites coming in",
       href: "/batches?status=running",
       icon: Activity,

@@ -223,11 +223,11 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
     raw = raw.slice(0, limit);
   } else if (isWarn) {
     if (batch.niche !== "closures" && batch.niche !== "closures_layoffs") {
-      throw new WarnFeedError(`WARN batch niche must be closures or closures_layoffs, got "${batch.niche}"`);
+      throw new WarnFeedError(`WARN search niche must be closures or closures_layoffs, got "${batch.niche}"`);
     }
     const state = (batch.city ?? "").trim().toUpperCase() || "US";
     if (!/^[A-Z]{2}$/.test(state)) {
-      throw new WarnFeedError(`WARN batch city must be a 2-letter state or US, got "${batch.city}"`);
+      throw new WarnFeedError(`WARN search city must be a 2-letter state or US, got "${batch.city}"`);
     }
     raw = await fetchWarnNotices({
       state,
@@ -238,7 +238,7 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
     });
   } else if (batch.scraper === "sec") {
     if (batch.niche !== "bankruptcy" && batch.niche !== "bankruptcy_closures") {
-      throw new Error(`SEC batch niche must be bankruptcy or bankruptcy_closures, got "${batch.niche}"`);
+      throw new Error(`SEC search niche must be bankruptcy or bankruptcy_closures, got "${batch.niche}"`);
     }
     raw = await fetchSecFilings({
       state: batch.city ?? "",
@@ -263,7 +263,7 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
       if (err instanceof OpenAiUnavailableError) {
         throw new Error(
           `Couldn't find conferences: ${err.state === "no_credit" ? "the OpenAI account is out of credit" : err.state === "missing" ? "no OpenAI key is set" : "the OpenAI key was refused (expired or wrong)"}. ` +
-            "Fix OpenAI, or paste the conference links (exhibitor page or ExpoFP floor plan) in the batch form and run it again.",
+            "Fix OpenAI, or paste the conference links (exhibitor page or ExpoFP floor plan) in the search form and run it again.",
         );
       }
       throw err;
@@ -292,9 +292,9 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
   } else if (batch.scraper === "tripadvisor") {
     const type = batch.niche as TripAdvisorType;
     if (!TRIPADVISOR_TYPES.includes(type)) {
-      throw new Error(`TripAdvisor batch niche must be ${TRIPADVISOR_TYPES.join(", ")}, got "${batch.niche}"`);
+      throw new Error(`TripAdvisor search niche must be ${TRIPADVISOR_TYPES.join(", ")}, got "${batch.niche}"`);
     }
-    if (!batch.city?.trim()) throw new Error("TripAdvisor batches need a city.");
+    if (!batch.city?.trim()) throw new Error("TripAdvisor searches need a city.");
     const found = await searchTripAdvisor({
       city: batch.city,
       category: type,
@@ -630,7 +630,7 @@ async function saveRobotNotice(
   if (!run) return;
   const cost = run.usageUsd == null ? "cost not reported" : `cost $${run.usageUsd.toFixed(3)}`;
   const again = lookupFailed
-    ? " (couldn't check earlier batches, so some may be duplicates)"
+    ? " (couldn't check earlier searches, so some may be duplicates)"
     : refreshed
       ? `, ${refreshed} already known (rating refreshed)`
       : "";
@@ -815,7 +815,7 @@ async function enrichOne(
           }
           try {
             const review = await reviewWebsite({
-              key: `${String(row.batch_id ?? "batch")}-${String(row.place_id ?? row.business_name ?? "site")}${attempt ? "-retry" : ""}`,
+              key: `${String(row.batch_id ?? "search")}-${String(row.place_id ?? row.business_name ?? "site")}${attempt ? "-retry" : ""}`,
               url: row.website_url as string,
               business_name: String(row.business_name ?? ""),
               category: (row.category as string | null) ?? null,

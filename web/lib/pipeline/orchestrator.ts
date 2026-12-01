@@ -104,7 +104,7 @@ export async function runBatch(
     .select("*")
     .eq("id", batchId)
     .single();
-  if (error || !batch) throw new Error(`batch not found: ${batchId}`);
+  if (error || !batch) throw new Error(`search not found: ${batchId}`);
 
   // Flip to running FIRST with only long-standing columns, so the scrape can
   // never be blocked by the heartbeat columns being absent (e.g. if migration

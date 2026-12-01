@@ -132,7 +132,7 @@ const COLUMNS: DataColumn<BatchRow>[] = [
     render: (b) => (
       <a
         href={`/api/batches/${b.id}/export`}
-        title="Download every lead in this batch as a CSV file (rejected leads are marked)"
+        title="Download every lead in this search as a CSV file (rejected leads are marked)"
         onClick={(e) => e.stopPropagation()}
         className="inline-flex text-ink-subtle hover:text-action transition-colors"
       >
@@ -168,7 +168,7 @@ export function BatchesTable({
       server={server}
       empty={
         <>
-          No batches yet. Click <span className="text-action font-semibold">+ New batch</span> above to get started.
+          No searches yet. Click <span className="text-action font-semibold">+ Find leads</span> above to get started.
         </>
       }
     />

@@ -63,7 +63,7 @@ export type BatchSkip =
   | "eu";
 
 export const SKIP_TEXT: Record<BatchSkip, string> = {
-  not_qualified: "Rejected by the batch filters",
+  not_qualified: "Rejected by the search filters",
   no_email: "No email address",
   unsubscribed: "Unsubscribed or asked not to be contacted",
   replied_or_closed: "Already replied, in a meeting, or closed",

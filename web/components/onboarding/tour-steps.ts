@@ -39,14 +39,14 @@ export const TOUR_STEPS: TourStep[] = [
     key: "scrape",
     target: '[data-tour="new-batch"]',
     title: "Step 1 — Scrape leads",
-    body: "Click “New batch”. First choose what you’re looking for (local businesses, closing businesses, or conference exhibitors), then the niche, city and a limit — and hit Find leads. It costs a little, so you review the results before spending more.",
+    body: "Click “Find leads”. First choose what you’re looking for (local businesses, closing businesses, or conference exhibitors), then the niche, city and a limit — and hit Find leads. It costs a little, so you review the results before spending more.",
     placement: "bottom",
   },
   {
     key: "batches",
     target: '[data-tour="nav-batches"]',
-    title: "Batches — what you've submitted",
-    body: "Every scrape you run shows up here, grouped by batch, with its status and cost. Open a batch to see the businesses it found.",
+    title: "Lead Finder — your searches",
+    body: "Every scrape you run shows up here, grouped by search, with its status and cost. Open a search to see the businesses it found.",
     placement: "right",
   },
   {
@@ -86,7 +86,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     key: "done",
     title: "You're all set 🚀",
-    body: "That's the loop: scrape → build → email → close. Start with Step 1 — run your first batch from “New batch”.",
+    body: "That's the loop: scrape → build → email → close. Start with Step 1 — run your first search from “Find leads”.",
     placement: "center",
   },
 ];

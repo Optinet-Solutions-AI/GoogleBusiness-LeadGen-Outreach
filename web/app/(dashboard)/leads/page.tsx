@@ -221,7 +221,7 @@ export default async function LeadsPage({ searchParams }: PageProps) {
         subtitle={
           <>
             <span className="mono-num text-ink font-semibold">{total}</span>{" "}
-            {activeStage ? `at stage "${activeStage}"` : "across all batches"}
+            {activeStage ? `at stage "${activeStage}"` : "across all searches"}
             {" · "}
             <span className="mono-num text-ink font-semibold">{coverage.withEmail}</span>
             {" of "}
@@ -255,7 +255,7 @@ export default async function LeadsPage({ searchParams }: PageProps) {
           description={
             activeStage || activeEmail || activeVerify || q
               ? "Nothing matches these filters right now."
-              : "Run a batch from the Batches page to start pulling in leads."
+              : "Run a search from Lead Finder to start pulling in leads."
           }
         />
       ) : (

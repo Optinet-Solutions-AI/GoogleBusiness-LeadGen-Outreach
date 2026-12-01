@@ -187,7 +187,7 @@ export default async function AnalyticsPage({
           </section>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-          <StatCard label="Estimated spend" value={`$${a.cost.estimated_usd.toFixed(2)}`} hint="from batch estimates" />
+          <StatCard label="Estimated spend" value={`$${a.cost.estimated_usd.toFixed(2)}`} hint="from search estimates" />
           <StatCard
             label="Actual spend"
             value={a.cost.actual_usd === null ? "—" : `$${a.cost.actual_usd.toFixed(2)}`}

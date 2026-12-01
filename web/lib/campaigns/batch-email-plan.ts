@@ -121,7 +121,7 @@ async function emailedLeadIds(ids: string[]): Promise<Set<string>> {
 async function context(batchId: string) {
   const db = getDb();
   const { data: batch } = await db.from("batches").select("id,niche,city").eq("id", batchId).maybeSingle();
-  if (!batch) throw new BatchEmailError("Batch not found", 404);
+  if (!batch) throw new BatchEmailError("Search not found", 404);
   const b = batch as { id: string; niche: string | null; city: string | null };
   const [leads, { templates }, tests, finished, boxes, running] = await Promise.all([
     loadBatchLeads(batchId),
@@ -404,17 +404,17 @@ export async function startBatchEmail(
   },
 ): Promise<{ campaignId: string; enrolled: number; failed: number; days: number; firstAt: string | null; slots: Record<string, string> }> {
   const ctx = await context(batchId);
-  if (ctx.running) throw new BatchEmailError(`This batch is already being emailed ("${ctx.running}"). Pause or finish it on the Campaigns page first.`);
+  if (ctx.running) throw new BatchEmailError(`This search is already being emailed ("${ctx.running}"). Pause or finish it on the Campaigns page first.`);
   if (!ctx.mailboxes.length) throw new BatchEmailError("No sending mailbox is connected. Connect one on the Email page first.");
   const all = select(ctx, o.includeEu).eligible;
   const eligible = o.only ? all.filter((l) => l.id in o.only!) : all;
   // A batch with no emailable lead still runs when its contact forms have someone to reach (review fix, 24 Nov 2026).
   const formsOnly = !!o.contactForms && formLeadCount(ctx, o.includeEu) > 0;
-  if (!eligible.length && !formsOnly) throw new BatchEmailError("No lead in this batch can be emailed (see the reasons in the preview).");
+  if (!eligible.length && !formsOnly) throw new BatchEmailError("No lead in this search can be emailed (see the reasons in the preview).");
 
   const db = getDb();
   const timezone = mainTimezone(eligible);
-  const name = o.name ?? `Batch email · ${[ctx.batch.niche, ctx.batch.city].filter(Boolean).join(" · ") || "batch"} · ${new Date().toISOString().slice(0, 10)}`;
+  const name = o.name ?? `Search email · ${[ctx.batch.niche, ctx.batch.city].filter(Boolean).join(" · ") || "search"} · ${new Date().toISOString().slice(0, 10)}`;
   const { data: camp, error } = await db
     .from("call_campaigns")
     .insert({
