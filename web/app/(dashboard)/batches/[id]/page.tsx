@@ -26,6 +26,10 @@ import { fetchSignals } from "@/lib/lead-signal-data";
 import { fetchWebsiteVerdicts } from "@/lib/leads/website-verdicts";
 import { fetchLeadScores } from "@/lib/leads/lead-score-load";
 import { BatchLeadsTable, RejectedLeadsTable, type BatchLead } from "@/components/BatchLeadsTables";
+import { AutopilotTab } from "@/components/batches/AutopilotTab";
+import { HandOverButton } from "@/components/batches/HandOverButton";
+import { missionsForBatches } from "@/lib/brain/batch-missions";
+import { ACTIVE_MISSION, handOverRefusal, missionStage, needsOperator } from "@/lib/brain/merge";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +55,14 @@ interface Batch {
 const HAS_RESULTS = new Set(["done", "paused", "cancelled"]);
 
 
-export default async function BatchDetailPage({ params }: { params: { id: string } }) {
+export default async function BatchDetailPage({
+  params,
+  searchParams = {},
+}: {
+  params: { id: string };
+  /** ?tab=autopilot opens the Autopilot section; ?handover=1 opens "Let Autopilot work this batch" (1 Dec 2026). */
+  searchParams?: { tab?: string; handover?: string };
+}) {
   if (!isDbConfigured()) {
     return (
       <div className="bg-surface border border-rule rounded-lg p-12 text-center">
@@ -134,6 +145,11 @@ export default async function BatchDetailPage({ params }: { params: { id: string
     return { key, label: step.label, count: step.count, href };
   });
 
+  // Autopilot on this batch (1 Dec 2026): the newest mission, its stage, and whether it can be handed over again.
+  const mission = (await missionsForBatches([batch.id])).get(batch.id) ?? null;
+  const missionActive = !!mission && ACTIVE_MISSION.includes(mission.latest.status);
+  const handOver = handOverRefusal({ batchStatus: batch.status, activeMission: missionActive, emailBusy: null });
+
   return (
     <div className="space-y-6">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -148,6 +164,12 @@ export default async function BatchDetailPage({ params }: { params: { id: string
             <span className="text-ink-subtle font-normal">/</span>{" "}
             <span className="text-ink-muted font-normal">{batch.city}</span>
           </h1>
+          {mission && (
+            <p className="mt-2 text-[12px] text-ink-muted">
+              <span className="mr-2 inline-flex rounded-full border border-action/30 bg-action/10 px-2 py-0.5 text-[11px] font-semibold text-action">Autopilot</span>
+              {missionStage(mission.latest.status).label}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-3">
           <StatusChip status={batch.status} />
@@ -160,11 +182,23 @@ export default async function BatchDetailPage({ params }: { params: { id: string
             Export CSV
           </a>
           {batch.status === "done" && <BatchEmailButton batchId={batch.id} />}
+          {batch.status === "done" && (
+            <HandOverButton batchId={batch.id} leads={qualified} refusal={handOver} openOnLoad={searchParams.handover === "1"} />
+          )}
           {(batch.status === "done" || batch.status === "cancelled") && <ScoreBatchButton batchId={batch.id} />}
           <BatchControls id={batch.id} status={batch.status} stopRequested={batch.stop_requested ?? null} />
           {batch.status !== "paused" && <RerunButton id={batch.id} />}
         </div>
       </header>
+
+      {mission && (
+        <AutopilotTab
+          jobId={mission.latest.jobId}
+          stage={missionStage(mission.latest.status).label}
+          open={searchParams.tab === "autopilot" || needsOperator(mission.latest.status) || missionActive}
+          earlier={mission.earlier.map((e) => ({ jobId: e.jobId, stage: missionStage(e.status).label, notice: e.notice, createdAt: e.createdAt }))}
+        />
+      )}
 
       {batch.status === "running" && (
         <BatchProgressPoller batchId={batch.id} startedAt={batch.updated_at} />
