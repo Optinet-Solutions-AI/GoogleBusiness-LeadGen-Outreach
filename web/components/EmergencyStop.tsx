@@ -5,10 +5,11 @@
  * (1 Dec 2026, workflows/stop_outreach.md).
  *
  * Inputs:  the stop as the server read it ({ on, at, by, reason }); POST /api/outreach-stop { action, reason? }
- * Outputs: `variant="button"`: Stop (confirm + optional reason) or, while stopped, Resume (confirm);
+ * Outputs: `variant="icon"`: a toolbar icon in Lead Finder (Stop with a confirm + optional reason, greyed out while
+ *          nothing is going out; while stopped, Resume);
  *          `variant="strip"`: the red sentence with a Resume button, nothing while running
- * Used by: components/EmergencyStopStatus.tsx (the server wrapper the dashboard layout puts in the top bar and above
- *          the page)
+ * Used by: components/batches/BatchesToolbar.tsx (the icon), components/EmergencyStopStatus.tsx (the red strip above
+ *          every page while stopped)
  *
  * Dumb: the server saves and reports; every send point reads the switch itself (lib/outreach-stop.ts).
  */
@@ -20,7 +21,19 @@ import { stopLine, type OutreachStop } from "@/lib/outreach-stop-rules";
 import { toast } from "@/components/ui/toast-store";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
-export function EmergencyStop({ stop: serverStop, variant }: { stop: OutreachStop; variant: "button" | "strip" }) {
+export function EmergencyStop({
+  stop: serverStop,
+  variant,
+  idle = false,
+  activity = "",
+}: {
+  stop: OutreachStop;
+  variant: "icon" | "strip";
+  /** Nothing is set to go out right now: the icon is greyed out (it is never greyed out while stopped). */
+  idle?: boolean;
+  /** What is going out, for the tooltip ("12 emails in a series, 1 Autopilot mission sending"). */
+  activity?: string;
+}) {
   const router = useRouter();
   const [stop, setStop] = useState(serverStop);
   useEffect(() => setStop(serverStop), [serverStop]);
@@ -92,21 +105,29 @@ export function EmergencyStop({ stop: serverStop, variant }: { stop: OutreachSto
     );
   }
 
+  // A toolbar icon like Lead Finder's others (1 Dec 2026, operator: "just an icon and not a red button, disabled if
+  // there is nothing running"). While stopped it turns into Resume and is never greyed out.
+  const disabled = !stop.on && idle;
+  const label = stop.on
+    ? "Outreach is stopped. Resume"
+    : disabled
+      ? "Stop all outreach (nothing is going out right now)"
+      : `Stop all outreach${activity ? ` (${activity})` : ""}`;
   return (
     <>
       <button
         type="button"
         onClick={() => setAsking(true)}
-        title={stop.on ? "Outreach is stopped. Resume" : "Stop all outreach (email, contact forms, AI calls)"}
-        aria-label={stop.on ? "Outreach is stopped. Resume" : "Stop all outreach"}
+        disabled={disabled}
+        title={label}
+        aria-label={label}
         className={
           stop.on
-            ? "inline-flex h-7 items-center gap-1.5 rounded-full border border-urgent bg-urgent px-2.5 text-[12px] font-semibold text-white"
-            : "inline-flex h-7 items-center gap-1.5 rounded-full border border-urgent/40 bg-surface px-2.5 text-[12px] font-semibold text-urgent hover:bg-urgent-soft"
+            ? "flex h-8 w-8 items-center justify-center rounded-md border border-urgent/40 bg-urgent-soft text-urgent"
+            : "flex h-8 w-8 items-center justify-center rounded-md border border-rule bg-surface text-ink-muted transition-colors hover:border-rule-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-rule disabled:hover:text-ink-muted"
         }
       >
-        {stop.on ? <Play className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden /> : <OctagonX className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />}
-        <span className="hidden sm:inline">{stop.on ? "Stopped · Resume" : "Stop"}</span>
+        {stop.on ? <Play className="h-4 w-4" strokeWidth={2} aria-hidden /> : <OctagonX className="h-4 w-4" strokeWidth={2} aria-hidden />}
       </button>
       {modal}
     </>

@@ -2,11 +2,11 @@
 
 /**
  * TopBar.tsx — fixed 56px top bar: brand mark + current-page breadcrumb on the
- * left; on the right the Test mode switch, the emergency Stop button and the notifications bell. (The weekly spend chip "2026·W49 $0.18 / $50" was removed on 1 Dec 2026,
+ * left; the notifications bell on the right. (The emergency Stop is an icon in Lead Finder's toolbar since 1 Dec 2026.) (The weekly spend chip "2026·W49 $0.18 / $50" was removed on 1 Dec 2026,
  * operator: "useless, we are not SaaS for now".)
  *
  * Inputs:  route (usePathname); `testMode` = the Test mode switch (server-read, passed in by the layout), shown
- *          beside the bell on every screen size (1 Dec 2026); `stop` = the emergency Stop button (server-read too)
+ *          beside the bell on every screen size (1 Dec 2026)
  * Outputs: white top strip. The breadcrumb (LeadGen Ops / <page>) orients the
  *          operator — especially on mobile, where the sidebar is hidden.
  * Used by: (dashboard)/layout.tsx
@@ -21,7 +21,7 @@ import { pageTitle } from "@/lib/nav";
 import { MobileNav } from "@/components/MobileNav";
 import { NotificationsBell } from "@/components/NotificationsBell";
 
-export function TopBar({ testMode, stop }: { testMode?: React.ReactNode; stop?: React.ReactNode }) {
+export function TopBar({ testMode }: { testMode?: React.ReactNode }) {
   // `testMode` goes to the phone menu only: on a computer the switch is in the sidebar's gear menu (1 Dec 2026).
   const pathname = usePathname();
   const title = pageTitle(pathname);
@@ -51,7 +51,6 @@ export function TopBar({ testMode, stop }: { testMode?: React.ReactNode; stop?: 
       </div>
 
       <div className="flex items-center gap-3 flex-shrink-0">
-        {stop}
         <NotificationsBell />
       </div>
     </header>

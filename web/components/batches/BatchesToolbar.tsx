@@ -11,6 +11,8 @@
  *
  * Dumb: filtering, sorting and the lists themselves are done by the page on the server.
  */
+import type { OutreachStop } from "@/lib/outreach-stop-rules";
+import { EmergencyStop } from "@/components/EmergencyStop";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpDown, CalendarClock, Check, CircleAlert, Search, SlidersHorizontal, X } from "lucide-react";
@@ -108,6 +110,9 @@ export function BatchesToolbar({
   scraperOptions,
   modeOptions,
   stopped,
+  stop,
+  outreachIdle,
+  outreachSummary,
 }: {
   current: Record<string, string | undefined>;
   status: string;
@@ -120,6 +125,10 @@ export function BatchesToolbar({
   scraperOptions: Option[];
   modeOptions: Option[];
   stopped: StoppedMission[];
+  /** The emergency stop and whether anything is set to go out (lib/outreach-activity.ts). */
+  stop: OutreachStop;
+  outreachIdle: boolean;
+  outreachSummary: string;
 }) {
   const [searching, setSearching] = useState(!!q);
   const filters = usePopover();
@@ -188,6 +197,8 @@ export function BatchesToolbar({
       </div>
 
       <span className="mx-1 h-5 w-px bg-rule" aria-hidden />
+
+      <EmergencyStop stop={stop} variant="icon" idle={outreachIdle} activity={outreachSummary} />
 
       <IconButton label="Daily searches" active={panel === "daily"} onClick={() => setPanel("daily")}>
         <CalendarClock className="h-4 w-4" strokeWidth={2} />

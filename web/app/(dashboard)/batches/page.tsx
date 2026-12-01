@@ -9,6 +9,9 @@
  * buttons"): search, filters, sort, Daily batches and stopped missions sit behind icons (BatchesToolbar).
  */
 
+import { outreachActivity } from "@/lib/outreach-activity";
+import { UNREADABLE } from "@/lib/outreach-stop-rules";
+import { freshOutreachStop } from "@/lib/outreach-stop";
 import { getDb } from "@/lib/db";
 import { NewBatchButton } from "@/components/NewBatchButton";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -155,10 +158,13 @@ export default async function BatchesPage({ searchParams }: PageProps) {
     reapStuckBatches().catch(() => []),
     getBatches({ status: filter, scraper, mode, q, sort: table.sort, page: table.page, per: table.per }),
   ]);
-  const [stageCounts, missions, stranded] = await Promise.all([
+  const [stageCounts, missions, stranded, stop, activity] = await Promise.all([
     getStageCountsByBatch(batches.map((b) => b.id)),
     missionsForBatches(batches.map((b) => b.id)),
     strandedMissions(),
+    // The Stop icon (1 Dec 2026): its state, and whether anything is set to go out (greyed out when nothing is).
+    freshOutreachStop().catch(() => UNREADABLE),
+    outreachActivity().catch(() => ({ active: true, parts: [] })),
   ]);
   const hasRunning = batches.some((b) => b.status === "running");
 
@@ -230,7 +236,10 @@ export default async function BatchesPage({ searchParams }: PageProps) {
               statusOptions={BATCH_STATUS_OPTIONS}
               scraperOptions={BATCH_SCRAPER_OPTIONS}
               modeOptions={BATCH_MODE_OPTIONS}
-              stopped={stranded.map((m) => ({
+              stop={stop}
+        outreachIdle={!activity.active}
+        outreachSummary={activity.parts.map((p) => `${p.count} ${p.label}`).join(", ")}
+        stopped={stranded.map((m) => ({
                 id: m.id,
                 command: m.command,
                 stage: missionStage(m.status).label,

@@ -23,7 +23,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <TopProgressBar />
-      <TopBar testMode={<TestModeBanner placement="nav" />} stop={<EmergencyStopStatus variant="button" />} />
+      <TopBar testMode={<TestModeBanner placement="nav" />} />
       <div className="flex pt-14">
         <SideNav testMode={<TestModeBanner placement="nav" />} testWord={<TestModeBanner placement="word" />} />
         <div className="flex-1 min-w-0 md:ml-56">

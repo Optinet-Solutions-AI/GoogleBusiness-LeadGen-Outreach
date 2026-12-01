@@ -180,8 +180,10 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    POST /api/batches/:id/test, lib/test-data.ts setBatchTest) switches its leads. Test rows stay in Batches / Leads
    with a "Test" tag and are left out of every number: Today, Analytics (kpis-load, cost per reply), Revenue, Status,
    CRM (realOnly / realEvents). Without 085 nothing is labelled and numbers count everything.
-   EMERGENCY STOP + WATCHDOG + BELL (1 Dec 2026, workflow stop_outreach.md, no migration): the red Stop in the top bar
-   (hidden while Test mode is on and nothing is stopped: "there is nothing to stop", operator)
+   EMERGENCY STOP + WATCHDOG + BELL (1 Dec 2026, workflow stop_outreach.md, no migration): the Stop is a plain icon in
+   Lead Finder's toolbar (operator: not in the top bar, not a red button), greyed out while nothing is set to go out
+   (lib/outreach-activity.ts: email series, campaign members, Autopilot sending, auto-email searches, Daily searches;
+   a read error = not greyed); while stopped it is Resume
    (components/EmergencyStop{,Status}.tsx, POST /api/outreach-stop) sets app_settings 'outreach_stop'; every send point
    reads it (lib/outreach-stop.ts: sendFromAccount, sendOutreachEmail [held], voizo placeCall, call tick + quick-call,
    contact-form request AND right before the Send click, send-simple, Autopilot runner, auto forms, sequence tick, SMS,
