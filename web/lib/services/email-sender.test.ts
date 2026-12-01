@@ -22,6 +22,13 @@ vi.mock("@/lib/test-mode", async () => {
   const rules = await vi.importActual<typeof import("@/lib/test-mode-rules")>("@/lib/test-mode-rules");
   return { ...rules, getTestMode: async () => mocks.testMode };
 });
+// Emergency stop (1 Dec 2026): off unless a test switches it on.
+const stop = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/outreach-stop", () => ({
+  STOP_TEXT: "All outreach is stopped (emergency stop).",
+  outreachStopped: async () => stop.on,
+  outreachPaused: async () => stop.on,
+}));
 vi.mock("./ongage", () => ({ sendEmailOngage: mocks.sendEmailOngage, isOngageConfigured: mocks.isOngageConfigured }));
 vi.mock("../db", () => {
   // Chainable query stub: every builder call returns itself; maybeSingle yields the mailbox row.
@@ -187,5 +194,22 @@ describe("the test inbox cap (29 Nov 2026)", () => {
     expect(r).toEqual({ sent: false, noop: false, messageId: null, reason: "paused" });
     expect(mocks.sendEmailOngage).not.toHaveBeenCalled();
     mocks.sent = [];
+  });
+});
+
+describe("the emergency stop (1 Dec 2026)", () => {
+  it("a hand send is refused with the reason, Ongage never called", async () => {
+    stop.on = true;
+    const r = await sendFromAccount(account, "owner@joesplumbing.com", "Hi", "<p>Hello</p>", {});
+    stop.on = false;
+    expect(r).toEqual({ success: false, error: "All outreach is stopped (emergency stop)." });
+    expect(mocks.sendEmailOngage).not.toHaveBeenCalled();
+  });
+  it("an automatic email WAITS (held, never failed), so its sequence carries on after Resume", async () => {
+    stop.on = true;
+    const r = await sendOutreachEmail({ to: "owner@joesplumbing.com", subject: "Hi", html: "<p>Hello</p>" });
+    stop.on = false;
+    expect(r).toMatchObject({ sent: false, noop: false, reason: "paused" });
+    expect(mocks.sendEmailOngage).not.toHaveBeenCalled();
   });
 });

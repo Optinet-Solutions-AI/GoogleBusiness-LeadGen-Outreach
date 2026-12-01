@@ -60,6 +60,12 @@ const HEADLINE: Record<AlertReason, (b: string) => string> = {
   sample_claimed: (b) => `${b} wants their sample site`,
 };
 
+/** The alert's headline ("Joe's Plumbing replied: interested"), also the bell's title; "" for a reason not known. */
+export function alertHeadline(reason: string, business: string): string {
+  const f = (HEADLINE as Record<string, ((b: string) => string) | undefined>)[reason];
+  return f ? f(business || "A business") : "";
+}
+
 const ACTION: Record<AlertReason, string> = {
   reply_interested: "Answer now",
   reply_question: "Answer now",

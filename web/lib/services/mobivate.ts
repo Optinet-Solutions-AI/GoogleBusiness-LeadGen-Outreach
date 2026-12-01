@@ -13,6 +13,7 @@
  * with a real key — only the request wiring below needs updating; the soft-no-op + callers don't.
  */
 
+import { outreachStopped } from "@/lib/outreach-stop";
 import { env } from "../config";
 import { getLogger } from "../logger";
 import { retry } from "../retry";
@@ -41,6 +42,11 @@ export function isMobivateConfigured(): boolean {
 
 export async function sendSms(input: SendSmsInput): Promise<SendSmsResult> {
   const from = input.from || env.MOBIVATE_SENDER_ID || "RateUp";
+  // Emergency stop (1 Dec 2026): no text goes out.
+  if (await outreachStopped()) {
+    log.warn({ to_tail: input.to.slice(-4) }, "mobivate.sendSms.emergency_stop");
+    return { providerMsgId: null, status: "failed", noop: false };
+  }
   // Test mode (075; redirect since 28 Nov 2026): a real number gets texted on a test phone instead; none → not sent.
   const dial = testRecipient(await getTestMode(), "phone", input.to);
   if (!dial) {

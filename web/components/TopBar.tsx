@@ -2,11 +2,11 @@
 
 /**
  * TopBar.tsx — fixed 56px top bar: brand mark + current-page breadcrumb on the
- * left; notifications on the right. (The weekly spend chip "2026·W49 $0.18 / $50" was removed on 1 Dec 2026,
+ * left; on the right the Test mode switch, the emergency Stop button and the notifications bell. (The weekly spend chip "2026·W49 $0.18 / $50" was removed on 1 Dec 2026,
  * operator: "useless, we are not SaaS for now".)
  *
  * Inputs:  route (usePathname); `testMode` = the Test mode switch (server-read, passed in by the layout), shown
- *          beside the bell on every screen size (1 Dec 2026)
+ *          beside the bell on every screen size (1 Dec 2026); `stop` = the emergency Stop button (server-read too)
  * Outputs: white top strip. The breadcrumb (LeadGen Ops / <page>) orients the
  *          operator — especially on mobile, where the sidebar is hidden.
  * Used by: (dashboard)/layout.tsx
@@ -17,11 +17,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell } from "lucide-react";
 import { pageTitle } from "@/lib/nav";
 import { MobileNav } from "@/components/MobileNav";
+import { NotificationsBell } from "@/components/NotificationsBell";
 
-export function TopBar({ testMode }: { testMode?: React.ReactNode }) {
+export function TopBar({ testMode, stop }: { testMode?: React.ReactNode; stop?: React.ReactNode }) {
   const pathname = usePathname();
   const title = pageTitle(pathname);
 
@@ -51,13 +51,8 @@ export function TopBar({ testMode }: { testMode?: React.ReactNode }) {
 
       <div className="flex items-center gap-3 flex-shrink-0">
         {testMode}
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="p-1.5 rounded text-ink-muted hover:text-ink hover:bg-surface-alt transition-colors"
-        >
-          <Bell className="h-4 w-4" strokeWidth={1.75} />
-        </button>
+        {stop}
+        <NotificationsBell />
       </div>
     </header>
   );

@@ -17,6 +17,7 @@
  * catch-all / likely addresses are emailed).
  * Operator 1:1 email, like an Inbox reply: it counts toward the mailbox's daily total but isn't held by it.
  */
+import { outreachPaused } from "@/lib/outreach-stop";
 import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
@@ -93,7 +94,7 @@ export interface FollowUpPlan {
 }
 
 export interface SimpleSendDeps {
-  paused: () => boolean;
+  paused: () => boolean | Promise<boolean>;
   configured: () => boolean;
   load: (id: string) => Promise<SimpleLead | null>;
   suppressed: (lead: SimpleLead) => Promise<boolean>;
@@ -126,7 +127,7 @@ export async function sendSimpleEmail(
   input: { subject: string; body: string; senderEmail?: string | null; followUps?: FollowUp[]; used?: EmailUsed | null },
   deps: SimpleSendDeps = defaultDeps,
 ): Promise<SimpleSendResult> {
-  if (deps.paused()) return refuse("paused");
+  if (await deps.paused()) return refuse("paused");
   if (!deps.configured()) return refuse("not_configured");
   const lead = await deps.load(leadId);
   if (!lead) throw new Error(`lead not found: ${leadId}`);
@@ -194,10 +195,7 @@ export function followUpPatch(plan: FollowUpPlan, now = Date.now()): Record<stri
 
 const defaultDeps: SimpleSendDeps = {
   recipient: async (email) => testRecipient(await getTestMode(), "email", email),
-  paused: () => {
-    const until = process.env.EMAIL_SENDING_PAUSED_UNTIL;
-    return Boolean(until && Date.parse(until) > Date.now());
-  },
+  paused: () => outreachPaused(),
   configured: isOngageConfigured,
   load: async (id) => {
     const { data } = await getDb()

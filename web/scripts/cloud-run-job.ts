@@ -42,6 +42,7 @@ loadEnv({ path: path.resolve(process.cwd(), "..", ".env") });
 loadEnv({ path: path.resolve(process.cwd(), ".env") });
 
 import { runBatch, runQueuedBatches } from "@/lib/pipeline/orchestrator";
+import { watchdogBeforeTick } from "@/lib/watchdog/run";
 import { verifyUnverifiedLeads } from "@/lib/verify/verify-lead";
 import { buildLead } from "@/lib/pipeline/build-lead";
 import { run as runImprove, type ImproveInput } from "@/lib/pipeline/improve";
@@ -281,6 +282,8 @@ async function main() {
   if (mode === "sequence") {
     const limit = process.env.SEQUENCE_LIMIT ? Number(process.env.SEQUENCE_LIMIT) : undefined;
     log.info({ mode, limit }, "job.start");
+    // The outreach watchdog first (at most every 10 minutes): a clear mistake presses the emergency stop before more goes out.
+    log.info({ mode, watchdog: await watchdogBeforeTick() }, "job.watchdog");
     const summary = await runSequenceTick({ limit });
     log.info({ mode, ...summary }, "job.done");
     return;
@@ -328,6 +331,7 @@ async function main() {
     // The automation (workflows/run_automation.md): auto-start due batch emails, up to 2 automatic contact forms,
     // the day's scheduled batch. Cloud Scheduler "automation-tick", every 15 minutes.
     log.info({ mode }, "job.start");
+    log.info({ mode, watchdog: await watchdogBeforeTick() }, "job.watchdog");
     const summary = await runAutomationTick();
     log.info({ mode, ...summary }, "job.done");
     return;
@@ -386,6 +390,7 @@ async function main() {
     const campaignId = process.env.CAMPAIGN_ID || undefined;
     const minutes = process.env.CALL_BUDGET_MINUTES ? Number(process.env.CALL_BUDGET_MINUTES) : undefined;
     log.info({ mode, campaign_id: campaignId, minutes }, "job.start");
+    log.info({ mode, watchdog: await watchdogBeforeTick() }, "job.watchdog");
     const summary = await runCallTick({ campaignId, budgetMs: minutes ? minutes * 60_000 : undefined });
     log.info({ mode, ...summary }, "job.done");
     return;

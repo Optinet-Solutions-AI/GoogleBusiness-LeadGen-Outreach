@@ -203,6 +203,14 @@ const Schema = z.object({
   OPENAI_CALL_BRIEF_MODEL: z.string().default("gpt-5.4-mini"),
   CALL_BRIEF_MAX_PER_RUN: z.coerce.number().int().min(0).default(10),
 
+  // Outreach watchdog (lib/watchdog/*, workflows/stop_outreach.md, 1 Dec 2026): before each email / automation / call
+  // tick the fixed rules run (free) and the AI reads the new outgoing messages for clear mistakes; a real one presses
+  // the emergency stop. About 1 cent a run, only when something new went out (OPENAI_CONTACT_USD_PER_MTOK_* rates).
+  //   OPENAI_WATCHDOG_MODEL    — Responses-API model (no web search). Cloud Run only.
+  //   WATCHDOG_AI_MAX_PER_RUN  — most messages the AI reads in one run (0 = the fixed rules only).
+  OPENAI_WATCHDOG_MODEL: z.string().default("gpt-5.4-mini"),
+  WATCHDOG_AI_MAX_PER_RUN: z.coerce.number().int().min(0).max(30).default(8),
+
   // In-app assistant (the "Ask" button on every page): answers how-to questions about this app only, in English.
   //   OPENAI_ASSISTANT_MODEL — Responses-API model. Uses OPENAI_API_KEY; empty key = the assistant shows "not switched on".
   OPENAI_ASSISTANT_MODEL: z.string().default("gpt-5.4-mini"),

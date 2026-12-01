@@ -14,6 +14,7 @@
  * "Quick calls (AI) · <country>", active, dialled any time (callCampaignOpen; CRM campaigns keep their hours), and add the lead to it.
  * The same gates as the scheduler apply up front so the operator hears "why not" immediately.
  */
+import { STOP_TEXT, outreachStopped } from "@/lib/outreach-stop";
 import { listAgents, resolveAgentCampaign } from "./voice-agents";
 import "@/lib/server-guard";
 import { getTestMode, testRecipient } from "@/lib/test-mode";
@@ -72,6 +73,8 @@ export async function queueQuickCall(
   // A test number stands in for the lead's phone; every other rule (country, do-not-call, earlier result) still applies.
   const block = callBlock({ ...lead, phone: testPhone ?? lead.phone });
   if (block) return { queued: false, campaign_id: null, message: block };
+  // Emergency stop: nothing new is queued while it is on.
+  if (await outreachStopped()) return { queued: false, campaign_id: null, message: STOP_TEXT };
   // Test mode (075; redirect since 28 Nov 2026): a real number is queued to a test phone instead, saved on the queue
   // entry like a typed test number. No test phone on the list → refused, nothing queued.
   const tm = await getTestMode();

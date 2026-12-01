@@ -22,6 +22,7 @@
  * and the caller treats it as "may have been placed". The two GETs retry with backoff.
  */
 
+import { STOP_TEXT, outreachStopped } from "@/lib/outreach-stop";
 import "@/lib/server-guard";
 import { TEST_MODE_TEXT, getTestMode, testRecipient } from "@/lib/test-mode";
 import { z } from "zod";
@@ -191,6 +192,11 @@ export function dialBody(input: DialInput): Record<string, unknown> {
 
 /** Dial one number. 202 = handed to the carrier (not yet answered). Not retried — see header. */
 export async function placeCall(input: DialInput): Promise<VoizoResult<VoizoDial>> {
+  // Emergency stop (1 Dec 2026): the last gate before a number is dialled. "not_configured" ends the tick.
+  if (await outreachStopped()) {
+    log.warn({ phone_tail: input.phone.slice(-4) }, "voizo.dial.emergency_stop");
+    return { ok: false, status: 0, code: "not_configured", error: STOP_TEXT };
+  }
   // Test mode (075; redirect since 28 Nov 2026): a real number dials a test phone instead. No test phone on the list →
   // "not_configured" ends the tick (nothing dialled).
   const dial = testRecipient(await getTestMode(), "phone", input.phone);

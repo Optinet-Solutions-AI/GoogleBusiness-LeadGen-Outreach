@@ -343,6 +343,22 @@ describe("Cancel a contact form in progress (26 Nov 2026)", () => {
     for (const c of (d.updateRun as ReturnType<typeof vi.fn>).mock.calls) expect(c[1]).not.toHaveProperty("status");
   });
 
+  it("the emergency stop pressed while the form is being filled: Send is never clicked, the run closes as cancelled", async () => {
+    let asked = false;
+    const d = deps({
+      stopped: async () => true,
+      send: vi.fn(async (input) => {
+        asked = (await input.cancelled?.()) === true;
+        return { outcome: "cancelled" as const, reason: "Cancelled before Send was pressed. Nothing was sent.", fields: [], filledShot: null, resultShot: null, usage: { input_tokens: 0, output_tokens: 0 } };
+      }),
+      getRun: async () => run("sending"),
+    });
+    await runSendStep("R1", d);
+    expect(asked).toBe(true);
+    expect(d.insertEvent).not.toHaveBeenCalled();
+    expect(d.updateRun).toHaveBeenCalledWith("R1", expect.objectContaining({ status: "cancelled", reason: "Stopped by the emergency stop before Send was pressed. Nothing was sent." }));
+  });
+
   it("a send that went out wins over a late Cancel (the truth is recorded)", async () => {
     const d = deps({
       send: vi.fn(async () => ({ outcome: "sent" as const, reason: null, fields: [], filledShot: null, resultShot: null, usage: { input_tokens: 0, output_tokens: 0 } })),

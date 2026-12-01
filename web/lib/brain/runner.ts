@@ -15,6 +15,7 @@
  * with nothing left are done; a job with no open lead is done. Each form and call is claimed with a conditional
  * update first, so two overlapping runs can't do it twice. Emails are not sent here (the sequence tick does).
  */
+import { outreachPaused } from "@/lib/outreach-stop";
 import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
@@ -52,7 +53,7 @@ const FORM_STALE_MS = 30 * 60_000;
 
 export interface RunnerDeps {
   now: () => number;
-  killSwitch: () => boolean;
+  killSwitch: () => boolean | Promise<boolean>;
   jobs: (statuses: JobStatus[]) => Promise<BrainJob[]>;
   updateJob: (id: string, patch: Partial<BrainJob>, onlyIfStatus?: JobStatus[]) => Promise<boolean>;
   /** Returns the job's new total. */
@@ -138,10 +139,7 @@ async function scriptForOffer(offer: string): Promise<string | null> {
 
 const defaultDeps: RunnerDeps = {
   now: () => Date.now(),
-  killSwitch: () => {
-    const until = process.env.EMAIL_SENDING_PAUSED_UNTIL;
-    return Boolean(until && Date.parse(until) > Date.now());
-  },
+  killSwitch: () => outreachPaused(),
   jobs: jobsWithStatus,
   updateJob,
   addSpend,
@@ -304,7 +302,7 @@ async function runJob(
   }
 
   // 2. Contact forms that are due.
-  if (job.settings.channels.form && !deps.killSwitch() && state.formsLeft > 0 && job.batch_id) {
+  if (job.settings.channels.form && !(await deps.killSwitch()) && state.formsLeft > 0 && job.batch_id) {
     const dueAll = open.filter((r) => formDue(r, now));
     // Outside the sending window only the forms "Send now" released go (29 Nov 2026).
     const windowOpen = dueAll.length ? await deps.inWindow(job.batch_id, now) : false;

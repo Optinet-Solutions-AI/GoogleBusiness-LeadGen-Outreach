@@ -13,6 +13,7 @@ import { SideNav } from "@/components/SideNav";
 import { ConnectSupabaseBanner } from "@/components/ConnectSupabaseBanner";
 import { OpenAiBanner } from "@/components/OpenAiBanner";
 import { TestModeBanner } from "@/components/TestModeBanner";
+import { EmergencyStopStatus } from "@/components/EmergencyStopStatus";
 import { MailboxPausedBanner } from "@/components/MailboxPausedBanner";
 import { YesWaitingBanner } from "@/components/YesWaitingBanner";
 import { Toaster } from "@/components/ui/Toaster";
@@ -22,12 +23,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <TopProgressBar />
-      <TopBar testMode={<TestModeBanner placement="top" />} />
+      <TopBar testMode={<TestModeBanner placement="top" />} stop={<EmergencyStopStatus variant="button" />} />
       <div className="flex pt-14">
         <SideNav />
         <div className="flex-1 min-w-0 md:ml-56">
           {/* Setup warnings sit under the fixed top bar, beside the sidebar. */}
           <ConnectSupabaseBanner />
+          {/* The emergency stop is on: said on every page until someone presses Resume (1 Dec 2026). */}
+          <EmergencyStopStatus variant="strip" />
           {/* A business that said yes and waits for an answer (1 Dec 2026). */}
           <YesWaitingBanner />
           <MailboxPausedBanner />

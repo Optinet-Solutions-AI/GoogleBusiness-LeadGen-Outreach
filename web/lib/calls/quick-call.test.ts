@@ -19,6 +19,10 @@ vi.mock("@/lib/test-mode", async () => {
   return { ...rules, getTestMode: async () => tm.mode };
 });
 
+// Emergency stop (1 Dec 2026): off unless a test switches it on.
+const stop = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/outreach-stop", () => ({ STOP_TEXT: "All outreach is stopped (emergency stop).", outreachStopped: async () => stop.on }));
+
 import { QUICK_CALL_PREFIX, quickCampaignName, queueQuickCall } from "./quick-call";
 import { getDb } from "@/lib/db";
 import { addMembers } from "@/lib/campaigns/add-members";
@@ -113,5 +117,16 @@ describe("queueQuickCall in Test mode (redirect, 28 Nov 2026)", () => {
     expect(r).toEqual({ queued: false, campaign_id: null, message: "Test mode is on and the Test list has no test phone, so the call wasn't queued. Add one on the Test list page." });
     expect(upserts).toEqual([]);
     tm.mode = { on: false, emails: [], phones: [], hosts: [] };
+  });
+});
+
+describe("queueQuickCall while the emergency stop is on", () => {
+  it("nothing is queued and the reason is said", async () => {
+    stop.on = true;
+    const upserts = fakeDb({ ...LEAD, phone: "+1 212 555 0199" });
+    const r = await queueQuickCall("L1", {});
+    stop.on = false;
+    expect(r).toEqual({ queued: false, campaign_id: null, message: "All outreach is stopped (emergency stop)." });
+    expect(upserts).toEqual([]);
   });
 });

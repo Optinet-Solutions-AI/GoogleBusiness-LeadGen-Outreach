@@ -12,6 +12,7 @@
  * chosen for that offer), signed by the mailbox it comes from. A protected form (CAPTCHA) or no form = that lead is
  * left for a person (the attempt shows in its Contact page window). The kill switch stops it too.
  */
+import { outreachPaused } from "@/lib/outreach-stop";
 import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
@@ -56,8 +57,7 @@ async function idsWith(table: "contact_form_runs" | "outreach_events", ids: stri
 }
 
 export async function runAutoContactForms(now: number = Date.now()): Promise<{ sent: number; looked: number; note?: string }> {
-  const pausedUntil = process.env.EMAIL_SENDING_PAUSED_UNTIL;
-  if (pausedUntil && Date.parse(pausedUntil) > now) return { sent: 0, looked: 0, note: "kill switch on" };
+  if (await outreachPaused(now)) return { sent: 0, looked: 0, note: "outreach stopped (emergency stop / kill switch)" };
   const db = getDb();
 
   const countToday = async (): Promise<number | null> => {

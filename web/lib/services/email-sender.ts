@@ -16,6 +16,7 @@
  * senders is a later enhancement.
  */
 
+import { STOP_TEXT, outreachPaused, outreachStopped } from "@/lib/outreach-stop";
 import "@/lib/server-guard";
 import { getDb } from "../db";
 import { env } from "../config";
@@ -154,6 +155,11 @@ export async function sendFromAccount(
   html: string,
   options: { screenshotPath?: string; inReplyTo?: string; references?: string[] },
 ): Promise<{ success: true; messageId: string; to: string; subject: string } | { success: false; error: string }> {
+  // Emergency stop (1 Dec 2026): the last gate every email passes, whoever asked for it.
+  if (await outreachStopped()) {
+    log.warn({ to }, "email_sender.emergency_stop");
+    return { success: false, error: STOP_TEXT };
+  }
   const tm = await getTestMode();
   const first = testRecipient(tm, "email", to);
   if (!first) {
@@ -186,10 +192,10 @@ export async function sendOutreachEmail(input: {
   inReplyTo?: string | null;
   references?: string[];
 }): Promise<EmailSendResult> {
-  // Global kill switch — halts all sends while in the future (deliverability incidents).
-  const pausedUntil = process.env.EMAIL_SENDING_PAUSED_UNTIL;
-  if (pausedUntil && Date.parse(pausedUntil) > Date.now()) {
-    log.warn({ until: pausedUntil }, "email_sender.paused");
+  // The emergency stop (app) or the env kill switch: the email WAITS (held, never failed), so its sequence or
+  // campaign carries on after Resume.
+  if (await outreachPaused()) {
+    log.warn({ to: input.to }, "email_sender.paused");
     return { sent: false, noop: false, messageId: null, reason: "paused" };
   }
 

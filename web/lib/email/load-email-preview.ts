@@ -6,6 +6,7 @@
  *          whether it can be sent (with the plain reason when not). Places no paid call, sends nothing.
  * Used by: app/api/leads/[id]/sequence/preview/route.ts
  */
+import { outreachStopped } from "@/lib/outreach-stop";
 import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import {
@@ -99,7 +100,9 @@ export async function loadEmailPreview(leadId: string): Promise<EmailPreview | n
   const now = new Date();
   const pausedUntil = process.env.EMAIL_SENDING_PAUSED_UNTIL;
   let timing: string;
-  if (pausedUntil && Date.parse(pausedUntil) > now.getTime()) {
+  if (await outreachStopped()) {
+    timing = "All outreach is stopped (emergency stop). It goes out after someone presses Resume in the top bar.";
+  } else if (pausedUntil && Date.parse(pausedUntil) > now.getTime()) {
     timing = `All email sending is paused until ${new Date(pausedUntil).toUTCString()}. It goes out after that.`;
   } else if (isWithinWindow(now, cfg.window)) {
     timing = "Goes out within about 15 minutes (sends are spaced out so they look human).";

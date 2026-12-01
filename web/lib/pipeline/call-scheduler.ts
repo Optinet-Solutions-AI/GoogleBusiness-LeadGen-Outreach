@@ -15,6 +15,7 @@
  * lead's phone for that queue entry; every other gate (country, do-not-call, Voizo shadow) still applies.
  */
 
+import { outreachStopped } from "@/lib/outreach-stop";
 import "@/lib/server-guard";
 import { dialTarget, getTestMode } from "@/lib/test-mode";
 import { callOpen } from "../calls/lead-hours";
@@ -145,6 +146,11 @@ export async function runCallTick(opts: { budgetMs?: number; campaignId?: string
 
   // 2. Dial loop.
   while (Date.now() + MIN_LEFT_TO_DIAL_MS < deadline) {
+    // Emergency stop: asked before every dial (calls already ringing above are still followed to their end).
+    if (await outreachStopped()) {
+      summary.stoppedBecause = "emergency_stop";
+      break;
+    }
     const status = await getStatus();
     if (!status.ok) {
       const action = classifyDialRefusal(status.code, status.status);

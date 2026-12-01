@@ -31,7 +31,15 @@ one, reaches out (email sequence, AI phone calls), and tracks every deal to "won
 The sidebar (since 1 Dec 2026): one section open at a time. The section of the page you're on is open; click another
 section name (Overview, Pipeline, Clients, Outreach) to open it and close the rest; click the open one to close it.
 Inbox's unread count shows on a closed Outreach. The **Test mode** switch is in the top bar, beside the bell. The
-gear next to your name (bottom of the sidebar) opens User manual, API docs, Support and Take the tour. While a batch or an Autopilot mission is working, **Running now** sits at the top of the sidebar on
+gear next to your name (bottom of the sidebar) opens User manual, API docs, Support and Take the tour.
+**Stop** (red, top bar) is the emergency stop: after a confirm (with an optional reason) no email, contact form or AI
+call goes out anywhere until someone presses **Resume** (same button, or on the red strip every page then shows).
+What is waiting is kept, not lost; emails already sent and calls already ringing can't be taken back. A **watchdog**
+checks what went out every 10 minutes or so and presses Stop by itself for a clear mistake: leftover template text, a
+business emailed twice within 12 hours or after it opted out, a bounce storm (20%+ of 10+ emails), 2 spam complaints,
+sending that keeps failing, repeated calls to one business, a form sent twice, or a mistake the AI found and could
+quote from the message. In Test mode it only reports, it never stops. The **bell** (top bar) lists what's new: who
+said yes or opened their sample, stops and resumes, watchdog findings, paused mailboxes, set-up still missing. While a batch or an Autopilot mission is working, **Running now** sits at the top of the sidebar on
 every page: its steps with ticks, the live line ("checking websites… 12 of 42") and a clock. It also lists a batch
 that is paused or a plan ready to approve (for a day), and for 10 minutes one that just finished or stopped. Click one
 to open it. The arrow on "Running now" folds the card.

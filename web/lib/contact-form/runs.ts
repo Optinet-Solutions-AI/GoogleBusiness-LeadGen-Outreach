@@ -15,6 +15,7 @@
  * than 8 minutes after the click (the dashboard says "check their page" at 10). A send that dies after it started
  * is "unknown", never "failed".
  */
+import { outreachPaused, outreachStopped } from "@/lib/outreach-stop";
 import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
@@ -104,7 +105,10 @@ const refuse = (reason: StartRefusal): Refused => ({ ok: false, reason, message:
 
 export interface RunsDeps {
   now: () => number;
-  paused: () => boolean;
+  /** The emergency stop or the env kill switch. */
+  paused: () => boolean | Promise<boolean>;
+  /** The emergency stop alone, asked again right before the Send click. */
+  stopped?: () => Promise<boolean>;
   loadLead: (id: string) => Promise<FormLead | null>;
   suppressed: (lead: FormLead) => Promise<boolean>;
   account: (senderEmail?: string) => Promise<{ email: string; fromName: string | null } | null>;
@@ -174,7 +178,7 @@ export async function startSend(
   input: { runId: string; senderEmail?: string; subject: string; message: string; offerKey?: string },
   deps: RunsDeps = defaultDeps,
 ): Promise<{ ok: true; run: FormRun } | Refused> {
-  if (deps.paused()) return refuse("paused");
+  if (await deps.paused()) return refuse("paused");
   const lead = await deps.loadLead(leadId);
   if (!lead) return refuse("no_lead");
   // Test mode: the form goes to the test page (refused without the app's address, never their real page).
@@ -212,7 +216,7 @@ export async function startLookThenSend(
   input: { senderEmail?: string; subject: string; message: string; offerKey?: string },
   deps: RunsDeps = defaultDeps,
 ): Promise<{ ok: true; run: FormRun } | Refused> {
-  if (deps.paused()) return refuse("paused");
+  if (await deps.paused()) return refuse("paused");
   if (!input.message.trim()) return refuse("empty");
   // Test mode without the app's address: refused before the look (never their real page).
   const lead = await deps.loadLead(leadId);
@@ -395,14 +399,20 @@ export async function runSendStep(runId: string, deps: RunsDeps = defaultDeps): 
       model: deps.model(),
       deadline: claimedAt + SEND_START_LIMIT_MS,
       // Cancel pressed = the run is no longer "sending" (asked before the paid steps and right before the click).
-      cancelled: async () => (await deps.getRun(run.id))?.status !== "sending",
+      // The emergency stop counts as a cancel: pressed while the form is being filled, the click never happens.
+      cancelled: async () => (await deps.getRun(run.id))?.status !== "sending" || ((await deps.stopped?.()) ?? false),
     });
     const filled = r.filledShot ? await deps.upload(shotPath(run, "filled"), r.filledShot) : null;
     const result = r.resultShot ? await deps.upload(shotPath(run, "result"), r.resultShot) : null;
     const usd = formUsd(r.usage, deps.prices());
     if (r.outcome === "cancelled") {
-      // The operator's Cancel already set the status: keep it, add what the attempt cost and what was filled.
-      await deps.updateRun(run.id, { fields: r.fields, filled_shot_url: filled, usd, updated_at: stamp() });
+      // The operator's Cancel already set the status: keep it, add what the attempt cost and what was filled. Stopped
+      // by the emergency stop instead: the run is still "sending", so close it as cancelled (nothing was sent).
+      const byStop = (await deps.getRun(run.id))?.status === "sending";
+      await deps.updateRun(run.id, {
+        fields: r.fields, filled_shot_url: filled, usd, updated_at: stamp(),
+        ...(byStop ? { status: "cancelled" as RunStatus, reason: "Stopped by the emergency stop before Send was pressed. Nothing was sent." } : {}),
+      });
       log.info({ run_id: run.id, lead_id: lead.id, usd }, "contact_form.send_cancelled");
       return;
     }
@@ -446,10 +456,8 @@ const LEAD_COLS = "id,business_name,website_url,contact_page_url,stage,inbox_sta
 
 const defaultDeps: RunsDeps = {
   now: () => Date.now(),
-  paused: () => {
-    const until = process.env.EMAIL_SENDING_PAUSED_UNTIL;
-    return Boolean(until && Date.parse(until) > Date.now());
-  },
+  paused: () => outreachPaused(),
+  stopped: () => outreachStopped(),
   loadLead: async (id) => {
     const { data } = await getDb().from("leads").select(LEAD_COLS).eq("id", id).maybeSingle();
     return (data as FormLead | null) ?? null;

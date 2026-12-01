@@ -15,6 +15,7 @@
 import { z } from "zod";
 import { withApi } from "@/lib/api-wrap";
 import { ok, fail } from "@/lib/response";
+import { STOP_TEXT, outreachStopped } from "@/lib/outreach-stop";
 import { isDbConfigured } from "@/lib/safe-db";
 import { getSenderAccount, sendFromAccount } from "@/lib/services/email-sender";
 
@@ -37,6 +38,7 @@ export const POST = withApi(async (req) => {
   if (pausedUntil && Date.parse(pausedUntil) > Date.now()) {
     return fail(`Email sending is paused until ${pausedUntil}.`, 409);
   }
+  if (await outreachStopped()) return fail(STOP_TEXT, 409);
 
   const account = await getSenderAccount(email).catch(() => null);
   if (!account) return fail(`No active mailbox for ${email}.`, 404);

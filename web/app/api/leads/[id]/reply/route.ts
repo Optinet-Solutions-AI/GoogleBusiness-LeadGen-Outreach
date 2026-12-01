@@ -14,6 +14,7 @@
 import { z } from "zod";
 import { withApi } from "@/lib/api-wrap";
 import { ok, fail } from "@/lib/response";
+import { STOP_TEXT, outreachStopped } from "@/lib/outreach-stop";
 import { isDbConfigured } from "@/lib/safe-db";
 import { getDb } from "@/lib/db";
 import { getSenderAccount, sendFromAccount } from "@/lib/services/email-sender";
@@ -49,6 +50,7 @@ export const POST = withApi(async (req, { params }) => {
   if (pausedUntil && Date.parse(pausedUntil) > Date.now()) {
     return fail(`Email sending is paused until ${pausedUntil}.`, 409);
   }
+  if (await outreachStopped()) return fail(STOP_TEXT, 409);
 
   const db = getDb();
   const { data: lead } = await db

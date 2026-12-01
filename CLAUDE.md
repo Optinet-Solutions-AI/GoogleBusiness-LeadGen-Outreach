@@ -160,6 +160,19 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    token SITE_BEACON_SECRET). Leads with a website check under 90 days get <slug>.pages.dev/compare (their site beside
    ours + measured problems only; website_review.compare_url), linked by the redesign follow-up. Existing samples:
    scripts/republish-samples.ts or MODE=republish-samples (copy the live site + redeploy, no Gemini).
+   EMERGENCY STOP + WATCHDOG + BELL (1 Dec 2026, workflow stop_outreach.md, no migration): the red Stop in the top bar
+   (components/EmergencyStop{,Status}.tsx, POST /api/outreach-stop) sets app_settings 'outreach_stop'; every send point
+   reads it (lib/outreach-stop.ts: sendFromAccount, sendOutreachEmail [held], voizo placeCall, call tick + quick-call,
+   contact-form request AND right before the Send click, send-simple, Autopilot runner, auto forms, sequence tick, SMS,
+   Inbox / test-send routes); unreadable = stopped (fail closed); the older EMAIL_SENDING_PAUSED_UNTIL still works
+   (outreachPaused). Red strip on every page while on. Watchdog (lib/watchdog/{rules,ai-review,run}.ts, before the
+   sequence / automation / call ticks, ≤ every 10 min, state in app_settings 'outreach_watchdog'): fixed rules (leftover
+   template text, same lead emailed twice in 12 h or after opt-out, bounce storm, 2 complaints, failing sends, volume,
+   repeat calls, duplicate forms) + OpenAI reads ≤ WATCHDOG_AI_MAX_PER_RUN new messages (OPENAI_WATCHDOG_MODEL, ~1¢);
+   an AI finding stops only when its quote is really in the message (else a warning). A stop finding presses the stop
+   (by "watchdog"); in Test mode it only reports; after Resume it looks only at what went out since. The bell
+   (components/NotificationsBell.tsx, GET /api/notifications, lib/notifications/*) lists team alerts, stops / resumes,
+   watchdog findings, paused mailboxes and set-up missing (postal address), all derived, "seen" per browser.
    MINIMAL BATCHES + FIND LEADS SCREENS (1 Dec 2026, operator: "too many text… I want a minimal design"): Batches =
    title, count, icons beside Find leads (components/batches/BatchesToolbar.tsx: search, filters, sort, Daily batches
    + stopped missions in a right-hand SidePanel), the table. "Describe it" = the ✨ joined to Find leads (side panel,
@@ -552,6 +565,7 @@ This is non-negotiable. The point is: open any file, read 4 lines, know what it 
 | `OPENAI_SCORE_MODEL` / `LEAD_SCORE_MAX_PER_BATCH` | Lead score (workflow score_leads.md): model (default `gpt-5.4-mini`, priced with the `OPENAI_CONTACT_USD_PER_MTOK_*` rates, ~0.5¢ a lead) / most leads scored per scrape batch or "Score this batch" run (100; 0 = off). Uses `OPENAI_API_KEY` (Cloud Run for scraping / batches, Vercel for Score again) | no |
 | `OPENAI_REPLY_MODEL` / `REPLY_AI_MAX_PER_RUN` | AI reply handling (workflow handle_replies_with_ai.md): model (default `gpt-5.4-mini`, priced with the `OPENAI_CONTACT_USD_PER_MTOK_*` rates, ~1¢ a reply) / most replies drafted per inbox-tick run (30). Cloud Run for the tick, Vercel for Redraft | no |
 | `OPENAI_BRAIN_MODEL` | The Brain's model (default `gpt-5.4-mini`): reads the job typed on `/brain` (Vercel) and judges each lead (Cloud Run), ~1¢ a lead, priced with the `OPENAI_CONTACT_USD_PER_MTOK_*` rates. Uses `OPENAI_API_KEY` | no |
+| `OPENAI_WATCHDOG_MODEL` / `WATCHDOG_AI_MAX_PER_RUN` | Outreach watchdog's AI part (workflow stop_outreach.md): model (default gpt-5.4-mini, priced with `OPENAI_CONTACT_USD_PER_MTOK_*`, ~1¢ a run) / most messages read per run (8; 0 = fixed rules only). Cloud Run | no |
 | `OPENAI_CALL_BRIEF_MODEL` / `CALL_BRIEF_MAX_PER_RUN` | Call back brief: model (default gpt-5.4-mini, priced with `OPENAI_CONTACT_USD_PER_MTOK_*`) / most briefs per call tick (10; 0 = button only). Cloud Run + Vercel | no |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` / `TEAM_ALERT_EMAIL` / `BOOKING_URL` / `MAIL_POSTAL_ADDRESS` | "They said yes" alert channels (empty = off; workflow alert_the_team.md) / a booking page for reply drafts (empty = ask for a time) / our postal address in every cold email's footer. Cloud Run + Vercel | no |
 | `SITE_BEACON_SECRET` | Sample-site token secret, same on Vercel + Cloud Run (empty = derived from the service key) | no |
@@ -737,6 +751,8 @@ The classifier already segments these correctly (`deriveSegment` in `lib/segment
 | `/api/health/openai` | GET | Is AI research available? `{state: ok\|missing\|key_invalid\|no_credit\|unreachable, reason, message}` (free key check + last real outcome) |
 | `/api/brain/jobs` · `/:id` · `/:id/approve` · `/:id/control` | GET/POST · GET/PATCH · POST · POST | The Brain: list / give a job `{command}` as JSON or multipart (command + `files`: a list and/or briefs, ≤5, 4 MB; 400 + plain reason for files it can't take, 503 without 081) (a reply, or a job in "asking" with its questions); read a job + its plan rows / `{action: refine, missing?\|batchId?}` or `{action: start, settings}` (the search or the planning starts); approve `{rows: [{leadId, approved, channels, offer}]}` (emails set up, forms + calls scheduled); `{action: pause\|resume\|cancel\|raise_budget}`. 409 + plain reason when refused, 503 when 074 / OpenAI is missing |
 | `/api/brain/jobs/:id/email?leadId=&offer=&key=` | GET | Autopilot plan's Email window: that lead's exact email for the offer / saved template (free, nothing sent; 404 when the lead isn't in the plan) |
+| `/api/outreach-stop` | GET · POST | The emergency stop: read it · `{action: stop, reason?}` / `{action: resume}` (409 + reason when it can't be saved / read) |
+| `/api/notifications` | GET | The bell: `{notices}` (who said yes, stops, watchdog findings, paused mailboxes, set-up missing) |
 | `/api/test-mode` | GET · POST | The test list `{action: add\|remove, kind, value}` · the chip's switch `{action: set, on}` (409 + reason when the setting can't be read) |
 | `/api/assistant` | GET / POST | In-app assistant: `{configured}` / ask one question `{question, history?, page?}` → `{answer, in_scope}` |
 | `/api/pricing/creatives` | GET | Creative Studio cost preview (no paid calls) |
@@ -819,6 +835,7 @@ This project is tracked in an external Project Management System (PMS). **Keep i
 - **Screenshots / Playwright**: need Chromium → run on the **Cloud Run job only** (no local Chromium; capture no-ops locally).
 - **Serverless timeouts**: don't run long work (scrape/build/screenshot/sequence) in a Vercel Route Handler (60s). Use the Cloud Run job (`MODE=…`) or the CLI.
 - **GDPR**: do not target EU prospects until compliance is reviewed (⚠️ not gated in code).
+- **Emergency stop** (workflow stop_outreach.md): Claude never presses Resume on a stop someone else (a person or the watchdog) made without the operator's word.
 - **Test mode** (075): while on, nothing is sent outside the test list. Since 30 Nov 2026 the operator can switch it in the app (the chip on every page, with a confirm). Claude never switches it off (the chip's API or `scripts/test-mode.ts --off`) without the operator's explicit word.
 
 ---

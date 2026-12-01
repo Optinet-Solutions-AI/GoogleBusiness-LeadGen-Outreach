@@ -16,6 +16,7 @@
  * exactly that text as "Re: <subject>": no screenshot, no translation, any lead type.
  */
 
+import { outreachPaused } from "@/lib/outreach-stop";
 import { getDb } from "../db";
 import { getLogger } from "../logger";
 import { isMissingColumn } from "../db-errors";
@@ -526,10 +527,9 @@ async function loadLeadCopies(db: ReturnType<typeof getDb>, ids: string[]): Prom
 export async function runSequenceTick(opts?: { limit?: number }): Promise<TickSummary> {
   const summary: TickSummary = { due: 0, sent: 0, held: 0, stopped: 0, completed: 0, skipped: 0 };
 
-  // Global kill switch (deliverability incidents) — same as sendOutreachEmail.
-  const pausedUntil = process.env.EMAIL_SENDING_PAUSED_UNTIL;
-  if (pausedUntil && Date.parse(pausedUntil) > Date.now()) {
-    log.warn({ until: pausedUntil }, "sequence.paused");
+  // The emergency stop (app) or the env kill switch — same as sendOutreachEmail: nothing is touched, steps wait.
+  if (await outreachPaused()) {
+    log.warn("sequence.paused (emergency stop / kill switch)");
     return { ...summary, paused: true };
   }
 
