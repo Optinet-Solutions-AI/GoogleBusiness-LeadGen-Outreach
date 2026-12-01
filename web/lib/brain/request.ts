@@ -13,7 +13,29 @@ export const createBody = z.object({
   gap: z.enum(["no_site_good_reviews", "old_site_busy", "good_site_no_booking", "low_rating"]).nullable().optional(),
 });
 
+/** The Find leads form's search (merged Batches + Autopilot, 1 Dec 2026): lib/brain/merge.ts FormMission. */
+export const formMission = z.object({
+  niche: z.string().trim().min(1, "Pick or type the kind of business").max(80),
+  place: z.string().trim().min(1, "Type the city or state").max(120),
+  countryCode: z.string().trim().length(2),
+  count: z.number().int().min(1).max(300),
+});
+
+/** POST /api/brain/jobs with the form (no words to read): create the mission and start it at once. */
+export const formCreateBody = z.object({
+  form: formMission,
+  settings: z.unknown(),
+  gap: z.enum(["no_site_good_reviews", "old_site_busy", "good_site_no_booking", "low_rating"]).nullable().optional(),
+});
+
+/** POST /api/batches/:id/autopilot: "Let Autopilot work this batch". */
+export const handOverBody = z.object({ settings: z.unknown() });
+
 export const patchBody = z.discriminatedUnion("action", [
+  // The Find leads form submitted over a "Describe it instead" draft (form null for a list).
+  z.object({ action: z.literal("form"), form: formMission.nullable(), settings: z.unknown() }),
+  // The form closed without starting the draft.
+  z.object({ action: z.literal("cancel_draft") }),
   // The operator answered the missing question, or picked the batch from the list.
   z.object({ action: z.literal("refine"), missing: z.string().trim().max(200).optional(), batchId: z.string().uuid().optional() }),
   // The settings (cleaned and clamped in lib/brain/rules.ts): start the search / the planning.

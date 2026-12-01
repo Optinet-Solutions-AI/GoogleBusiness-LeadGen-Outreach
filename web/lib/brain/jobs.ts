@@ -27,6 +27,7 @@ import { COMMAND_SCHEMA, WHAT_I_CAN_DO, commandInstructions, matchBatch, parseAs
 import { cleanSettings, FORM_USD, JUDGE_USD_PER_LEAD, MAX_COUNT, type JobSettings, type JobStatus } from "./rules";
 import { NO_CHECKS, setupEstimate, withNeeded, type AiChecks, type JobSetup, type SetupPrices } from "./setup";
 import { gapDef, type GapKey } from "./gaps";
+import { ACTIVE_MISSION, formToAsk, handOverRefusal, type FormMission } from "./merge";
 import { createHash } from "node:crypto";
 import { filterKnown, importEstimate, importLeadRow, phoneKey, siteKey, type AttachmentNote, type ImportRow, type KnownContacts } from "./attachments";
 
@@ -98,6 +99,8 @@ export interface JobsDeps {
   /** Save a list's rows as the batch's leads, ready for the enrichment-only run. */
   /** Saves the rows as the batch's leads; a row with no country takes countryCode (the EU / UK rules read it). */
   insertLeads: (batchId: string, rows: ImportRow[], countryCode: string) => Promise<void>;
+  /** Is a mission still in play on this batch (merge.ts ACTIVE_MISSION)? One live mission per batch. */
+  activeMissionOnBatch: (batchId: string) => Promise<boolean>;
 }
 
 /* ---------------------------------------------------------------- db ------------------------------------------- */
@@ -230,6 +233,11 @@ const defaultDeps: JobsDeps = {
   },
   knownContacts: (rows) => loadKnownContacts(rows),
   insertLeads: (batchId, rows, countryCode) => insertImportLeads(batchId, rows, countryCode),
+  activeMissionOnBatch: async (batchId) => {
+    const { data, error } = await getDb().from("brain_jobs").select("id").eq("batch_id", batchId).in("status", [...ACTIVE_MISSION]).limit(1);
+    if (error) throw new Error(error.message);
+    return (data ?? []).length > 0;
+  },
 };
 
 /* ---------------------------------------------------------------- questions ------------------------------------ */
@@ -595,4 +603,93 @@ async function insertImportLeads(batchId: string, rows: ImportRow[], countryCode
   }
   const { error } = await db.from("batches").update({ resume_from: "enrich" }).eq("id", batchId);
   if (error) throw new Error(error.message);
+}
+
+/* ---------------------------------------------------------------- one-step missions (merged Batches, 1 Dec 2026) --- */
+
+type StartResult = { ok: true; job: BrainJob } | { ok: false; message: string };
+
+/**
+ * "Autopilot works them" on the Find leads form: a complete find-and-work mission (nothing to ask: the form had every
+ * field, so no AI reads any words), started at once through startJob and all its checks. A start that is refused
+ * closes the mission, so no half-made mission is left behind.
+ */
+export async function createFormJob(
+  form: FormMission,
+  input: { settings: unknown; gap?: GapKey | null; oidcToken: string | null },
+  deps: JobsDeps = defaultDeps,
+): Promise<StartResult> {
+  const ask = formToAsk(form);
+  const job = await deps.insertJob({
+    command: `Find ${ask.count} ${ask.niche} in ${ask.place} and work them`,
+    intent: "find_and_work",
+    ask,
+    batch_id: null,
+    brief: null,
+    attachments: null,
+    import_rows: null,
+    ...(input.gap ? { settings: { gap: input.gap } } : {}),
+  });
+  if (job === "no_table") throw new Error(MISSING_074);
+  const r = await startJob(job.id, { settings: input.settings, oidcToken: input.oidcToken }, deps);
+  if (!r.ok) await deps.updateJob(job.id, { status: "cancelled", notice: r.message }, ["asking"]);
+  log.info({ job_id: job.id, ok: r.ok }, "brain.form_job");
+  return r;
+}
+
+/** The Find leads form submitted over a "Describe it instead" draft: the form's search wins, then the same start. */
+export async function startDraftWithForm(
+  id: string,
+  form: FormMission | null,
+  input: { settings: unknown; oidcToken: string | null },
+  deps: JobsDeps = defaultDeps,
+): Promise<StartResult> {
+  const job = await deps.getJob(id);
+  if (!job) return { ok: false, message: "Job not found." };
+  if (job.status !== "asking") return { ok: false, message: "This job has already started." };
+  if (job.intent === "find_and_work") {
+    if (!form) return { ok: false, message: "Fill in what to search for first." };
+    if (!(await deps.updateJob(id, { ask: formToAsk(form) }, ["asking"]))) return { ok: false, message: "This job has already started." };
+  }
+  return startJob(id, input, deps);
+}
+
+/** "Let Autopilot work this batch": a finished batch, nothing else on it, becomes a work-the-batch mission and plans. */
+export async function createBatchJob(
+  batchId: string,
+  input: { settings: unknown; oidcToken: string | null },
+  deps: JobsDeps = defaultDeps,
+): Promise<StartResult> {
+  const batch = (await deps.batches()).find((b) => b.id === batchId);
+  if (!batch) return { ok: false, message: "Batch not found." };
+  const refusal = handOverRefusal({
+    batchStatus: batch.status,
+    activeMission: batch.status === "done" ? await deps.activeMissionOnBatch(batchId) : false,
+    emailBusy: batch.status === "done" ? await deps.batchBusy(batchId) : null,
+  });
+  if (refusal) return { ok: false, message: refusal };
+  const ask: Ask = { intent: "work_batch", niche: batch.niche, place: batch.city, countryCode: batch.country_code ?? "us", count: null, batchHint: null, missing: null };
+  const job = await deps.insertJob({
+    command: `Work the ${[batch.niche, batch.city].filter(Boolean).join(" · ")} batch`,
+    intent: "work_batch",
+    ask,
+    batch_id: batchId,
+    brief: null,
+    attachments: null,
+    import_rows: null,
+  });
+  if (job === "no_table") throw new Error(MISSING_074);
+  const r = await startJob(job.id, input, deps);
+  if (!r.ok) await deps.updateJob(job.id, { status: "cancelled", notice: r.message }, ["asking"]);
+  return r;
+}
+
+/** The Find leads form closed over a Describe draft it never started: close the draft (nothing was spent but the reading). */
+export async function cancelDraft(id: string, deps: JobsDeps = defaultDeps): Promise<boolean> {
+  return deps.updateJob(id, { status: "cancelled", notice: "Closed before it started. Nothing was spent." }, ["asking"]);
+}
+
+/** The per-lead prices the Find leads form's Autopilot section estimates with (the same as the Set up card's). */
+export function setupPrices(intent: BrainJob["intent"], leads: number): SetupPrices {
+  return defaultDeps.prices(intent, leads);
 }

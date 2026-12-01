@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it, vi } from "vitest";
-import { MISSING_074, createJob, forBrowser, isMissingTable, refineJob, startJob, type BrainJob, type JobsDeps } from "./jobs";
+import { MISSING_074, cancelDraft, createBatchJob, createFormJob, createJob, forBrowser, isMissingTable, refineJob, startDraftWithForm, startJob, type BrainJob, type JobsDeps } from "./jobs";
 import { WHAT_I_CAN_DO, type Ask } from "./command";
 import { DEFAULT_SETTINGS } from "./rules";
 import { NO_CHECKS, type SetupPrices } from "./setup";
@@ -43,6 +43,7 @@ function deps(over: Partial<JobsDeps> = {}): JobsDeps {
     startPlan: vi.fn(async () => {}),
     knownContacts: vi.fn(async () => ({ emails: new Set<string>(), phones: new Set<string>(), hosts: new Set<string>(), reason: new Map<string, string>() })),
     insertLeads: vi.fn(async () => {}),
+    activeMissionOnBatch: vi.fn(async () => false),
     ...over,
   };
 }
@@ -342,5 +343,72 @@ describe("review fixes (27 Nov 2026)", () => {
     expect(isMissingTable({ code: "42703", message: 'column brain_jobs.import_rows does not exist' })).toBe(false);
     expect(isMissingTable({ code: "PGRST205", message: "Could not find the table 'public.brain_jobs' in the schema cache" })).toBe(true);
     expect(isMissingTable({ code: "42P01", message: 'relation "brain_jobs" does not exist' })).toBe(true);
+  });
+});
+
+describe("one-step missions (Batches + Autopilot merged, 1 Dec 2026)", () => {
+  const FORM = { niche: "plumber", place: "Austin, TX", countryCode: "us", count: 20 };
+  const SETTINGS = { ...DEFAULT_SETTINGS, budgetUsd: 20, leads: 20 };
+
+  it("createFormJob: a complete find-and-work mission from the form, started at once", async () => {
+    const d = deps();
+    const r = await createFormJob(FORM, { settings: SETTINGS, oidcToken: "tok" }, d);
+    expect(r).toMatchObject({ ok: true });
+    expect(d.understand).not.toHaveBeenCalled();
+    const row = (d.insertJob as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(row).toMatchObject({ intent: "find_and_work", command: "Find 20 plumber in Austin, TX and work them", ask: { niche: "plumber", place: "Austin, TX", count: 20, missing: null } });
+    expect((d.createBatch as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ niche: "plumber", city: "Austin, TX", limit: 20, extra: { brain_job_id: "J1" } });
+  });
+
+  it("createFormJob: a gap mission keeps its rule", async () => {
+    const d = deps();
+    await createFormJob(FORM, { settings: SETTINGS, gap: "old_site_busy", oidcToken: null }, d);
+    expect((d.insertJob as ReturnType<typeof vi.fn>).mock.calls[0][0].settings).toEqual({ gap: "old_site_busy" });
+  });
+
+  it("createFormJob: a budget under the estimate starts nothing and closes the mission", async () => {
+    const d = deps();
+    const r = await createFormJob({ ...FORM, count: 100 }, { settings: { ...DEFAULT_SETTINGS, budgetUsd: 1, leads: 100 }, oidcToken: null }, d);
+    expect(r).toMatchObject({ ok: false });
+    expect(d.createBatch).not.toHaveBeenCalled();
+    expect(d.updateJob).toHaveBeenLastCalledWith("J1", expect.objectContaining({ status: "cancelled" }), ["asking"]);
+  });
+
+  it("startDraftWithForm: the Describe draft takes the form's search, then starts", async () => {
+    const d = deps();
+    const r = await startDraftWithForm("J1", FORM, { settings: SETTINGS, oidcToken: null }, d);
+    expect(r).toMatchObject({ ok: true });
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ ask: expect.objectContaining({ niche: "plumber", place: "Austin, TX" }) }), ["asking"]);
+    expect((d.createBatch as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ niche: "plumber" });
+  });
+
+  it("startDraftWithForm: a mission already started is refused", async () => {
+    const d = deps({ getJob: vi.fn(async () => job({ status: "running" })) });
+    expect(await startDraftWithForm("J1", FORM, { settings: SETTINGS, oidcToken: null }, d)).toMatchObject({ ok: false });
+    expect(d.createBatch).not.toHaveBeenCalled();
+  });
+
+  it("createBatchJob: a finished batch with nothing on it becomes a work-the-batch mission and plans", async () => {
+    const d = deps();
+    const r = await createBatchJob("B1", { settings: { ...DEFAULT_SETTINGS, budgetUsd: 20 }, oidcToken: null }, d);
+    expect(r).toMatchObject({ ok: true });
+    expect((d.insertJob as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ intent: "work_batch", batch_id: "B1", command: "Work the dentists · Austin, TX batch" });
+    expect(d.startPlan).toHaveBeenCalledOnce();
+  });
+
+  it("createBatchJob: refused while another mission works it, while it is emailed, or before it is done", async () => {
+    const busy = deps({ activeMissionOnBatch: vi.fn(async () => true) });
+    expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, busy)).toEqual({ ok: false, message: "Autopilot is already working this batch." });
+    const emailed = deps({ batchBusy: vi.fn(async () => "This batch is already being emailed.") });
+    expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, emailed)).toEqual({ ok: false, message: "This batch is already being emailed." });
+    const running = deps({ batches: vi.fn(async () => [{ id: "B1", niche: "dentists", city: "Austin, TX", status: "running", country_code: "us" }]) });
+    expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, running)).toEqual({ ok: false, message: "Only a finished batch can be handed to Autopilot." });
+    for (const d of [busy, emailed, running]) expect(d.insertJob).not.toHaveBeenCalled();
+  });
+
+  it("cancelDraft: only a mission that hasn't started", async () => {
+    const d = deps();
+    expect(await cancelDraft("J1", d)).toBe(true);
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "cancelled" }), ["asking"]);
   });
 });

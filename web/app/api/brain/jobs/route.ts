@@ -2,6 +2,7 @@
  * api/brain/jobs/route.ts — the Brain: list the jobs, or give it a new one in plain words.
  *
  * Inputs:  GET  —
+ *          POST { form, settings, gap? } JSON (the Find leads form: made + started, 1 Dec 2026), or
  *          POST { command, gap? } (3–500 characters) as JSON, or multipart/form-data: command (+ gap) + up to 5 files
  *          (≤ 4 MB in total): one list (.csv / .xlsx) and / or briefs (.pdf / .docx / .txt / .md / images), 27 Nov
  *          2026; gap = a gap mission's keep-only rule (1 Dec 2026, lib/brain/gaps.ts)
@@ -19,8 +20,9 @@ import { withApi } from "@/lib/api-wrap";
 import { ok, fail } from "@/lib/response";
 import { isDbConfigured } from "@/lib/safe-db";
 import { BrainError } from "@/lib/services/openai-brain";
-import { MISSING_074, MISSING_081, brainFilesReady, createJob, listJobs, type JobFiles } from "@/lib/brain/jobs";
-import { createBody } from "@/lib/brain/request";
+import { MISSING_074, MISSING_081, brainFilesReady, createFormJob, createJob, forBrowser, listJobs, type JobFiles } from "@/lib/brain/jobs";
+import { createBody, formCreateBody } from "@/lib/brain/request";
+import { isCloudRunConfigured } from "@/lib/services/cloud-run";
 import { checkFiles } from "@/lib/brain/attachments";
 import { readUploads } from "@/lib/brain/read-files";
 
@@ -45,6 +47,23 @@ export const GET = withApi(async () => {
 
 export const POST = withApi(async (req) => {
   if (!isDbConfigured()) return fail("Supabase not configured", 503);
+  // The Find leads form with "Autopilot works them" (1 Dec 2026): JSON { form, settings, gap? } → made and started.
+  if (!(req.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+    const raw = (await req.clone().json().catch(() => null)) as { form?: unknown } | null;
+    if (raw && raw.form !== undefined) {
+      const f = formCreateBody.safeParse(raw);
+      if (!f.success) return fail(f.error.issues[0]?.message ?? "Invalid body", 400);
+      if (!isCloudRunConfigured()) return fail("Autopilot needs the Cloud Run worker (not available locally).", 503);
+      const oidcToken = req.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN || null;
+      try {
+        const s = await createFormJob(f.data.form, { settings: f.data.settings, gap: f.data.gap ?? null, oidcToken });
+        return s.ok ? ok({ job: forBrowser(s.job) }, { status: 202 }) : fail(s.message, 409);
+      } catch (err) {
+        if (err instanceof Error && err.message === MISSING_074) return fail(MISSING_074, 503);
+        throw err;
+      }
+    }
+  }
   const msg = await readMessage(req).catch(() => null);
   if (!msg) return fail("Couldn't read the message. Try again.", 400);
   // With files, a short or empty message is fine: the files say what to do.
