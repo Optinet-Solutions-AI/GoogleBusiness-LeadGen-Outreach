@@ -76,7 +76,7 @@ export function ScoreBatchButton({ batchId }: { batchId: string }) {
       className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-surface px-3 py-1.5 text-[13px] font-medium text-ink-muted hover:text-ink hover:bg-surface-alt transition-colors"
     >
       <Gauge className="h-4 w-4" />
-      Score this batch
+      Score this search
     </button>
   );
 }

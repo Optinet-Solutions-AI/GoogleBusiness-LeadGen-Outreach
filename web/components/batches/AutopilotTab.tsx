@@ -37,7 +37,7 @@ export function AutopilotTab({
         <JobView jobId={jobId} onChanged={refresh} />
         {earlier.length > 0 && (
           <details className="mt-4 rounded-lg border border-rule px-3 py-2">
-            <summary className="cursor-pointer text-[12px] font-semibold text-ink-muted">Earlier missions on this batch ({earlier.length})</summary>
+            <summary className="cursor-pointer text-[12px] font-semibold text-ink-muted">Earlier missions on this search ({earlier.length})</summary>
             <ul className="mt-2 space-y-1 text-[12px] text-ink-muted">
               {earlier.map((e) => (
                 <li key={e.jobId}>

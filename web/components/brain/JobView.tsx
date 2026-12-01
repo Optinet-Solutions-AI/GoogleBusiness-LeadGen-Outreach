@@ -275,7 +275,7 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
                 ))}
               </select>
               <Button onClick={() => void post("", "PATCH", { action: "refine", batchId })} loading={busy} disabled={busy || !batchId}>
-                Use this batch
+                Use this search
               </Button>
             </div>
           ) : (

@@ -156,7 +156,7 @@ export function BatchesTable({
   total: number;
 }) {
   const router = useRouter();
-  const server = useServerTable({ sort, page, per, total, noun: "batches" });
+  const server = useServerTable({ sort, page, per, total, noun: "searches" });
   return (
     <DataTable
       rows={rows}

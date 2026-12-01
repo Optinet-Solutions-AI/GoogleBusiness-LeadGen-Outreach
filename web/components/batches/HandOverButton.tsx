@@ -61,7 +61,7 @@ export function HandOverButton({ batchId, leads, refusal, openOnLoad }: { batchI
         onClick={() => setOpen(true)}
       >
         <Brain className="h-4 w-4" strokeWidth={2} aria-hidden />
-        Let Autopilot work this batch
+        Let Autopilot work this search
       </button>
       {open && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" onClick={() => !busy && setOpen(false)}>

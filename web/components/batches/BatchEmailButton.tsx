@@ -53,7 +53,7 @@ export function BatchEmailButton({ batchId }: { batchId: string }) {
   return (
     <>
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)} title="Email the leads in this search automatically, a few a day">
-        <Mail className="h-4 w-4" /> Email this batch
+        <Mail className="h-4 w-4" /> Email this search
       </Button>
       {open && <BatchEmailModal batchId={batchId} onClose={() => setOpen(false)} />}
     </>
@@ -121,7 +121,7 @@ function BatchEmailModal({ batchId, onClose }: { batchId: string; onClose: () =>
       >
         <header className="flex items-start justify-between gap-3 px-5 py-4 border-b border-rule">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold text-ink truncate">Email this batch{plan ? ` · ${plan.batchName}` : ""}</h2>
+            <h2 className="text-[15px] font-semibold text-ink truncate">Email this search{plan ? ` · ${plan.batchName}` : ""}</h2>
             <p className="text-[12px] text-ink-muted">
               Each lead gets the email Send email would pick for its offer. A few go out each weekday, 9:00 to 17:00 in their country&rsquo;s time.
             </p>
