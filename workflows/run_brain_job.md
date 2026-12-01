@@ -1,5 +1,13 @@
 # Run an Autopilot mission (the page that was "Brain")
 
+> **Where it is now (1 Dec 2026):** Autopilot lives in **Batches**; the /brain page only redirects. Start one from
+> **Find leads → Then: Autopilot works them** (or **My own list**), from **Describe it instead** at the top of Batches
+> (the form opens filled in; the gap buttons are there), or from a finished batch's **Let Autopilot work this batch**.
+> The mission is the **Autopilot** section at the top of its batch page; everything below about Set up, Review,
+> Approve, Running, Pause / Cancel, samples and holds works as written there. Batches list: Mode column (Manual /
+> Autopilot) and filter; an Autopilot row's Status is the mission's stage. Missions that stopped before finding anyone:
+> the fold at the bottom of Batches. Spec: `docs/superpowers/specs/2026-12-01-batches-autopilot-merge-design.md`.
+
 Since 26 Nov 2026 (Meny: "the system will have to send automatically, so I don't need to get into each lead").
 Design: `docs/superpowers/specs/2026-11-26-brain-jobs-design.md`. Migration **074**.
 

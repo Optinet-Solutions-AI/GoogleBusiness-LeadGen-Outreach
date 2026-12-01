@@ -38,9 +38,8 @@ Overview
 - [Analytics](/analytics) — funnel, conversion rates, cost per finished lead.
 - [Revenue](/revenue) — setup fees and monthly hosting from won clients.
 - [Status](/status) — plain-English activity summary for a week, month or year.
-- [Autopilot](/brain) (under Outreach; it was called "Brain") — give it a mission in plain words ("get me 100
-  plumbers in Texas and work them"), approve its plan, and it emails, sends contact forms and queues AI calls by
-  itself. See "Autopilot" below.
+- Autopilot is part of [Batches](/batches) since 1 Dec 2026 (it was its own page, and before that "Brain"): when you
+  find leads you choose "I'll work them myself" or "Autopilot works them". See "Autopilot" below.
 
 Pipeline
 - [Batches](/batches) — every search you ran ("batch"), with status (queued, running, done, failed, paused, cancelled)
@@ -73,7 +72,7 @@ Resources (bottom of the sidebar): [User manual](/manual).
 
 ## The main path: batch → leads → client → website / outreach
 
-1. **Create a batch.** Click **+ New batch** (on [Today](/) or [Batches](/batches)). First choose what you are
+1. **Create a batch.** Click **+ Find leads** on [Batches](/batches) (it was "New batch"). First choose what you are
    looking for: **Local businesses** (Google Maps), **Closing businesses** (US notices) or **Conference exhibitors**
    (Europe). For local businesses pick the category and niche (e.g. Home Services → locksmith), the country and
    city, and a limit. Check the cost shown, then click **Find leads**. The batch runs in the background (a few
@@ -391,9 +390,22 @@ sent. Leads used in testing count as contacted. The small Test mode chip at the 
 
 ## Autopilot (give it a mission in plain words; it was called "Brain")
 
-[Autopilot](/brain) is in the sidebar under Outreach. It goes one step at a time: Describe → Set up → Find & check →
-Review → Running. You type a mission, set it up, it shows ONE plan to approve, then sends by itself. When asked how
-Autopilot (or "the Brain") works, give all of these parts:
+**Where it is now (1 Dec 2026):** Autopilot lives in [Batches](/batches); it is no longer in the sidebar and old
+/brain links open the right batch. Three ways in:
+- **Find leads** → fill the search (Local businesses, or **My own list** for a CSV / Excel file) → under **Then** pick
+  **Autopilot works them** → Budget and EU / UK appear → **Find leads and plan**. ("I'll work them myself" is the
+  usual batch.) The three AI checks are one row for both; Autopilot starts with them off unless the mission needs one.
+- **Describe it instead** (the box at the top of Batches, with the **Find by gap** buttons): type or say the mission,
+  attach a list or a brief; it opens the Find leads form filled in for you to check. "Work the Austin dentists batch"
+  opens that batch's hand-over window instead. Nothing starts from the box itself.
+- **Let Autopilot work this batch** (a finished batch's page): budget and EU / UK, then **Plan it**.
+In the Batches list an Autopilot batch shows "Autopilot" in the Mode column (filter Mode: Manual / Autopilot) and its
+stage as Status (Setting up, Finding businesses, Picking the best leads, Ready for you, Running, Paused, Done,
+Cancelled, Stopped). Open it: the **Autopilot** section at the top is the plan, Approve, Pause / Resume / Cancel /
+Raise budget / Send now, exactly as before; earlier missions on the same batch are folded under it. Missions that
+stopped before finding anyone are in a fold at the bottom of Batches.
+It goes one step at a time: Describe → Set up → Find & check → Review → Running. It shows ONE plan to approve, then
+sends by itself. When asked how Autopilot (or "the Brain") works, give all of these parts:
 - **Two jobs it understands:** "Get me 100 plumbers in Texas and work them" (a new Google Maps search, 300 leads at
   most) or "Work the leads from the Austin dentists batch" (a finished batch you already have). Anything else gets a
   short reply saying what it can do, and nothing happens.

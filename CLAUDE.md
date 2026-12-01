@@ -160,6 +160,17 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    token SITE_BEACON_SECRET). Leads with a website check under 90 days get <slug>.pages.dev/compare (their site beside
    ours + measured problems only; website_review.compare_url), linked by the redesign follow-up. Existing samples:
    scripts/republish-samples.ts or MODE=republish-samples (copy the live site + redeploy, no Gemini).
+   ONE FIND-LEADS PLACE (1 Dec 2026, spec docs/superpowers/specs/2026-12-01-batches-autopilot-merge-design.md): Autopilot
+   left the sidebar and lives in Batches. Find leads (NewBatchModal) = three AI checks in one row (manual all ticked,
+   Autopilot none unless the gap needs the website check), source "My own list" (draft list mission), and "Then: I'll
+   work them myself / Autopilot works them" (Budget, EU / UK → POST /api/brain/jobs {form, settings} = createFormJob,
+   or PATCH {action: form} over a Describe draft = startDraftWithForm; closing cancels the draft, cancel_draft).
+   "Describe it instead" (components/batches/DescribeBox.tsx) = createJob then the form prefilled (merge.ts
+   prefillFromAsk); work_batch → /batches/<id>?handover=1. Batches list: Mode column + filter (via brain_jobs.batch_id,
+   one batch → many missions; lib/brain/batch-missions.ts), Autopilot rows show missionStage as Status, a fold for
+   missions with no batch. Batch page: AutopilotTab (JobView unchanged) + "Let Autopilot work this batch"
+   (HandOverButton → POST /api/batches/:id/autopilot = createBatchJob, merge.ts handOverRefusal). /brain redirects
+   (brainRedirect). GET /api/brain/prices feeds the form's estimate. Engine unchanged.
    AUTOPILOT SAMPLES + GAPS (1 Dec 2026, migration 084, workflow run_brain_job.md): Approve holds New website / Website
    redesign leads with email or form (brain_job_leads.sample_state waiting→building→built|failed|skipped), builds their
    sample site on Cloud Run (MODE=brain STEP=samples + 2 per automation tick, lib/brain/samples{,-run}.ts), then sends

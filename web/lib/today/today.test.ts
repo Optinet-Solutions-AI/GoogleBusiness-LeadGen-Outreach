@@ -87,7 +87,10 @@ describe("buildToday", () => {
   });
 
   it("Autopilot holds open the mission", () => {
-    const [h] = buildToday({ ...EMPTY, autopilotHeld: [{ leadId: "H", business: "Hal's", jobId: "J1", why: "the template failed" }] }, NOW);
-    expect(h.items[0]).toMatchObject({ href: "/brain?job=J1", detail: "Sample site failed: the template failed" });
+    const [h] = buildToday({ ...EMPTY, autopilotHeld: [{ leadId: "H", business: "Hal's", jobId: "J1", batchId: "B1", why: "the template failed" }] }, NOW);
+    // Autopilot lives on its batch's page since 1 Dec 2026 (Batches + Autopilot merged).
+    expect(h.items[0]).toMatchObject({ href: "/batches/B1?tab=autopilot", detail: "Sample site failed: the template failed" });
+    const [n] = buildToday({ ...EMPTY, autopilotHeld: [{ leadId: "H", business: "Hal's", jobId: "J1", batchId: null, why: null }] }, NOW);
+    expect(n.items[0].href).toBe("/brain?job=J1");
   });
 });

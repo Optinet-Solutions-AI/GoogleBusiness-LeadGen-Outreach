@@ -31,7 +31,7 @@ export interface TodayInput {
   saidYes: { leadId: string; business: string; reason: string; summary: string | null; since: string }[];
   sampleOpens: { leadId: string; business: string; at: string; seconds: number | null; claimed: boolean }[];
   callBacks: { leadId: string; business: string; at: string | null; quote: string | null }[];
-  autopilotHeld: { leadId: string; business: string; jobId: string; why: string | null }[];
+  autopilotHeld: { leadId: string; business: string; jobId: string; batchId: string | null; why: string | null }[];
   formsByHand: { leadId: string; business: string; at: string }[];
   followUps: { leadId: string; business: string; due: string }[];
   mailboxes: { email: string; reason: string }[];
@@ -128,7 +128,8 @@ export function buildToday(i: TodayInput, now: Date = new Date()): TodaySection[
         key: `held:${r.leadId}`,
         title: r.business,
         detail: r.why ? `Sample site failed: ${r.why}` : "Sample site failed",
-        href: `/brain?job=${r.jobId}`,
+        // The mission lives on its batch's page (Batches + Autopilot merged, 1 Dec 2026); /brain?job= redirects there.
+        href: r.batchId ? `/batches/${r.batchId}?tab=autopilot` : `/brain?job=${r.jobId}`,
         action: "Open the mission",
         at: null,
       })),

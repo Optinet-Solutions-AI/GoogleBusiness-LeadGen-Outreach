@@ -11,7 +11,6 @@
 
 import {
   BellRing,
-  Brain,
   FlaskConical,
   LayoutDashboard,
   Layers,
@@ -72,8 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Outreach",
     items: [
-      // The Brain (26 Nov 2026): jobs in plain words → one plan to approve → it sends by itself.
-      { href: "/brain", label: "Autopilot", icon: Brain },
+      // Autopilot moved into Batches (1 Dec 2026): Find leads → "Autopilot works them"; /brain redirects there.
       // Test mode (075): QA adds their own email / phone here so test sends reach them.
       { href: "/test-list", label: "Test list", icon: FlaskConical },
       { href: "/campaigns", label: "Campaigns", icon: Megaphone },
