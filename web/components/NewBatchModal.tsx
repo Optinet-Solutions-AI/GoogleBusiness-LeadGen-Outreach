@@ -1140,7 +1140,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
         </fieldset>
       ) : (
         <p className="rounded-lg border border-rule bg-surface-alt px-3 py-2 text-[12px] text-ink-muted">
-          These leads land on the batch page and you work them from there.
+          These leads land on the search page and you work them from there.
         </p>
       )}
     </>
@@ -1178,7 +1178,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
               className="block text-[11px] text-ink-muted"
               title="10 a day, Mon–Fri 9–17, 2 follow-ups, EU / UK left out; leads with no email get the contact form."
             >
-              Starts 24 h after it finishes. Cancel any time on the batch page.
+              Starts 24 h after it finishes. Cancel any time on the search page.
             </span>
           </span>
         </label>
