@@ -9,7 +9,7 @@
  */
 import { unstable_noStore as noStore } from "next/cache";
 import { freshOutreachStop } from "@/lib/outreach-stop";
-import { getTestMode } from "@/lib/test-mode";
+import { freshTestMode } from "@/lib/test-mode";
 import { UNREADABLE } from "@/lib/outreach-stop-rules";
 import { isDbConfigured } from "@/lib/safe-db";
 import { RUNNING } from "@/lib/outreach-stop-rules";
@@ -24,7 +24,7 @@ export async function EmergencyStopStatus({ variant }: { variant: "button" | "st
   // 1 Dec 2026). It shows once Test mode is off, and always while outreach is stopped (Resume must be reachable).
   // Test mode unreadable = treated as on, like every send point.
   if (variant === "button" && !stop.on) {
-    const testMode = isDbConfigured() ? (await getTestMode().catch(() => ({ on: true }))).on : true;
+    const testMode = isDbConfigured() ? (await freshTestMode().catch(() => ({ on: true }))).on : true; // fresh: the button must appear the moment you go live
     if (testMode) return null;
   }
   return <EmergencyStop stop={stop} variant={variant} />;
