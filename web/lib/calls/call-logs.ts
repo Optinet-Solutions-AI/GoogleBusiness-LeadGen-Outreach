@@ -3,13 +3,15 @@
  *
  * Inputs:  filters from the page (agent, result, dates, test numbers only, page); call_attempts (provider 'voizo')
  *          joined to leads; the private call-recordings bucket
- * Outputs: CallLogRow[] (labels and recording message already worked out), one call + transcript, a 1-hour link
+ * Outputs: CallLogRow[] (labels and recording message already worked out), one call + transcript + its call back
+ *          brief (meta.brief, when it ended interested), a 1-hour link
  * Used by: app/api/calls/** (Outreach → Call logs, the CRM panel's "Listen · transcript")
  */
 import "@/lib/server-guard";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { RECORDINGS_BUCKET } from "./recording-capture";
+import { readBrief, type CallBrief } from "./call-brief";
 import { agentLabel, callTypeLabel, downloadName, isBrowserTest, isTestCall, recordingMessage, resultLabel, RESULT_FILTERS, type ResultFilter } from "./recordings";
 
 export const PAGE_SIZE = 50;
@@ -139,12 +141,13 @@ export async function listCallLogs(f: CallLogFilters): Promise<{ rows: CallLogRo
   return { rows: ((data ?? []) as unknown as Row[]).map((r) => toRow(r, now)), total: count ?? 0, agents };
 }
 
-export async function getCallLog(id: string): Promise<(CallLogRow & { transcript: string | null }) | null> {
+export async function getCallLog(id: string): Promise<(CallLogRow & { transcript: string | null; brief: CallBrief | null }) | null> {
   const { data, error } = await getDb().from("call_attempts").select(COLS).eq("id", id).eq("provider", "voizo").maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
   const r = data as unknown as Row;
-  return { ...toRow(r, Date.now()), transcript: r.transcript };
+  // The call back brief (meta.brief) after an interested call, lib/calls/call-brief.ts.
+  return { ...toRow(r, Date.now()), transcript: r.transcript, brief: readBrief(r.meta) };
 }
 
 /** A 1-hour signed link to the stored recording; `download` names the file "<business>-<date>.<ext>". */

@@ -1,8 +1,9 @@
 /**
  * (dashboard)/leads/[id]/page.tsx — Lead detail.
  *
- * 2-column layout. Left: identity, contact card (Send email / Call with AI / AI Lookup), research findings,
- * outreach log, notes. Right: build website, meeting, close out, Brand Brain, follow-ups (when any), billing.
+ * 2-column layout. Left: identity, contact card (Send email / Call with AI / AI Lookup), the Facebook / Instagram
+ * hand-off (when that's the only way to reach them), the call back brief (after an interested AI call), research
+ * findings, outreach log, notes. Right: build website, meeting, close out, Brand Brain, follow-ups (when any), billing.
  */
 
 import Link from "next/link";
@@ -37,6 +38,10 @@ import { scoreReady } from "@/lib/leads/lead-score";
 import type { LeadScore } from "@/lib/leads/lead-score";
 import { checkRows, PITCH_LABEL, VERDICT_LABEL, type WebsiteReview } from "@/lib/leads/website-review";
 import { OutreachLogTable, type OutreachEvent } from "@/components/OutreachLogTable";
+import { loadSocialHandoff } from "@/lib/leads/social-handoff-load";
+import { handoffNote } from "@/lib/leads/social-handoff";
+import { loadLeadCallBrief } from "@/lib/calls/call-brief-run";
+import { CallBriefBox } from "@/components/calls/CallBriefBox";
 
 export const dynamic = "force-dynamic";
 
@@ -181,12 +186,16 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
   }, null);
   // "AI Lookup" findings (migration 061) + extra emails / phones (062). Both tolerate the column missing.
   type Other = { value: string; source: string; added_at: string };
-  const [research, others] = await Promise.all([
+  // The Facebook / Instagram hand-off (lib/leads/social-handoff.ts) and the latest interested AI call's brief
+  // (lib/calls/call-brief-run.ts): both free reads, null when they don't apply.
+  const [research, others, social, callBrief] = await Promise.all([
     loadAiProfile(lead.id).catch(() => null),
     safeDb<{ other_emails: Other[] | null; other_phones: Other[] | null }>(async (db) => {
       const { data, error } = await db.from("leads").select("other_emails,other_phones").eq("id", lead.id).maybeSingle();
       return error || !data ? { other_emails: null, other_phones: null } : (data as { other_emails: Other[] | null; other_phones: Other[] | null });
     }, { other_emails: null, other_phones: null }),
+    loadSocialHandoff(lead.id).catch(() => null),
+    loadLeadCallBrief(lead.id).catch(() => null),
   ]);
 
   // The batch carries template_slug (decides whether the website builder runs
@@ -268,6 +277,19 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
               other_phones: others.other_phones,
             }}
           />
+          {/* A business we can only reach on Facebook / Instagram: copy the message, open their page, send by hand. */}
+          {social && (
+            <AssistedDmPanel
+              leadId={lead.id}
+              businessName={lead.business_name}
+              profileUrl={social.page.url}
+              platformLabel={social.page.label}
+              initialMessage={social.message}
+              note={handoffNote(social, social.offerLabel)}
+            />
+          )}
+          {/* An AI call that ended interested: what they said and how to open the call back. */}
+          {callBrief && <CallBriefBox leadId={lead.id} brief={callBrief} />}
           {research && (
             <ResearchPanel
               leadId={lead.id}
@@ -288,15 +310,6 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
 
         {/* RIGHT */}
         <div className="lg:w-[40%] space-y-6">
-          {isSocialKind(lead.website_kind) && (
-            <AssistedDmPanel
-              leadId={lead.id}
-              businessName={lead.business_name}
-              profileUrl={lead.website_url}
-              platformLabel={socialLabel(lead.website_kind)}
-              primaryOffer={lead.primary_offer}
-            />
-          )}
           <LeadActions
             buildable={buildable}
             segment={segment}

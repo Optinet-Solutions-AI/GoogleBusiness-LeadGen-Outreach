@@ -3,7 +3,8 @@
  *
  * Inputs:  active call_campaigns (channel 'call') + their campaign_leads; Voizo status/calls
  * Outputs: call_attempts rows, campaign_leads retry state, leads.call_status / inbox_status,
- *          outreach_events (call_placed / call_qualified / call_declined / …)
+ *          outreach_events (call_placed / call_qualified / call_declined / …); for an interested call the call back
+ *          brief (call_attempts.meta.brief, lib/calls/call-brief-run.ts) is written before the team alert
  * Used by: scripts/cloud-run-job.ts (MODE=call, fired every 15 min by Cloud Scheduler)
  *
  * One tick: reconcile unfinished calls → loop { Voizo ready? → claim next due member → dial →
@@ -33,6 +34,8 @@ import { dialAgentName } from "../calls/recordings";
 import { defaultVoiceOffer, voiceVariables } from "../calls/voice-test";
 import { offerOfVoizoCampaign, talkingPointsFor, talkingPointsVar } from "../calls/talking-points-load";
 import { actLink, notifyTeam } from "../alerts/notify";
+import { briefBeforeAlert, resetBriefRun } from "../calls/call-brief-run";
+import { alertSummary } from "../calls/call-brief";
 
 const log = getLogger("call-scheduler");
 
@@ -116,6 +119,7 @@ export async function runCallTick(opts: { budgetMs?: number; campaignId?: string
   // 0. Recordings not saved yet (not ready at call end, or a failed try): before every early exit, so they still
   //    arrive when nothing is dialled. Never throws; a no-op without VAPI_API_KEY.
   summary.recordings = await sweepRecordings();
+  resetBriefRun(); // the call back brief's per-run cap (CALL_BRIEF_MAX_PER_RUN)
   if (!summary.configured) {
     summary.stoppedBecause = "not_configured";
     return summary;
@@ -526,14 +530,19 @@ async function finalize(attempt: AttemptRow, call: FinishedCall & Partial<VoizoC
     .select("id");
   if (!claimed?.length) return false;
 
-  await applyRoute({ leadId: attempt.lead_id, campaignId: attempt.campaign_id, attemptId: attempt.id }, route, {
-    call_id: attempt.provider_call_id,
-    status: call.status ?? null,
-    outcome: call.outcome ?? null,
-    goal_reached: call.goalReached ?? null,
-    duration_seconds: call.durationSeconds ?? null,
-    ended_at: call.endedAt ?? null,
-  });
+  await applyRoute(
+    { leadId: attempt.lead_id, campaignId: attempt.campaign_id, attemptId: attempt.id },
+    route,
+    {
+      call_id: attempt.provider_call_id,
+      status: call.status ?? null,
+      outcome: call.outcome ?? null,
+      goal_reached: call.goalReached ?? null,
+      duration_seconds: call.durationSeconds ?? null,
+      ended_at: call.endedAt ?? null,
+    },
+    call.transcript ?? null,
+  );
   log.info({ lead_id: attempt.lead_id, call_id: attempt.provider_call_id, event: route.event }, "call.finalized");
   return true;
 }
@@ -543,6 +552,8 @@ async function applyRoute(
   ctx: { leadId: string; campaignId: string | null; attemptId: string | null },
   route: CallRoute,
   evidence: Record<string, unknown>,
+  /** The finished call's transcript (null when there's none): the call back brief is written from it. */
+  transcript: string | null = null,
 ): Promise<void> {
   const db = getDb();
 
@@ -591,13 +602,19 @@ async function applyRoute(
   });
   // An owner who ended the AI call interested: tell the team at once (1 Dec 2026). Never throws.
   if (route.callStatus === "qualified") {
+    // The call back brief first (~1 cent; lib/calls/call-brief-run.ts): their own words become the alert's "what they
+    // said". Never throws: no transcript / no key / a failure → the usual line, and the lead page offers "Write the brief".
+    const brief = await briefBeforeAlert(ctx.attemptId, transcript);
     const { data: l } = await db.from("leads").select("business_name").eq("id", ctx.leadId).maybeSingle();
     const secs = typeof evidence.duration_seconds === "number" ? Math.round(evidence.duration_seconds) : null;
     await notifyTeam({
       reason: "call_interested",
       leadId: ctx.leadId,
       business: (l as { business_name: string } | null)?.business_name ?? "A business",
-      summary: `Ended the AI call interested${secs ? ` after ${secs < 90 ? `${secs} seconds` : `${Math.round(secs / 60)} minutes`}` : ""}. The recording is in Call logs.`,
+      summary: alertSummary(
+        brief,
+        `Ended the AI call interested${secs ? ` after ${secs < 90 ? `${secs} seconds` : `${Math.round(secs / 60)} minutes`}` : ""}. The recording is in Call logs.`,
+      ),
       draft: null,
       link: actLink(ctx.leadId, "lead"),
       test: (await getTestMode().catch(() => ({ on: true }))).on,

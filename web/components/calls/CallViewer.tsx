@@ -1,9 +1,10 @@
 /**
- * calls/CallViewer.tsx — one AI call: play the recording, read the transcript, download both (19 Nov 2026).
+ * calls/CallViewer.tsx — one AI call: play the recording, read the transcript, download both (19 Nov 2026); the call
+ * back brief on top when the call ended interested (1 Dec 2026).
  *
  * Inputs:  callId (call_attempts id); loads /api/calls/:id and, when ready, /api/calls/:id/recording
  * Outputs: a modal; downloads happen in the browser (the transcript .txt is built from the loaded call)
- * Used by: components/calls/CallLogsClient.tsx, components/crm/CrmLeadPanel.tsx
+ * Used by: components/calls/CallLogsClient.tsx, components/crm/CrmLeadPanel.tsx, components/calls/CallBriefBox.tsx
  *
  * Dumb client: the labels and the recording message come from the server (lib/calls/call-logs.ts).
  */
@@ -16,6 +17,8 @@ import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
 import { downloadName, transcriptTxt } from "@/lib/calls/recordings";
+import type { CallBrief } from "@/lib/calls/call-brief";
+import { CallBriefView } from "@/components/calls/CallBriefView";
 
 interface CallDetail {
   id: string;
@@ -33,6 +36,8 @@ interface CallDetail {
   hasTranscript: boolean;
   recording: { kind: "ready" | "pending" | "none"; text: string };
   transcript: string | null;
+  /** The call back brief (interested calls only), lib/calls/call-brief.ts. */
+  brief?: CallBrief | null;
 }
 
 function length(sec: number | null): string {
@@ -124,6 +129,12 @@ export function CallViewer({ callId, onClose }: { callId: string; onClose: () =>
           )}
           {call && (
             <>
+              {call.brief && (
+                <section className="space-y-2">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Call back brief</h3>
+                  <CallBriefView brief={call.brief} />
+                </section>
+              )}
               <section className="space-y-2">
                 <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Recording</h3>
                 {call.recording.kind === "ready" ? (

@@ -195,6 +195,14 @@ const Schema = z.object({
   OPENAI_REPLY_MODEL: z.string().default("gpt-5.4-mini"),
   REPLY_AI_MAX_PER_RUN: z.coerce.number().int().min(0).default(30),
 
+  // Call back brief (lib/calls/call-brief*.ts, workflows/review_call_recordings.md, 1 Dec 2026): after an AI call ends
+  // interested, one small OpenAI call over the transcript → their exact words, their questions, three openers for the
+  // call back. ~1 cent (OPENAI_CONTACT_USD_PER_MTOK_* rates). Facts from the transcript and our offer only.
+  //   OPENAI_CALL_BRIEF_MODEL — Responses-API model (no web search). Cloud Run (call tick) + Vercel ("Write the brief").
+  //   CALL_BRIEF_MAX_PER_RUN  — most briefs one call-tick run writes by itself (0 = only the lead page button).
+  OPENAI_CALL_BRIEF_MODEL: z.string().default("gpt-5.4-mini"),
+  CALL_BRIEF_MAX_PER_RUN: z.coerce.number().int().min(0).default(10),
+
   // In-app assistant (the "Ask" button on every page): answers how-to questions about this app only, in English.
   //   OPENAI_ASSISTANT_MODEL — Responses-API model. Uses OPENAI_API_KEY; empty key = the assistant shows "not switched on".
   OPENAI_ASSISTANT_MODEL: z.string().default("gpt-5.4-mini"),
