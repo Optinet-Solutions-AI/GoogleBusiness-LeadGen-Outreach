@@ -20,6 +20,16 @@ import { StatusChip } from "@/components/StatusChip";
 import { ScraperBadge } from "@/components/ScraperBadge";
 import { StageFunnelBar } from "@/components/StageFunnelBar";
 import { relativeTime, usd } from "@/lib/format";
+import { missionStage, type StageTone } from "@/lib/brain/merge";
+import type { JobStatus } from "@/lib/brain/rules";
+
+const TONE: Record<StageTone, string> = {
+  act: "border-action/30 bg-action/10 text-action",
+  pos: "border-positive/30 bg-positive/10 text-positive",
+  warn: "border-warning/40 bg-warning-soft text-ink",
+  neu: "border-rule bg-surface-alt text-ink-muted",
+  urg: "border-urgent/30 bg-urgent-soft text-ink",
+};
 
 export interface BatchRow {
   id: string;
@@ -34,6 +44,8 @@ export interface BatchRow {
   replies: number;
   estimated_cost_usd: number | null;
   created_at: string;
+  /** The batch's newest Autopilot mission (1 Dec 2026), or null for a manual batch. */
+  mission?: { status: JobStatus } | null;
 }
 
 const COLUMNS: DataColumn<BatchRow>[] = [
@@ -50,7 +62,27 @@ const COLUMNS: DataColumn<BatchRow>[] = [
     ),
   },
   { key: "scraper", label: "Scraper", sortable: true, render: (b) => <ScraperBadge scraper={b.scraper} /> },
-  { key: "status", label: "Status", sortable: true, render: (b) => <StatusChip status={b.status} /> },
+  {
+    key: "mode",
+    label: "Mode",
+    render: (b) =>
+      b.mission ? (
+        <span className="inline-flex rounded-full border border-action/30 bg-action/10 px-2 py-0.5 text-[11px] font-semibold text-action">Autopilot</span>
+      ) : (
+        <span className="text-[12px] text-ink-muted">Manual</span>
+      ),
+  },
+  {
+    key: "status",
+    label: "Status",
+    sortable: true,
+    // An Autopilot batch shows its mission's stage (the scrape is part of "Finding businesses").
+    render: (b) => {
+      if (!b.mission) return <StatusChip status={b.status} />;
+      const st = missionStage(b.mission.status);
+      return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TONE[st.tone]}`}>{st.label}</span>;
+    },
+  },
   {
     key: "scraped_qualified",
     label: "Scraped → qualified",

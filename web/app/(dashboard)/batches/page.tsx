@@ -19,6 +19,9 @@ import { parseTableParams, type SortState } from "@/lib/table";
 import { BatchesTable, type BatchRow } from "@/components/BatchesTable";
 import { reapStuckBatches } from "@/lib/pipeline/reap-stuck";
 import { DailyBatches } from "@/components/batches/DailyBatches";
+import { DescribeBox } from "@/components/batches/DescribeBox";
+import { missionsForBatches, strandedMissions } from "@/lib/brain/batch-missions";
+import { missionStage, STOPPED_NOTE } from "@/lib/brain/merge";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +40,19 @@ interface Batch {
 
 type StatusFilter = "all" | "queued" | "running" | "done" | "failed";
 type ScraperFilter = "" | "apify" | "google_places" | "outscraper";
+/** Manual or Autopilot (1 Dec 2026): Autopilot = a batch some mission points to (brain_jobs.batch_id). */
+type ModeFilter = "all" | "manual" | "autopilot";
+
+/** Batch ids that have an Autopilot mission (for the Mode filter). Missing table (074) = none. */
+async function missionBatchIds(): Promise<string[]> {
+  try {
+    const { data, error } = await getDb().from("brain_jobs").select("batch_id").not("batch_id", "is", null).limit(2000);
+    if (error) return [];
+    return [...new Set(((data ?? []) as { batch_id: string }[]).map((r) => r.batch_id))];
+  } catch {
+    return [];
+  }
+}
 
 /** Table column key -> batches column it sorts by. Only these keys are accepted from the URL. */
 const BATCH_SORTS: Record<string, string> = {
@@ -51,6 +67,7 @@ const BATCH_SORTS: Record<string, string> = {
 async function getBatches(opts: {
   status: StatusFilter;
   scraper: ScraperFilter;
+  mode: ModeFilter;
   q: string | undefined;
   sort: SortState | null;
   page: number;
@@ -65,6 +82,11 @@ async function getBatches(opts: {
     q = q.order("id", { ascending: true }); // stable tiebreak so pages never overlap
     if (opts.status !== "all") q = q.eq("status", opts.status);
     if (opts.scraper) q = q.eq("scraper", opts.scraper);
+    if (opts.mode !== "all") {
+      const ids = await missionBatchIds();
+      if (opts.mode === "autopilot") q = ids.length ? q.in("id", ids) : q.in("id", ["00000000-0000-0000-0000-000000000000"]);
+      else if (ids.length) q = q.not("id", "in", `(${ids.join(",")})`);
+    }
     // Strip wildcard + PostgREST filter-syntax characters before building the or().
     const term = (opts.q ?? "").trim().replace(/[%_*,()"\\:]/g, "");
     if (term) q = q.or(`niche.ilike.%${term}%,city.ilike.%${term}%`);
@@ -105,6 +127,8 @@ interface PageProps {
     dir?: string;
     page?: string;
     per?: string;
+    mode?: string;
+    note?: string;
   };
 }
 
@@ -119,6 +143,7 @@ export default async function BatchesPage({ searchParams }: PageProps) {
     if (s === "apify" || s === "google_places" || s === "outscraper") return s;
     return "";
   })();
+  const mode: ModeFilter = searchParams.mode === "manual" || searchParams.mode === "autopilot" ? searchParams.mode : "all";
   const q = searchParams.q?.trim() || undefined;
   const table = parseTableParams(searchParams, Object.keys(BATCH_SORTS), { defaultPer: 25, maxPer: 100 });
 
@@ -128,9 +153,13 @@ export default async function BatchesPage({ searchParams }: PageProps) {
   // load.
   const [, { rows: batches, total }] = await Promise.all([
     reapStuckBatches().catch(() => []),
-    getBatches({ status: filter, scraper, q, sort: table.sort, page: table.page, per: table.per }),
+    getBatches({ status: filter, scraper, mode, q, sort: table.sort, page: table.page, per: table.per }),
   ]);
-  const stageCounts = await getStageCountsByBatch(batches.map((b) => b.id));
+  const [stageCounts, missions, stranded] = await Promise.all([
+    getStageCountsByBatch(batches.map((b) => b.id)),
+    missionsForBatches(batches.map((b) => b.id)),
+    strandedMissions(),
+  ]);
   const hasRunning = batches.some((b) => b.status === "running");
 
   const totalLeads = (id: string) =>
@@ -154,6 +183,7 @@ export default async function BatchesPage({ searchParams }: PageProps) {
       replies: repliesCount(b.id),
       estimated_cost_usd: b.estimated_cost_usd,
       created_at: b.created_at,
+      mission: missions.get(b.id) ? { status: missions.get(b.id)!.latest.status } : null,
     };
   });
 
@@ -180,11 +210,18 @@ export default async function BatchesPage({ searchParams }: PageProps) {
         actions={<NewBatchButton />}
       />
 
+      {searchParams.note === "stopped" && (
+        <p className="mb-4 rounded-lg border border-rule bg-surface-alt px-4 py-2.5 text-[13px] text-ink">{STOPPED_NOTE}</p>
+      )}
+
+      <DescribeBox />
+
       <DailyBatches />
 
       <BatchFilters
         status={filter}
         scraper={scraper}
+        mode={mode}
         q={q}
         sort={table.sort}
         per={searchParams.per ? table.per : undefined}
@@ -194,6 +231,25 @@ export default async function BatchesPage({ searchParams }: PageProps) {
         Click a column header to sort · drag it to reorder · the header stays put as you scroll.
       </p>
       <BatchesTable rows={rows} sort={table.sort} page={table.page} per={table.per} total={total} />
+
+      {stranded.length > 0 && (
+        <details className="mt-6 rounded-lg border border-rule bg-surface px-4 py-3">
+          <summary className="cursor-pointer text-[13px] font-semibold text-ink">
+            Missions that stopped before finding anyone ({stranded.length})
+          </summary>
+          <ul className="mt-3 divide-y divide-rule">
+            {stranded.map((m) => (
+              <li key={m.id} className="py-2 text-[12px]">
+                <span className="font-semibold text-ink">{m.command}</span>{" "}
+                <span className="text-ink-muted">
+                  · {missionStage(m.status).label} · {new Date(m.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                </span>
+                {m.notice && <span className="block text-ink-muted">{m.notice}</span>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }
@@ -206,6 +262,12 @@ const BATCH_STATUS_OPTIONS = [
   { value: "failed", label: "Failed" },
 ];
 
+const BATCH_MODE_OPTIONS = [
+  { value: "", label: "All" },
+  { value: "manual", label: "Manual" },
+  { value: "autopilot", label: "Autopilot" },
+];
+
 const BATCH_SCRAPER_OPTIONS = [
   { value: "", label: "All" },
   { value: "apify", label: "Apify" },
@@ -216,12 +278,14 @@ const BATCH_SCRAPER_OPTIONS = [
 function BatchFilters({
   status,
   scraper,
+  mode,
   q,
   sort,
   per,
 }: {
   status: StatusFilter;
   scraper: ScraperFilter;
+  mode: ModeFilter;
   q: string | undefined;
   sort: SortState | null;
   per: number | undefined;
@@ -230,6 +294,7 @@ function BatchFilters({
   const current: Record<string, string | undefined> = {
     status: status === "all" ? undefined : status,
     scraper: scraper || undefined,
+    mode: mode === "all" ? undefined : mode,
     q,
     sort: sort?.key,
     dir: sort?.dir,
@@ -250,6 +315,14 @@ function BatchFilters({
         param="scraper"
         value={scraper}
         options={BATCH_SCRAPER_OPTIONS}
+        basePath="/batches"
+        current={current}
+      />
+      <FilterSelect
+        label="Mode"
+        param="mode"
+        value={mode === "all" ? "" : mode}
+        options={BATCH_MODE_OPTIONS}
         basePath="/batches"
         current={current}
       />
