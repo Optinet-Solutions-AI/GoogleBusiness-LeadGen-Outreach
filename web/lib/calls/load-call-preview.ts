@@ -21,6 +21,10 @@ import { suggestGreetingName } from "@/lib/calls/greeting-name";
 import { isMissingColumn } from "@/lib/db-errors";
 import { windowText } from "@/lib/outreach/when-text";
 import { defaultAgent, listAgents, type VoiceAgent } from "@/lib/calls/voice-agents";
+import { listScripts } from "@/lib/services/voizo";
+import { resolveSegment } from "@/lib/segment";
+import { defaultService, SERVICES } from "@/lib/email/service-templates";
+import { callOfferMenu } from "@/lib/email/offer-menu";
 
 export interface CallPreview {
   leadId: string;
@@ -42,6 +46,8 @@ export interface CallPreview {
   attempts: { max: number; retryHours: number };
   /** Voice agents (Voizo scripts) to pick from (migration 064); empty = Voizo's default script only. */
   agents: { id: string; name: string; scriptBuilderUrl: string | null; isDefault: boolean }[];
+  /** What to offer on the call (1 Dec 2026): offers with a Voizo script, this lead's recommended ones first. */
+  offers: { key: string; label: string; recommended: boolean }[];
 }
 
 const DAY_ISO: Record<string, number> = { mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, sun: 7 };
@@ -61,13 +67,14 @@ export async function loadCallPreview(leadId: string): Promise<CallPreview | nul
   const db = getDb();
   const { data } = await db
     .from("leads")
-    .select("id,business_name,phone,country_code,lifecycle_stage,call_status,email,verification_status,signal_type,primary_offer,contact_owner_name")
+    .select("id,business_name,phone,country_code,lifecycle_stage,call_status,email,verification_status,signal_type,primary_offer,contact_owner_name,call_segment,has_website,website_kind,needs_improvement")
     .eq("id", leadId)
     .maybeSingle();
   if (!data) return null;
   const lead = data as {
     id: string; business_name: string; phone: string | null; country_code: string | null; lifecycle_stage: string | null;
     call_status: string | null; email: string | null; verification_status: string | null; contact_owner_name: string | null; signal_type?: string | null; primary_offer?: string | null;
+    call_segment?: string | null; has_website?: boolean | null; website_kind?: string | null; needs_improvement?: boolean | null;
   };
   const country = (lead.country_code ?? "us").toLowerCase();
   const tz = campaignTimezone(country);
@@ -130,6 +137,21 @@ export async function loadCallPreview(leadId: string): Promise<CallPreview | nul
     .sort((x, y) => (x.id === def?.id ? -1 : y.id === def?.id ? 1 : 0))
     .map((x) => ({ id: x.id, name: x.name, scriptBuilderUrl: x.script_builder_url, isDefault: x.id === def?.id }));
 
+  // Offers with a calling script, recommended first (same order as Send email).
+  let offers: CallPreview["offers"] = [];
+  if (configured) {
+    const scripts = await listScripts().catch(() => null);
+    if (scripts?.ok) {
+      const callable = scripts.data.scripts.filter((s) => s.offerKey && s.canDial !== false).map((s) => s.offerKey as string);
+      const segment = resolveSegment({ ...lead, website_kind: (lead.website_kind as "real" | null) ?? null });
+      offers = callOfferMenu(callable, segment, defaultService(segment)).map((o) => ({
+        key: o.key,
+        label: SERVICES.find((s) => s.key === o.key)?.label ?? o.key,
+        recommended: o.recommended,
+      }));
+    }
+  }
+
   return {
     leadId,
     businessName: lead.business_name,
@@ -146,5 +168,6 @@ export async function loadCallPreview(leadId: string): Promise<CallPreview | nul
     queueAhead,
     attempts: { max: env.VOIZO_MAX_ATTEMPTS, retryHours: env.VOIZO_RETRY_HOURS },
     agents,
+    offers,
   };
 }

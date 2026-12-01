@@ -7,12 +7,14 @@
  * Outputs: fetches GET /api/inbox/[id]/thread, renders the message thread + an
  *          intake-form card + the AI's read of the latest reply (ReplyAiBox, QA A03 28 Nov 2026) + the reply
  *          composer (pre-filled with the AI draft until it's answered), plus per-thread actions
- *          (star, mark unread, archive, do-not-contact). Opening marks it read.
+ *          (star, mark unread, archive, do-not-contact), "Send email" (a follow-up or another offer: the Send email
+ *          window) and the business name / "Lead page" opening the lead (1 Dec 2026). Opening marks it read.
  * Used by: InboxClient.
  */
 
 import { useEffect, useState, useCallback } from "react";
-import { X, Star, Archive, Ban, MailOpen, ExternalLink, Mail, Phone, Loader2 } from "lucide-react";
+import { X, Star, Archive, Ban, MailOpen, ExternalLink, Mail, Phone, Loader2, Send } from "lucide-react";
+import { SimpleEmailModal } from "@/components/outreach/SimpleEmailModal";
 import Link from "next/link";
 import { InboxReply } from "@/components/InboxReply";
 import { ReplyAiBox, type ReplyAi } from "@/components/inbox/ReplyAiBox";
@@ -68,6 +70,8 @@ export function ReadingPane({
   const [data, setData] = useState<ThreadData | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // "Send email" from the thread: a follow-up or another offer, with the full Send email window (1 Dec 2026).
+  const [composing, setComposing] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -110,8 +114,26 @@ export function ReadingPane({
           <X className="h-4 w-4" strokeWidth={2} />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-semibold text-ink">{data?.lead.business_name ?? "…"}</p>
+          {/* The business name opens its lead page (operator, 1 Dec 2026: "in inbox we should get to the client page"). */}
+          {data?.lead ? (
+            <Link href={`/leads/${leadId}`} className="block truncate text-[14px] font-semibold text-ink hover:text-action hover:underline" title="Open the lead page">
+              {data.lead.business_name}
+            </Link>
+          ) : (
+            <p className="truncate text-[14px] font-semibold text-ink">…</p>
+          )}
         </div>
+        {data?.lead && !dnc && (
+          <button
+            type="button"
+            onClick={() => setComposing(true)}
+            disabled={busy}
+            title="Send a follow-up or another offer (pick it in the window)"
+            className="mr-1 inline-flex h-8 items-center gap-1.5 rounded-md border border-rule-strong bg-white px-2.5 text-[12px] font-semibold text-ink hover:border-action hover:text-action disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5" strokeWidth={2} /> Send email
+          </button>
+        )}
         <IconBtn
           title={isFavorite ? "Unstar" : "Star"}
           active={isFavorite}
@@ -153,11 +175,16 @@ export function ReadingPane({
           <Ban className="h-4 w-4" strokeWidth={1.75} />
         </IconBtn>
         {data?.lead && (
-          <Link href={`/leads/${leadId}`} className="ml-1 rounded p-1.5 text-ink-muted hover:bg-surface-alt hover:text-ink" title="Open lead">
-            <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
+          <Link
+            href={`/leads/${leadId}`}
+            className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[12px] font-semibold text-ink-muted hover:bg-surface-alt hover:text-ink"
+            title="Open the lead page"
+          >
+            <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} /> Lead page
           </Link>
         )}
       </div>
+      {composing && <SimpleEmailModal leadId={leadId} onClose={() => setComposing(false)} onDone={() => void load()} />}
 
       {/* Body */}
       {loading || !data ? (

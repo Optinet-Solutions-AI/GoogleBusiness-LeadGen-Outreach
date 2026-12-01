@@ -2,7 +2,8 @@
  * outreach/CallPreviewModal.tsx — "Call with AI" opens this first: what the AI agent will and won't know.
  *
  * Inputs:  one or more lead ids; GET /api/leads/:id/call/preview per lead
- * Outputs: on Queue, POST /api/leads/:id/call { greeting_name: null, test_phone?, agent_id? } per included lead (agent_id =
+ * Outputs: on Queue, POST /api/leads/:id/call { greeting_name: null, test_phone?, agent_id?, offer? } per included lead
+ *          (offer = "What are you offering?", recommended first; its Voizo script calls unless an agent is picked; agent_id =
  *          the voice agent / Voizo script picked here; none = Voizo's default script). The number is
  *          editable: a changed number (e.g. your own, to test the agent) is dialled for that call only.
  * Used by: components/leads/ContactCard.tsx, components/LeadsTable.tsx (row + bulk)
@@ -36,7 +37,12 @@ interface CallPreview {
   queueAhead: number;
   attempts: { max: number; retryHours: number };
   agents?: { id: string; name: string; scriptBuilderUrl: string | null; isDefault: boolean }[];
+  /** Offers with a Voizo calling script, this lead's recommended ones first (1 Dec 2026). */
+  offers?: { key: string; label: string; recommended: boolean }[];
 }
+
+/** Voice agent choice meaning "the agent (Voizo script) for the offer picked above". */
+const FOR_OFFER = "__offer__";
 
 type Row = { id: string; preview: CallPreview | null; error: string | null; phone: string; include: boolean; result: null | "queued" | "failed" };
 
@@ -64,6 +70,8 @@ export function CallPreviewModal({ leadIds, onClose, onDone }: { leadIds: string
   const [sending, setSending] = useState<{ done: number; total: number } | null>(null);
   // The voice agent (Voizo script) for these calls; "" = Voizo's default script. Preselects the default agent.
   const [agentId, setAgentId] = useState<string | null>(null);
+  // What the call offers (1 Dec 2026, operator: "same form for call with ai … so you can select what to offer").
+  const [offer, setOffer] = useState<string | null>(null);
   const patch = (id: string, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
   useEffect(() => {
@@ -87,8 +95,14 @@ export function CallPreviewModal({ leadIds, onClose, onDone }: { leadIds: string
   const loading = rows.some((r) => !r.preview && !r.error);
   const shared = rows.find((r) => r.preview)?.preview ?? null;
   const agents = shared?.agents ?? [];
-  // Starts on the agent marked default; none marked = Voizo's default script ("").
-  const pickedAgent = agentId === null ? (agents.find((a) => a.isDefault) ?? null) : (agents.find((a) => a.id === agentId) ?? null);
+  const offers = shared?.offers ?? [];
+  // The offer starts on this lead's top recommendation that can be called. None of them can → no offer picked (the
+  // default agent calls), never an offer that doesn't fit (e.g. a website for a business with a good one).
+  const pickedOffer = offer === "" ? null : (offer ?? offers.find((o) => o.recommended)?.key ?? null);
+  // With an offer picked, the agent starts on "the agent for this offer"; else on the agent marked default
+  // (none marked = Voizo's default script "").
+  const agentChoice = agentId ?? (pickedOffer ? FOR_OFFER : (agents.find((a) => a.isDefault)?.id ?? ""));
+  const pickedAgent = agentChoice === FOR_OFFER ? null : (agents.find((a) => a.id === agentChoice) ?? null);
   const chosen = rows.filter((r) => r.include && r.preview?.canCall && r.phone.trim() !== "");
 
   async function queue() {
@@ -101,7 +115,7 @@ export function CallPreviewModal({ leadIds, onClose, onDone }: { leadIds: string
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // No name: the agents never say the person's name (Meny, 25 Nov 2026).
-        body: JSON.stringify({ greeting_name: null, test_phone: testPhoneOf(r), agent_id: pickedAgent?.id ?? null }),
+        body: JSON.stringify({ greeting_name: null, test_phone: testPhoneOf(r), agent_id: pickedAgent?.id ?? null, offer: agentChoice === FOR_OFFER ? pickedOffer : null }),
       });
       if (res.success) {
         ok += 1;
@@ -200,7 +214,45 @@ export function CallPreviewModal({ leadIds, onClose, onDone }: { leadIds: string
             ))}
           </div>
 
-          {shared && agents.length === 0 && (
+          {shared && offers.length > 0 && (
+            <label className="block space-y-1">
+              <span className="block text-[12px] font-semibold text-ink">What are you offering?</span>
+              <select
+                value={pickedOffer ?? ""}
+                onChange={(e) => {
+                  setOffer(e.target.value);
+                  // A new offer brings its own agent back (unless a specific one is picked after).
+                  setAgentId(e.target.value ? FOR_OFFER : null);
+                }}
+                disabled={!!sending}
+                className={INPUT}
+                aria-label="What are you offering?"
+              >
+                <option value="">No offer picked: the voice agent&apos;s own script</option>
+                {/* This lead's recommended offers on top, like Send email (lib/email/offer-menu.ts). */}
+                {offers.some((o) => o.recommended) && (
+                  <optgroup label="Recommended for this lead">
+                    {offers.filter((o) => o.recommended).map((o) => (
+                      <option key={o.key} value={o.key}>{o.label}</option>
+                    ))}
+                  </optgroup>
+                )}
+                {offers.some((o) => !o.recommended) && (
+                  <optgroup label="Other offers">
+                    {offers.filter((o) => !o.recommended).map((o) => (
+                      <option key={o.key} value={o.key}>{o.label}</option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+              <span className="block text-[11px] text-ink-muted">
+                Only offers with a calling script in Voizo are listed. The agent for that offer makes the call.
+                {!offers.some((o) => o.recommended) && " None of the offers that fit this lead has a calling script yet."}
+              </span>
+            </label>
+          )}
+
+          {shared && agents.length === 0 && offers.length === 0 && (
             <div className="flex items-baseline gap-2 text-[12px]">
               <span className="font-semibold text-ink">Voice agent</span>
               <span className="text-ink">{shared.script.campaignName ?? "Voizo's script"}</span>
@@ -213,11 +265,12 @@ export function CallPreviewModal({ leadIds, onClose, onDone }: { leadIds: string
               <div className="flex items-center gap-2">
                 <select
                   id="voice-agent"
-                  value={pickedAgent?.id ?? ""}
+                  value={agentChoice}
                   onChange={(e) => setAgentId(e.target.value)}
                   disabled={!!sending}
                   className={INPUT}
                 >
+                  {pickedOffer && <option value={FOR_OFFER}>The agent for this offer</option>}
                   {agents.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}

@@ -45,6 +45,8 @@ export interface ComposeContext {
   reviewCount: number | null;
   preferredSender: string | null;
   defaultService: ServiceKey;
+  /** no_website / old_website / has_website / … : which offers are recommended on top (lib/email/offer-menu.ts). */
+  segment?: string | null;
   followUpsActive: boolean;
   /** Running wording tests and past winners (Templates page, 24 Nov 2026). */
   wordingTests?: WindowTest[];

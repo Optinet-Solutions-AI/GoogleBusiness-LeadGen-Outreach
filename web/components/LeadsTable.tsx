@@ -9,6 +9,7 @@
  * Used by: app/(dashboard)/leads/page.tsx
  */
 
+import { rowOffer } from "@/lib/email/offer-menu";
 import type { NextLead, TagLead } from "@/lib/leads/lead-tags";
 import { LeadTags } from "@/components/leads/LeadTags";
 import { TestTag } from "@/components/batches/TestBatchToggle";
@@ -402,6 +403,10 @@ export function LeadsTable({
               </button>
             )}
           </div>
+          {/* What Send email starts on for this lead (operator, 1 Dec 2026: "we should see what offer they will send"). */}
+          <p className="text-[11px] leading-tight text-ink-muted" title="The offer Send email starts on; you can pick another in the window">
+            Offers: <span className="font-semibold text-ink">{rowOffer(lead).label}</span>
+          </p>
           <OutreachMarks mark={lead.outreach} />
           </div>
         );

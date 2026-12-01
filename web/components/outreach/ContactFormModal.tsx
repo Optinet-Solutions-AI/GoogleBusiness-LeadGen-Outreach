@@ -295,6 +295,11 @@ ${c.body}` : c.body);
               {run.result_shot_url && <Shot url={run.result_shot_url} label="Their page after Send" />}
             </div>
           )}
+          {/* A send that stopped before filling in (blocked, no form, failed) still shows their page as we found it
+              (operator, 1 Dec 2026: "the screenshot for sending contact page should exist"). */}
+          {afterSend && !run.filled_shot_url && !run.result_shot_url && run.form_shot_url && (
+            <Shot url={run.form_shot_url} label="Their contact page, as we found it (nothing was filled in)" />
+          )}
 
           {blocked && c.ctx && (
             <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-ink space-y-2">

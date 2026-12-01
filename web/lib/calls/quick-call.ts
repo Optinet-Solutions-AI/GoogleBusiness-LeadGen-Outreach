@@ -24,7 +24,7 @@ import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
 import { addMembers } from "@/lib/campaigns/add-members";
 import { campaignTimezone } from "@/lib/call-hours";
-import { isVoizoConfigured } from "@/lib/services/voizo";
+import { isVoizoConfigured, listScripts } from "@/lib/services/voizo";
 import { callBlock } from "@/lib/leads/contact-readiness";
 import { cleanGreetingName } from "@/lib/calls/greeting-name";
 import { isMissingColumn } from "@/lib/db-errors";
@@ -47,7 +47,15 @@ export interface QuickCallResult {
 
 export async function queueQuickCall(
   leadId: string,
-  opts: { greetingName?: string | null; testPhone?: string | null; agentId?: string | null; /** The Voizo script itself (a Brain job's offer), when no agent row is picked. */ voizoCampaignId?: string | null } = {},
+  opts: {
+    greetingName?: string | null;
+    testPhone?: string | null;
+    agentId?: string | null;
+    /** The Voizo script itself (a Brain job's offer), when no agent row is picked. */
+    voizoCampaignId?: string | null;
+    /** The offer picked in Call with AI (1 Dec 2026): its Voizo script calls, unless an agent row was picked. */
+    offer?: string | null;
+  } = {},
 ): Promise<QuickCallResult> {
   if (!isVoizoConfigured()) {
     return { queued: false, campaign_id: null, message: "AI calling isn't connected (no Voizo key). Ask the admin." };
@@ -120,7 +128,9 @@ export async function queueQuickCall(
   }
 
   // The Voizo script picked in Call with AI (voice_agents, migration 064); null = Voizo's default script.
-  const voizoCampaignId = opts.agentId ? resolveAgentCampaign((await listAgents().catch(() => ({ agents: [] }))).agents, opts.agentId) : (opts.voizoCampaignId ?? null);
+  const voizoCampaignId = opts.agentId
+    ? resolveAgentCampaign((await listAgents().catch(() => ({ agents: [] }))).agents, opts.agentId)
+    : (opts.voizoCampaignId ?? (opts.offer ? await scriptForOffer(opts.offer) : null));
 
   if (testPhone) {
     const r = await queueTestCall(campaignId, lead, testPhone, cleanGreetingName(opts.greetingName), country);
@@ -216,4 +226,11 @@ async function saveGreetingName(campaignId: string, leadId: string, name: string
   }
   log.warn({ lead_id: leadId, err: error.message }, "quick_call.name_save_failed");
   return name ? " The greeting name couldn't be saved, so the agent won't use a name." : "";
+}
+
+/** The Voizo script (campaign id) that pitches this offer and can dial; null when there is none / Voizo is unreachable. */
+export async function scriptForOffer(offer: string): Promise<string | null> {
+  const r = await listScripts().catch(() => null);
+  if (!r?.ok) return null;
+  return r.data.scripts.find((s) => s.offerKey === offer && s.canDial !== false)?.campaignId ?? null;
 }

@@ -19,6 +19,8 @@ const Body = z
     greeting_name: z.string().max(80).nullable().optional(),
     test_phone: z.string().max(40).nullable().optional(),
     agent_id: z.string().uuid().nullable().optional(),
+    // The offer picked in the window (1 Dec 2026): its Voizo script calls unless an agent was picked.
+    offer: z.string().max(40).nullable().optional(),
   })
   .default({});
 
@@ -34,6 +36,7 @@ export const POST = withApi(async (req, { params }) => {
       greetingName: parsed.data.greeting_name ?? null,
       testPhone: parsed.data.test_phone ?? null,
       agentId: parsed.data.agent_id ?? null,
+      offer: parsed.data.offer ?? null,
     });
     if (!out.queued) return fail(out.message, 409);
     revalidateTag("campaigns");

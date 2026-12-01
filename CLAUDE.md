@@ -383,6 +383,12 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    reviews; ready-made email opens with the measured Google reviews fact). Allowed (lib/brain/rules.ts): no_website →
    website_build, google_maps, AI…; old_website → redesign, seo, google_maps, AI…; has_website → AI…, seo, google_maps.
    The judge and the AI website check's pitch consider SEO / Maps. Find leads defaults to 5 leads; Leads has Find leads.
+   OFFER LISTS (1 Dec 2026, operator): Send email / Contact page / Call with AI list "Recommended for this lead" first
+   (lib/email/offer-menu.ts offerMenu / callOfferMenu; recommended = the default offer + the segment's allowed offers).
+   Call with AI has "What are you offering?" (offers with a Voizo script that can dial; the offer's script calls unless a
+   voice agent is picked; none recommended callable = no offer, the agent's own script). Leads list shows "Offers: …"
+   under Reach out (rowOffer). Inbox thread: business name / "Lead page" open the lead, "Send email" opens the Send
+   email window (follow-up or another offer). Contact page window: a send that stopped before filling shows their page.
    INBOX VS SENT (1 Dec 2026, operator): a thread is in Inbox only once the business wrote to us (an inbound email,
    needs_reply or stage replied; lib/inbox/folders.ts); what we only sent (emails, contact forms) is in the Sent folder
    and is never unread; the unread badge counts replies only.

@@ -13,6 +13,7 @@ import { Save, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/lib/cx";
 import { SERVICES, greetingLine } from "@/lib/email/service-templates";
+import { offerMenu } from "@/lib/email/offer-menu";
 import type { EmailCompose } from "./useEmailCompose";
 
 export const INPUT =
@@ -43,6 +44,8 @@ export function ComposeFields({
 }) {
   const { ctx, mailboxes } = c;
   if (!ctx) return null;
+  const menu = offerMenu(ctx.segment, ctx.defaultService);
+  const label = (k: string) => SERVICES.find((s) => s.key === k)?.label ?? k;
   return (
     <>
       <dl className="grid grid-cols-[56px_1fr] items-center gap-x-3 gap-y-2 text-[12px]">
@@ -84,11 +87,18 @@ export function ComposeFields({
           aria-label="Service"
           className={cx(INPUT, "h-9")}
         >
-          <optgroup label="Ready-made">
-            {SERVICES.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-                {s.key === ctx.defaultService ? " (fits this lead)" : ""}
+          {/* This lead's recommended offers on top (operator, 1 Dec 2026), then the rest. lib/email/offer-menu.ts */}
+          <optgroup label="Recommended for this lead">
+            {menu.recommended.map((k) => (
+              <option key={k} value={k}>
+                {label(k)}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Other offers">
+            {menu.others.map((k) => (
+              <option key={k} value={k}>
+                {label(k)}
               </option>
             ))}
           </optgroup>
