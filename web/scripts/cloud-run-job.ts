@@ -25,6 +25,7 @@
  *                                                         both in one run (Send email → Contact page / Both)
  *   MODE=website-review LEAD_ID                         → OpenAI website check for one lead ("Check website again")
  *   MODE=lead-score BATCH_ID                            → OpenAI lead score for a batch's unscored leads ("Score this batch")
+ *   MODE=republish-samples [LEAD_ID] [REPUBLISH_LIMIT]  → give live samples the "made for you" bar (copy + redeploy, no Gemini)
  *
  * MODE defaults to "batch" for backward compatibility with the original
  * scrape-only entrypoint.
@@ -72,6 +73,7 @@ import { runLookStep, runLookThenSendStep, runSendStep } from "@/lib/contact-for
 import { scoreBatch } from "../lib/leads/lead-score-batch";
 import { runRecheck } from "@/lib/leads/website-recheck-run";
 import { closePlaywrightBrowser } from "@/lib/services/headless-browser";
+import { runRepublish } from "@/lib/pipeline/republish-samples";
 
 const log = getLogger("cloud-run-job");
 
@@ -97,7 +99,8 @@ type Mode =
   | "website-review"
   | "lead-score"
   | "automation"
-  | "brain";
+  | "brain"
+  | "republish-samples";
 
 const MODES: Mode[] = [
   "batch",
@@ -122,6 +125,7 @@ const MODES: Mode[] = [
   "lead-score",
   "automation",
   "brain",
+  "republish-samples",
 ];
 
 function readMode(): Mode {
@@ -244,6 +248,16 @@ async function main() {
     log.info({ mode, lead_id: leadId }, "job.start");
     await runTracked(leadId, () => runImprove(leadId, payload));
     log.info({ mode, lead_id: leadId }, "job.done");
+    return;
+  }
+
+  if (mode === "republish-samples") {
+    // Existing samples get the bar + compare page: copied from their live address and deployed back (workflows/track_sample_sites.md).
+    const leadId = process.env.LEAD_ID || undefined;
+    const limit = process.env.REPUBLISH_LIMIT ? Number(process.env.REPUBLISH_LIMIT) : 25;
+    log.info({ mode, lead_id: leadId ?? null, limit }, "job.start");
+    const s = await runRepublish({ leadId, limit, dryRun: false });
+    log.info({ mode, candidates: s.candidates.length, done: s.done, failed: s.failed, errors: s.errors }, "job.done");
     return;
   }
 
