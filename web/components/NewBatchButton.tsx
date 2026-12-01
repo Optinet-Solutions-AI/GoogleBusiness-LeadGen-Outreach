@@ -16,7 +16,7 @@ export function NewBatchButton() {
     <>
       <Button variant="dark" className="group" data-tour="new-batch" onClick={() => setOpen(true)}>
         <Plus className="transition-transform group-hover:rotate-90" strokeWidth={2.25} />
-        New batch
+        Find leads
       </Button>
       {open && <NewBatchModal onClose={() => setOpen(false)} />}
     </>

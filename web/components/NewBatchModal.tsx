@@ -14,12 +14,23 @@
  * swaps country + city — see pickHighYieldMarket in @/lib/data/cities.
  *
  * The whole modal is keyboard-accessible: Esc closes; Enter submits.
+ *
+ * One Find leads place (1 Dec 2026, docs/superpowers/specs/2026-12-01-batches-autopilot-merge-design.md): the three
+ * AI checks in one row, a "My own list" source, and a last choice "I'll work them myself" / "Autopilot works them"
+ * (Autopilot → POST /api/brain/jobs { form, settings } or PATCH a "Describe it instead" draft; nothing is sent before
+ * the plan is approved). Closing the window over a draft it never started cancels the draft.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Rocket, X, AlertTriangle, Sparkles } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
+import { AiChecksRow } from "@/components/batches/AiChecksRow";
+import { AutopilotFields } from "@/components/batches/AutopilotFields";
+import { NO_CHECKS, costShort, leadsForBudget, minBudget, setupEstimate, type AiChecks, type SetupPrices } from "@/lib/brain/setup";
+import { gapDef, type GapKey } from "@/lib/brain/gaps";
+import type { FormPrefill } from "@/lib/brain/merge";
+import type { AttachmentNote } from "@/lib/brain/attachments";
 import { Button } from "@/components/ui/Button";
 import { Combobox, type ComboboxOption } from "@/components/Combobox";
 import {
@@ -50,7 +61,18 @@ const ANY_NICHE = "__any__";
 type WarnNiche = "closures" | "closures_layoffs" | "bankruptcy" | "bankruptcy_closures";
 /** Free official-notice sources, listed in the niche dropdown so they are easy to find. */
 const CUSTOM_CATEGORY = "Custom (type your own)";
-type Source = "local" | "closing" | "exhibitors" | "reviews";
+type Source = "local" | "closing" | "exhibitors" | "reviews" | "list";
+
+/** What "Describe it instead" (or a gap button) hands the form: the draft mission and what was read. */
+export interface FindLeadsPrefill {
+  jobId?: string;
+  form?: FormPrefill;
+  gap?: GapKey | null;
+  autopilot?: boolean;
+  attachments?: AttachmentNote[] | null;
+}
+
+const MANUAL_CHECKS: AiChecks = { website: true, lookup: true, analysis: true };
 /** Trustpilot category ids to suggest (free text is allowed; car_dealer + electronics_store verified 19 Nov 2026). */
 const TRUSTPILOT_CATEGORY_SUGGESTIONS = ["car_dealer", "electronics_store", "furniture_store", "insurance_agency", "real_estate_agency", "moving_company", "hotel"];
 const TRIPADVISOR_TYPE_OPTIONS = [
@@ -63,6 +85,7 @@ const SOURCES: { value: Source; label: string; hint: string }[] = [
   { value: "closing", label: "Closing businesses", hint: "US closure + bankruptcy notices · free" },
   { value: "exhibitors", label: "Conference exhibitors", hint: "Companies with a stand · Europe" },
   { value: "reviews", label: "Review sites", hint: "Low-rated businesses · Trustpilot or TripAdvisor · reputation offer" },
+  { value: "list", label: "My own list", hint: "CSV or Excel · up to 1,000 rows · worked by Autopilot" },
 ];
 const CLOSING_MODES: { scraper: "warn" | "sec"; mode: WarnNiche; label: string; hint: string }[] = [
   { scraper: "warn", mode: "closures", label: "Closures", hint: "WARN notices · businesses closing a site" },
@@ -96,18 +119,36 @@ interface Estimate {
   free_credit_consumed_usd: number;
 }
 
-export function NewBatchModal({ onClose }: { onClose: () => void }) {
+export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefill?: FindLeadsPrefill }) {
   const router = useRouter();
+  const pf = prefill?.form;
   // Default to a known-good combo so first-time users land on something
   // that actually returns leads (the previous default was plumber/Austin,
   // which has ~95% website saturation).
-  const [niche, setNiche] = useState("locksmith");
-  const [country, setCountry] = useState<CountryCode>("us");
-  const [city, setCity] = useState("Mobile, AL");
+  const [niche, setNiche] = useState(pf?.niche || "locksmith");
+  const [country, setCountry] = useState<CountryCode>((pf?.countryCode as CountryCode) || "us");
+  const [city, setCity] = useState(pf ? pf.place : "Mobile, AL");
   const [scraper, setScraper] = useState<Scraper>("apify");
-  const [limit, setLimit] = useState(20);
-  // "Run AI Lookup on every lead" (20 Nov 2026): on by default; unticked = no paid web search for this batch.
-  const [aiLookup, setAiLookup] = useState(true);
+  const [limit, setLimit] = useState(pf?.count ?? 20);
+  // The three AI checks (1 Dec 2026, was one "Run AI Lookup" box): manual = all ticked (as before); Autopilot = none
+  // unless the mission needs one (a gap that reads the website check: ticked and locked).
+  const gap = prefill?.gap ?? null;
+  const gapInfo = gapDef(gap);
+  const lockedChecks: (keyof AiChecks)[] = gapInfo?.needsWebsiteCheck ? ["website"] : [];
+  const [manualChecks, setManualChecks] = useState<AiChecks>(MANUAL_CHECKS);
+  const [apChecks, setApChecks] = useState<AiChecks>(lockedChecks.length ? { ...NO_CHECKS, website: true } : NO_CHECKS);
+  // The last choice: work them myself, or Autopilot works them (Local businesses and My own list only).
+  const [mode, setMode] = useState<"manual" | "autopilot">(prefill?.autopilot ? "autopilot" : "manual");
+  // "My own list": a draft mission holding the rows (checked against our leads on the server, never sent back).
+  const prefillList = prefill?.attachments?.find((a) => a.kind === "list") ?? null;
+  const [listMode, setListMode] = useState(!!prefillList);
+  const [listJob, setListJob] = useState<{ jobId: string; name: string; rows: number; skipped: number } | null>(
+    prefillList && prefill?.jobId
+      ? { jobId: prefill.jobId, name: prefillList.name, rows: prefillList.used ?? 0, skipped: (prefillList.skipped ?? []).reduce((n, x) => n + x.count, 0) }
+      : null,
+  );
+  const [uploading, setUploading] = useState(false);
+  const started = useRef(false);
   // "Email this batch automatically" (24 Nov 2026): its emails start 24 h after it finishes (cancellable).
   // OFF by default while QA tests (operator, 24 Nov 2026: leads must never be emailed by themselves during testing).
   const [autoEmail, setAutoEmail] = useState(false);
@@ -135,9 +176,10 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
   const [minReviews, setMinReviews] = useState(5);
   /** Any non-Google source: no city/design pickers, nothing is built. */
   const isSource = isWarn || isExhibitors || isReviews;
-  const source: Source = isExhibitors ? "exhibitors" : isWarn ? "closing" : isReviews ? "reviews" : "local";
+  const source: Source = listMode ? "list" : isExhibitors ? "exhibitors" : isWarn ? "closing" : isReviews ? "reviews" : "local";
   function pickSource(v: Source) {
-    if (v === "local") setScraper("apify");
+    setListMode(v === "list");
+    if (v === "list" || v === "local") setScraper("apify");
     else if (v === "exhibitors") setScraper("exhibitors");
     else if (v === "reviews") setScraper("trustpilot");
     else {
@@ -174,7 +216,11 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
   );
 
   /** When country changes, snap city to the first preset for that country (if current isn't valid). */
+  const prevCountry = useRef(country);
   useEffect(() => {
+    // Only when the country changes (1 Dec 2026: a city or state filled in from "Describe it instead" stays as read).
+    if (prevCountry.current === country) return;
+    prevCountry.current = country;
     // Blank city is allowed (whole country) — only snap an unknown, non-empty value.
     if (city.trim() && !citiesForCountry.some((c) => c.value === city) && citiesForCountry.length > 0) {
       setCity(citiesForCountry[0].value);
@@ -264,7 +310,9 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
     }
     return [...m.entries()];
   }, [nicheComboOptions]);
-  const [nicheCategory, setNicheCategory] = useState<string>("Home Services");
+  const [nicheCategory, setNicheCategory] = useState<string>(
+    pf?.custom ? CUSTOM_CATEGORY : (pf?.niche && NICHE_OPTIONS.find((n) => n.value === pf.niche)?.category) || "Home Services",
+  );
   const anyNiches = useMemo(
     () => (nicheGroups.find(([g]) => g === nicheCategory)?.[1] ?? []).map((o) => o.value),
     [nicheGroups, nicheCategory],
@@ -287,12 +335,83 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
     [citiesForCountry],
   );
 
+  const autopilotOn = listMode || (mode === "autopilot" && source === "local");
+  const checks = autopilotOn ? apChecks : manualChecks;
+  const aiLookup = checks.lookup;
+  const draftId = listJob?.jobId ?? prefill?.jobId ?? null;
+  // Autopilot's estimate: the same prices and sums as its Set up card.
+  const [prices, setPrices] = useState<SetupPrices | null>(null);
+  const apLeads = listMode ? (listJob?.rows ?? 0) : limit;
+  useEffect(() => {
+    if (!autopilotOn) return;
+    let gone = false;
+    fetchJson<{ prices: SetupPrices }>(`/api/brain/prices?intent=${listMode ? "work_list" : "find_and_work"}&leads=${apLeads}`).then((r) => {
+      if (!gone && r.success) setPrices(r.data.prices);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [autopilotOn, listMode, apLeads]);
+  const apEst = prices ? setupEstimate(apLeads, apChecks, prices) : null;
+  const apMin = apEst ? minBudget(apEst.totalUsd) : 1;
+  const [budget, setBudget] = useState(10);
+  const budgetUsd = Math.max(budget, apMin);
+  const [includeEu, setIncludeEu] = useState(false);
+
+  /** Close; a "Describe it instead" draft or an uploaded list the form never started is cancelled (nothing was spent). */
+  function close() {
+    if (draftId && !started.current) {
+      void fetchJson(`/api/brain/jobs/${draftId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel_draft" }) });
+    }
+    onClose();
+  }
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
   // Esc to close
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
+
+  /** "My own list": the file goes to the server as a draft mission (rows checked against our leads there). */
+  async function uploadList(file: File) {
+    setUploading(true);
+    setSubmitError(null);
+    if (listJob) void fetchJson(`/api/brain/jobs/${listJob.jobId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel_draft" }) });
+    const fd = new FormData();
+    fd.append("command", "Work the businesses in this list");
+    fd.append("files", file);
+    const r = await fetchJson<{ kind: "reply" | "job"; text?: string; job?: { id: string; attachments?: AttachmentNote[] | null } }>("/api/brain/jobs", { method: "POST", body: fd });
+    setUploading(false);
+    if (!r.success) return void setSubmitError(r.error);
+    if (r.data.kind === "reply" || !r.data.job) return void setSubmitError(r.data.text ?? "That list couldn't be used.");
+    const note = r.data.job.attachments?.find((a) => a.kind === "list");
+    setListJob({ jobId: r.data.job.id, name: file.name, rows: note?.used ?? 0, skipped: (note?.skipped ?? []).reduce((n, x) => n + x.count, 0) });
+  }
+
+  /** "Autopilot works them": the mission is made (or the draft completed) and started; the plan waits for Approve. */
+  async function submitAutopilot() {
+    setSubmitError(null);
+    if (!listMode && isAny) return void setSubmitError("Autopilot needs one kind of business. Pick a niche.");
+    setSubmitting(true);
+    const settings = { budgetUsd, ...(listMode ? {} : { leads: limit }), aiChecks: apChecks, includeEu };
+    const form = listMode ? null : { niche: niche.trim(), place: city.trim(), countryCode: country, count: limit };
+    const headers = { "Content-Type": "application/json" };
+    const r = draftId
+      ? await fetchJson<{ job: { batch_id: string | null } }>(`/api/brain/jobs/${draftId}`, { method: "PATCH", headers, body: JSON.stringify({ action: "form", form, settings }) })
+      : await fetchJson<{ job: { batch_id: string | null } }>("/api/brain/jobs", { method: "POST", headers, body: JSON.stringify({ form, settings, gap }) });
+    if (!r.success) {
+      setSubmitError(r.error);
+      setSubmitting(false);
+      return;
+    }
+    started.current = true;
+    onClose();
+    router.refresh();
+    router.push(r.data.job.batch_id ? `/batches/${r.data.job.batch_id}?tab=autopilot` : "/batches?mode=autopilot");
+  }
 
   // Live pricing
   useEffect(() => {
@@ -326,6 +445,7 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
   );
 
   async function submit() {
+    if (autopilotOn) return submitAutopilot();
     setSubmitError(null);
     setSubmitting(true);
 
@@ -354,6 +474,8 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
                   ? { niches: anyNiches }
                   : {}),
           ai_lookup: aiLookup,
+          // The three checks (1 Dec 2026): an unticked one is skipped for this batch (lib/batch-settings.ts).
+          ai_checks: manualChecks,
           auto_email: autoEmail,
         },
       }),
@@ -392,7 +514,7 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 bg-ink/40 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4"
-      onClick={onClose}
+      onClick={close}
     >
       <section
         className="bg-white w-full max-w-[480px] rounded-xl border border-rule shadow-xl overflow-hidden flex flex-col max-h-[calc(100vh-2rem)]"
@@ -400,7 +522,7 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
       >
         <header className="px-6 py-4 border-b border-rule flex justify-between items-center flex-none">
           <h2 className="text-headline-sm text-action">Find leads</h2>
-          <button onClick={onClose} className="text-ink-subtle hover:text-ink-muted">
+          <button onClick={close} className="text-ink-subtle hover:text-ink-muted">
             <X className="h-5 w-5" />
           </button>
         </header>
@@ -426,6 +548,33 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
             </div>
           </Field>
 
+          {listMode ? (
+            <div className="space-y-3">
+              <label className="block rounded-lg border border-dashed border-rule-strong bg-surface-alt px-3 py-3 text-[12px] text-ink cursor-pointer">
+                <span className="font-semibold">{listJob ? "Choose another file" : "Choose a CSV or Excel file"}</span>
+                <span className="block text-[11px] text-ink-muted">Up to 1,000 rows. Businesses we already contacted, or that asked not to be contacted, are left out.</span>
+                <input
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
+                  className="sr-only"
+                  disabled={uploading || submitting}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void uploadList(f);
+                  }}
+                />
+              </label>
+              {uploading && <p className="text-[12px] text-ink-muted">Reading the list…</p>}
+              {listJob && (
+                <p className="text-[12px] text-ink">
+                  <span className="font-semibold">{listJob.name}</span>: {listJob.rows} businesses to work
+                  {listJob.skipped ? `, ${listJob.skipped} left out` : ""}.
+                </p>
+              )}
+              <p className="text-[12px] text-ink-muted">Lists are worked by Autopilot.</p>
+            </div>
+          ) : (
+          <>
           {!isSource && (
           <div className="grid grid-cols-2 gap-3">
             <Field label="Category">
@@ -825,6 +974,7 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
             </details>
           )}
 
+          {!autopilotOn && (
           <label className="flex items-start gap-2 rounded-lg border border-rule px-3 py-2 text-[12px] text-ink">
             <input type="checkbox" className="mt-0.5" checked={autoEmail} onChange={(e) => setAutoEmail(e.target.checked)} />
             <span>
@@ -835,20 +985,65 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
               </span>
             </span>
           </label>
+          )}
+          </>
+          )}
 
-          <label className="flex items-start gap-2 rounded-lg border border-rule px-3 py-2 text-[12px] text-ink">
-            <input type="checkbox" className="mt-0.5" checked={aiLookup} onChange={(e) => setAiLookup(e.target.checked)} />
-            <span>
-              <span className="font-semibold">Run AI Lookup on every lead</span>
-              <span className="block text-[11px] text-ink-muted">
-                {isWarn
-                  ? "Searches the web for each company in the notices (website, email, phone, a named contact) and checks it is the company behind the notice. About 2–5 cents a company. Untick to skip; you can still press AI Lookup on a lead later."
-                  : "Searches the web for each business (website, email, phone, owner) and flags where Google\u2019s details look wrong or out of date. About 2–5 cents a lead. Untick to skip; you can still press AI Lookup on a lead later."}
-              </span>
-            </span>
-          </label>
+          <AiChecksRow
+            checks={checks}
+            locked={autopilotOn ? lockedChecks : []}
+            disabled={submitting}
+            onChange={(next) => (autopilotOn ? setApChecks(next) : setManualChecks(next))}
+          />
 
-          <CostChip estimate={estimate} loading={estimating} />
+          {(source === "local" || listMode) && (
+            <fieldset className="space-y-2">
+              <legend className="text-[12px] font-semibold text-ink mb-1.5">Then</legend>
+              {listMode ? null : (
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    ["manual", "I'll work them myself", "Leads land on the batch page; you build, email and call."],
+                    ["autopilot", "Autopilot works them", "It plans who to contact; you approve; it sends, fills forms and calls by itself."],
+                  ] as const).map(([v, title, hint]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={mode === v}
+                      onClick={() => setMode(v)}
+                      className={[
+                        "rounded-lg border px-2.5 py-2 text-left transition-colors",
+                        mode === v ? "border-action bg-action-soft" : "border-rule bg-surface hover:bg-surface-alt",
+                      ].join(" ")}
+                    >
+                      <div className={["text-[13px] font-semibold leading-tight", mode === v ? "text-action" : "text-ink"].join(" ")}>{title}</div>
+                      <div className="text-[10px] text-ink-muted leading-tight mt-0.5">{hint}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {autopilotOn && (
+                <AutopilotFields
+                  budget={budgetUsd}
+                  minBudget={apMin}
+                  enough={prices && !listMode ? leadsForBudget(budgetUsd, apChecks, prices) : null}
+                  includeEu={includeEu}
+                  mission={gapInfo?.keeps ?? null}
+                  onBudget={(n) => setBudget(Number.isFinite(n) ? n : apMin)}
+                  onEu={setIncludeEu}
+                  disabled={submitting}
+                />
+              )}
+            </fieldset>
+          )}
+
+          {autopilotOn ? (
+            <div className="flex items-center justify-between rounded-lg border border-rule px-3 py-2.5">
+              <span className="text-body-sm font-semibold text-ink">Estimated cost</span>
+              <span className="text-[14px] font-semibold text-ink">{apEst ? costShort(apEst.totalUsd, budgetUsd) : "\u2026"}</span>
+            </div>
+          ) : (
+            <CostChip estimate={estimate} loading={estimating} />
+          )}
 
           {aiDown && !isWarn && (
             <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[11px] leading-relaxed text-ink" role="status">
@@ -860,7 +1055,12 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          {isReviews ? (
+          {autopilotOn ? (
+            <div className="rounded-lg bg-action-soft border border-action/30 px-3 py-2 text-[11px] text-action leading-relaxed">
+              <span className="font-bold">Autopilot run.</span> It finds and checks the businesses, then makes one plan for you
+              to approve. Nothing is sent before you approve it. The budget stops it.
+            </div>
+          ) : isReviews ? (
             <div className="rounded-lg bg-action-soft border border-action/30 px-3 py-2 text-[11px] text-action leading-relaxed">
               <span className="font-bold">Review-site run.</span> Finds businesses rated {minRating}–{maxRating} stars with at least {minReviews} reviews, then their email, phone and contact. They get the reputation-management email (from Ethan or Lily), never a website, and no AI calls yet. A business found in an earlier batch only has its rating refreshed.
             </div>
@@ -886,7 +1086,7 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <footer className="px-6 py-4 bg-surface-alt border-t border-rule flex justify-end items-center gap-3 flex-none">
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
           <Button
@@ -894,15 +1094,17 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
             onClick={submit}
             loading={submitting}
             disabled={
-              isReviews
-                ? maxRating < minRating || (scraper === "trustpilot" ? !rvCategory.trim() : !rvCity.trim())
-                : isSource
-                  ? false
-                  : !niche
+              listMode
+                ? !listJob || uploading
+                : isReviews
+                  ? maxRating < minRating || (scraper === "trustpilot" ? !rvCategory.trim() : !rvCity.trim())
+                  : isSource
+                    ? false
+                    : !niche || (autopilotOn && !city.trim())
             }
           >
             {!submitting && <Rocket strokeWidth={2.5} />}
-            {submitting ? "Starting…" : "Find leads"}
+            {submitting ? "Starting…" : autopilotOn ? "Find leads and plan" : "Find leads"}
           </Button>
         </footer>
       </section>
