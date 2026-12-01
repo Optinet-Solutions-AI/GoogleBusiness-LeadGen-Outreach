@@ -15,6 +15,7 @@
  *   MODE=sequence    [SEQUENCE_LIMIT]                    → fire due email-sequence steps
  *   MODE=automation                                      → auto-start batch emails, automatic contact forms, daily batch
  *   MODE=brain       JOB_ID=<uuid> STEP=plan             → the Brain judges an existing batch into a plan (workflows/run_brain_job.md)
+ *   MODE=brain       JOB_ID=<uuid> STEP=samples          → Autopilot builds its approved leads' sample websites, then releases their emails
  *   MODE=brand-brain CLIENT_ID=<uuid>                   → build the client's Brand Brain (crawl → extract → profile)
  *   MODE=creative    CREATIVE_ID=<uuid> [ACTION=all|copy|background|render] [CLAIMED=1] → generate / re-render one post
  *   MODE=content-plan PLAN_ID=<uuid> ACTION=concepts|generate [CLAIMED_AT=<iso>] → plan a month / generate its posts
@@ -60,6 +61,7 @@ import * as stage4 from "@/lib/pipeline/stage-4-deploy";
 import * as stage4b from "@/lib/pipeline/stage-4b-screenshot";
 import { runSequenceTick } from "@/lib/pipeline/sequence-scheduler";
 import { buildPlan } from "../lib/brain/plan";
+import { runJobSamples } from "../lib/brain/samples-run";
 import { runAutomationTick } from "@/lib/automation/tick";
 import { runCallTick } from "@/lib/pipeline/call-scheduler";
 import { runInboxSync } from "@/lib/pipeline/inbox-sync";
@@ -332,8 +334,15 @@ async function main() {
   }
 
   if (mode === "brain") {
-    // A Brain job on an existing batch: judge its leads into the plan (a new search plans itself at the end of MODE=batch).
     const jobId = readEnv("JOB_ID");
+    if ((process.env.STEP ?? "plan").toLowerCase() === "samples") {
+      // Autopilot's sample websites (1 Dec 2026): build the approved leads' samples, then let their emails go.
+      log.info({ mode, step: "samples", job_id: jobId }, "job.start");
+      const summary = await runJobSamples(jobId);
+      log.info({ mode, step: "samples", job_id: jobId, ...summary }, "job.done");
+      return;
+    }
+    // A Brain job on an existing batch: judge its leads into the plan (a new search plans itself at the end of MODE=batch).
     log.info({ mode, job_id: jobId }, "job.start");
     const summary = await buildPlan(jobId);
     log.info({ mode, job_id: jobId, ...summary }, "job.done");

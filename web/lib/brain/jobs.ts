@@ -1,7 +1,8 @@
 /**
  * brain/jobs.ts — Brain jobs: a command typed in plain words becomes a job, gets its questions, and starts.
  *
- * Inputs:  the command (OpenAI understands it: lib/services/openai-brain.ts), the operator's answers; brain_jobs
+ * Inputs:  the command (OpenAI understands it: lib/services/openai-brain.ts) and the gap mission picked with it
+ *          (settings.gap, 1 Dec 2026: its website check is ticked in setup), the operator's answers; brain_jobs
  *          (migration 074), batches, call_campaigns; lib/pricing.ts for the search estimate
  * Outputs: brain_jobs rows; on start: a tagged batch run on Cloud Run (find and work) or the planning step (existing
  *          batch); plain refusals instead of exceptions for anything the operator can fix
@@ -24,7 +25,8 @@ import { isVoizoConfigured } from "@/lib/services/voizo";
 import { isNoCallCountry } from "@/lib/leads/contact-readiness";
 import { COMMAND_SCHEMA, WHAT_I_CAN_DO, commandInstructions, matchBatch, parseAsk, type Ask } from "./command";
 import { cleanSettings, FORM_USD, JUDGE_USD_PER_LEAD, MAX_COUNT, type JobSettings, type JobStatus } from "./rules";
-import { NO_CHECKS, setupEstimate, type JobSetup, type SetupPrices } from "./setup";
+import { NO_CHECKS, setupEstimate, withNeeded, type AiChecks, type JobSetup, type SetupPrices } from "./setup";
+import { gapDef, type GapKey } from "./gaps";
 import { createHash } from "node:crypto";
 import { filterKnown, importEstimate, importLeadRow, phoneKey, siteKey, type AttachmentNote, type ImportRow, type KnownContacts } from "./attachments";
 
@@ -72,7 +74,8 @@ export type JobEstimate = ReturnType<typeof setupEstimate>;
 
 export interface JobsDeps {
   understand: (command: string) => Promise<{ ask: Ask; usd: number }>;
-  insertJob: (row: Pick<BrainJob, "command" | "intent" | "ask" | "batch_id"> & Pick<BrainJob, "brief" | "attachments" | "import_rows">) => Promise<BrainJob | "no_table">;
+  /** `settings`: only a gap mission's rule at this point (1 Dec 2026: { gap }); the rest comes at Start. */
+  insertJob: (row: Pick<BrainJob, "command" | "intent" | "ask" | "batch_id"> & Pick<BrainJob, "brief" | "attachments" | "import_rows"> & { settings?: Partial<JobSettings> }) => Promise<BrainJob | "no_table">;
   getJob: (id: string) => Promise<BrainJob | null>;
   /** With `onlyIfStatus`, one conditional update: false when the job was no longer in one of those statuses. */
   updateJob: (id: string, patch: Partial<BrainJob>, onlyIfStatus?: JobStatus[]) => Promise<boolean>;
@@ -254,9 +257,24 @@ export async function jobAsk(job: BrainJob, deps: JobsDeps = defaultDeps): Promi
 
 async function askFor(job: BrainJob, deps: JobsDeps): Promise<JobAsk> {
   if (job.status !== "asking") return { job };
+  // A gap mission that reads the website check has that check ticked (and locked) in setup, so its cost is in the
+  // estimate (1 Dec 2026). A batch we already have runs no check: its leads have what they have.
+  const gap = gapDef(job.settings.gap);
   const setup = (leads: number, o: { editable: boolean; checks: boolean; eu: boolean }): JobSetup => {
     const prices = deps.prices(job.intent, leads);
-    return { leads, leadsEditable: o.editable, prices, showChecks: o.checks, showEu: o.eu, checks: NO_CHECKS, estimate: setupEstimate(leads, NO_CHECKS, prices) };
+    const locked: (keyof AiChecks)[] = o.checks && gap?.needsWebsiteCheck ? ["website"] : [];
+    const checks = withNeeded(NO_CHECKS, locked);
+    return {
+      leads,
+      leadsEditable: o.editable,
+      prices,
+      showChecks: o.checks,
+      showEu: o.eu,
+      checks,
+      estimate: setupEstimate(leads, checks, prices),
+      ...(locked.length ? { locked } : {}),
+      ...(gap ? { mission: gap.keeps } : {}),
+    };
   };
   if (job.intent === "work_list") {
     return { job, setup: setup(job.ask.count ?? 0, { editable: false, checks: true, eu: isNoCallCountry(job.ask.countryCode) }) };
@@ -287,7 +305,10 @@ export async function createJob(
   command: string,
   deps: JobsDeps = defaultDeps,
   files?: JobFiles,
+  /** A gap mission's button was used (1 Dec 2026): its keep-only rule goes on the job. */
+  gap?: GapKey | null,
 ): Promise<{ kind: "reply"; text: string } | ({ kind: "job" } & JobAsk)> {
+  const gapSettings = gap ? { settings: { gap } } : {};
   // A list is checked against our leads FIRST: nothing is paid for a list we'd refuse (review I3).
   let listRows: { rows: ImportRow[]; skipped: { reason: string; count: number }[] } | null = null;
   if (files?.list) {
@@ -327,7 +348,7 @@ export async function createJob(
       missing: null,
     };
     const listNote: AttachmentNote = { name: files.list.name, kind: "list", used: rows.length, skipped: [...files.list.skipped, ...skipped] };
-    const job = await deps.insertJob({ command: command.trim(), intent: "work_list", ask, batch_id: null, brief, attachments: [listNote, ...notes], import_rows: rows });
+    const job = await deps.insertJob({ command: command.trim(), intent: "work_list", ask, batch_id: null, brief, attachments: [listNote, ...notes], import_rows: rows, ...gapSettings });
     if (job === "no_table") throw new Error(MISSING_074);
     log.info({ job_id: job.id, rows: rows.length }, "brain.list_job_created");
     return { kind: "job", ...(await jobAsk(job, deps)) };
@@ -340,7 +361,7 @@ export async function createJob(
     const m = matchBatch(ask.batchHint, await deps.batches());
     if ("id" in m) batchId = m.id;
   }
-  const job = await deps.insertJob({ command: command.trim(), intent: ask.intent, ask, batch_id: batchId, ...(files ? { brief, attachments: notes } : {}) });
+  const job = await deps.insertJob({ command: command.trim(), intent: ask.intent, ask, batch_id: batchId, ...(files ? { brief, attachments: notes } : {}), ...gapSettings });
   if (job === "no_table") throw new Error(MISSING_074);
   log.info({ job_id: job.id, intent: job.intent }, "brain.job_created");
   return { kind: "job", ...(await jobAsk(job, deps)) };
@@ -379,6 +400,12 @@ export async function startJob(
   if (!job) return { ok: false, message: "Job not found." };
   if (job.status !== "asking") return { ok: false, message: "This job has already started." };
   const settings = cleanSettings(input.settings);
+  // The mission's rule is the job's own (set when it was given), never the browser's.
+  delete settings.gap;
+  if (job.settings.gap) settings.gap = job.settings.gap;
+  // A gap that reads the website check always pays for it (setup shows it ticked and locked).
+  const needed: (keyof AiChecks)[] = gapDef(settings.gap)?.needsWebsiteCheck ? ["website"] : [];
+  if (settings.aiChecks || needed.length) settings.aiChecks = withNeeded(settings.aiChecks ?? NO_CHECKS, needed);
   if (!deps.callsAvailable()) settings.channels.call = false;
   if (!settings.channels.email && !settings.channels.form && !settings.channels.call) return { ok: false, message: "Tick at least one way to contact them." };
 

@@ -4,7 +4,8 @@
  *
  * Inputs:  a batch id; { includeEu, choices: offer → "auto" | "saved:<id>" } to preview; plus { dailyLimit,
  *          followUps } to start
- * Outputs: loadBatchEmailPlan(...) → BatchEmailPlan · startBatchEmail(...) → { campaignId, enrolled, failed, days }
+ * Outputs: loadBatchEmailPlan(...) → BatchEmailPlan · startBatchEmail(...) → { campaignId, enrolled, failed, days } ·
+ *          addToBatchEmail(...) → more leads in a running one (Autopilot's leads whose sample site was just built)
  *          (the campaign is "building" while leads are set up, then "active"; members = only the leads set up)
  *          (a call_campaigns row, channel email, email_mode 'offers'; campaign_leads; each lead's seq_* plan)
  * Used by: app/api/batches/[id]/email/route.ts
@@ -31,6 +32,7 @@ import { listTemplates } from "@/lib/email/template-library";
 import { listTests, runningWithCounts, winnersByOffer } from "@/lib/email/email-tests";
 import { formLeadOk } from "@/lib/automation/rules";
 import { buildLeadPlan, emailFor, makeEmailPicker, offerFor, poolFor, sendingDays, skipReason, SKIP_TEXT, type BatchLead, type BatchSkip, type SavedTpl, applyOverride } from "./batch-email";
+import { withDemoLink } from "@/lib/brain/samples";
 
 const log = getLogger("batch-email");
 
@@ -251,6 +253,137 @@ async function inPool<T>(items: T[], size: number, fn: (item: T) => Promise<void
   }));
 }
 
+type Overrides = Record<string, { key?: string; subject?: string; body?: string; sender?: string }>;
+
+/**
+ * Writes each lead's plan (its first email at its slot, the follow-ups) for this campaign. A lead that started another
+ * sequence since the preview is never overwritten (counted as failed). `demoLink`: the lead's sample website was just
+ * built for this email (Autopilot, 1 Dec 2026): wording that lacks the link gets it as one closing line.
+ */
+async function enrollEach(
+  ctx: Awaited<ReturnType<typeof context>>,
+  leads: BatchLead[],
+  o: {
+    campaignId: string;
+    schedule: Record<string, string>;
+    choices: Record<string, string>;
+    dailyLimit: number;
+    followUps: 0 | 1 | 2 | 3;
+    only?: Record<string, ServiceKey>;
+    overrides?: Overrides;
+    demoLink?: boolean;
+  },
+): Promise<{ enrolledIds: string[]; failed: number }> {
+  const db = getDb();
+  const picker = makeEmailPicker({ tests: ctx.tests, winners: ctx.winners });
+  // Least-used mailbox first per lead, counting as it assigns (29 Nov 2026: "why is it always Grace").
+  const sentToday: Record<string, number> = await countMailboxSends(ctx.mailboxes.map((m) => m.email)).catch(() => ({}));
+  const enrolledIds: string[] = [];
+  let failed = 0;
+  await inPool(leads, 8, async (l) => {
+    try {
+      const offer = o.only?.[l.id] ?? offerFor(l);
+      const pool = poolFor(offer, ctx.mailboxes);
+      // An edited email goes from the mailbox it was written from (its name signs it), while that one can still send.
+      const box = pinnedOrLeastUsed(pool, sentToday, o.overrides?.[l.id]?.sender);
+      sentToday[box.email.toLowerCase()] = (sentToday[box.email.toLowerCase()] ?? 0) + 1;
+      const ov = o.overrides?.[l.id];
+      // A template the operator chose for this lead is outside any wording test.
+      const picked = ov?.key ? { key: ov.key, test: null } : picker.pick(offer, o.choices[offer] ?? "auto");
+      const filled = emailFor(picked.key, offer, l, { city: ctx.batch.city, senderName: box.from_name }, ctx.saved);
+      const applied = applyOverride(filled, ov);
+      const email = o.demoLink ? { ...applied.email, body: withDemoLink(applied.email.body, l.demo_url) } : applied.email;
+      const edited = applied.edited;
+      const plan = buildLeadPlan({
+        email,
+        edited,
+        // A test version that fell back to the ready-made email, or was reworded by hand, isn't that version any more.
+        test: !edited && email.key === picked.key ? picked.test : null,
+        followUps: o.followUps,
+        campaignId: o.campaignId,
+        dailyLimit: o.dailyLimit,
+        sender: box.email,
+        sendAt: o.schedule[l.id],
+      });
+      // Never overwrite a lead that started another sequence since the preview.
+      const { data, error: uErr } = await db.from("leads").update(plan).eq("id", l.id).or("seq_status.is.null,seq_status.in.(none,stopped,completed)").select("id");
+      if (uErr) throw new Error(uErr.message);
+      if (data?.length) enrolledIds.push(l.id);
+      else failed++;
+    } catch (err) {
+      failed++;
+      log.warn({ lead_id: l.id, err: String(err) }, "batch_email.enroll_failed");
+    }
+  });
+  return { enrolledIds, failed };
+}
+
+/**
+ * Adds leads to a batch email that is already running (Autopilot, 1 Dec 2026: a lead held for its sample website
+ * joins its job's campaign once the site is built). Same rules as the start: only leads the batch-email rules would
+ * still email, each first email at the next free slot in the campaign's window; the campaign's daily limit holds the
+ * rest. Returns each added lead's first send time. Refuses a campaign that has finished.
+ */
+export async function addToBatchEmail(
+  campaignId: string,
+  batchId: string,
+  o: { only: Record<string, ServiceKey>; overrides?: Overrides; demoLink?: boolean },
+): Promise<{ slots: Record<string, string>; failed: number }> {
+  const db = getDb();
+  const { data: camp, error } = await db
+    .from("call_campaigns")
+    .select("id,status,daily_limit,follow_ups,include_eu,email_choice,timezone,call_days,call_start_hour,call_end_hour,target_count")
+    .eq("id", campaignId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const c = camp as {
+    status: string;
+    daily_limit: number | null;
+    follow_ups: number | null;
+    include_eu: boolean | null;
+    email_choice: Record<string, string> | null;
+    timezone: string | null;
+    call_days: number[] | null;
+    call_start_hour: number | null;
+    call_end_hour: number | null;
+    target_count: number | null;
+  } | null;
+  if (!c) throw new BatchEmailError("That email campaign is gone.", 404);
+  if (!["active", "paused", "building"].includes(c.status)) throw new BatchEmailError("That email campaign has finished.");
+  const ctx = await context(batchId);
+  const leads = select(ctx, c.include_eu === true).eligible.filter((l) => l.id in o.only);
+  if (!leads.length) return { slots: {}, failed: Object.keys(o.only).length };
+  const dailyLimit = Math.max(1, c.daily_limit ?? DEFAULT_DAILY_LIMIT);
+  const window: SendWindow = {
+    tz: c.timezone ?? mainTimezone(leads),
+    days: c.call_days?.length ? c.call_days : WINDOW_DAYS,
+    startHour: c.call_start_hour ?? START_HOUR,
+    endHour: c.call_end_hour ?? END_HOUR,
+  };
+  const gapMinutes = Math.max(3, Math.round(((window.endHour - window.startHour) * 60) / dailyLimit) - 12);
+  const schedule = staggerSends({ ids: leads.map((l) => l.id), window, after: new Date(), gapMinutes });
+  const followUps = Math.min(3, Math.max(0, c.follow_ups ?? 0)) as 0 | 1 | 2 | 3;
+  const { enrolledIds, failed } = await enrollEach(ctx, leads, {
+    campaignId,
+    schedule,
+    choices: c.email_choice ?? {},
+    dailyLimit,
+    followUps,
+    only: o.only,
+    overrides: o.overrides,
+    demoLink: o.demoLink,
+  });
+  if (enrolledIds.length) {
+    const { error: mErr } = await db.from("campaign_leads").insert(enrolledIds.map((id) => ({ campaign_id: campaignId, lead_id: id, status: "pending" })));
+    if (mErr) throw new Error(mErr.message);
+    await db.from("call_campaigns").update({ target_count: (c.target_count ?? 0) + enrolledIds.length }).eq("id", campaignId);
+    // A paused campaign's members wait with it (resume carries them on).
+    if (c.status === "paused") await db.from("leads").update({ seq_status: "paused" }).in("id", enrolledIds).eq("seq_status", "active");
+  }
+  log.info({ batch_id: batchId, campaign_id: campaignId, added: enrolledIds.length, failed }, "batch_email.added");
+  return { slots: Object.fromEntries(enrolledIds.map((id) => [id, schedule[id]])), failed: failed + (Object.keys(o.only).length - leads.length) };
+}
+
 export async function startBatchEmail(
   batchId: string,
   o: {
@@ -265,6 +398,8 @@ export async function startBatchEmail(
     overrides?: Record<string, { key?: string; subject?: string; body?: string; sender?: string }>;
     /** The campaign's name (default "Batch email · niche · city · date"). */
     name?: string;
+    /** The leads' sample websites were just built for these emails (Autopilot, 1 Dec 2026): see enrollEach. */
+    demoLink?: boolean;
   },
 ): Promise<{ campaignId: string; enrolled: number; failed: number; days: number; firstAt: string | null; slots: Record<string, string> }> {
   const ctx = await context(batchId);
@@ -323,47 +458,7 @@ export async function startBatchEmail(
   eligible.sort((a, b) => byScoreDesc({ lead_score: scores.get(a.id)?.score }, { lead_score: scores.get(b.id)?.score }));
   const schedule = staggerSends({ ids: eligible.map((l) => l.id), window, after: new Date(), gapMinutes });
 
-  const picker = makeEmailPicker({ tests: ctx.tests, winners: ctx.winners });
-  // Least-used mailbox first per lead, counting as it assigns (29 Nov 2026: "why is it always Grace").
-  const sentToday: Record<string, number> = await countMailboxSends(ctx.mailboxes.map((m) => m.email)).catch(() => ({}));
-  const turn = new Map<ServiceKey, number>();
-  const enrolledIds: string[] = [];
-  let failed = 0;
-  await inPool(eligible, 8, async (l) => {
-    try {
-      const offer = o.only?.[l.id] ?? offerFor(l);
-      const pool = poolFor(offer, ctx.mailboxes);
-      const n = turn.get(offer) ?? 0;
-      turn.set(offer, n + 1);
-      // An edited email goes from the mailbox it was written from (its name signs it), while that one can still send.
-      const box = pinnedOrLeastUsed(pool, sentToday, o.overrides?.[l.id]?.sender);
-      sentToday[box.email.toLowerCase()] = (sentToday[box.email.toLowerCase()] ?? 0) + 1;
-      const ov = o.overrides?.[l.id];
-      // A template the operator chose for this lead is outside any wording test.
-      const picked = ov?.key ? { key: ov.key, test: null } : picker.pick(offer, o.choices[offer] ?? "auto");
-      const filled = emailFor(picked.key, offer, l, { city: ctx.batch.city, senderName: box.from_name }, ctx.saved);
-      const { email, edited } = applyOverride(filled, ov);
-      const plan = buildLeadPlan({
-        email,
-        edited,
-        // A test version that fell back to the ready-made email, or was reworded by hand, isn't that version any more.
-        test: !edited && email.key === picked.key ? picked.test : null,
-        followUps: o.followUps,
-        campaignId,
-        dailyLimit: o.dailyLimit,
-        sender: box.email,
-        sendAt: schedule[l.id],
-      });
-      // Never overwrite a lead that started another sequence since the preview.
-      const { data, error: uErr } = await db.from("leads").update(plan).eq("id", l.id).or("seq_status.is.null,seq_status.in.(none,stopped,completed)").select("id");
-      if (uErr) throw new Error(uErr.message);
-      if (data?.length) enrolledIds.push(l.id);
-      else failed++;
-    } catch (err) {
-      failed++;
-      log.warn({ lead_id: l.id, err: String(err) }, "batch_email.enroll_failed");
-    }
-  });
+  const { enrolledIds, failed } = await enrollEach(ctx, eligible, { ...o, campaignId, schedule });
   const enrolled = enrolledIds.length;
   if (!enrolled && !formsOnly) {
     await db.from("call_campaigns").delete().eq("id", campaignId);

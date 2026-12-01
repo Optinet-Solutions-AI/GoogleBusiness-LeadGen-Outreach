@@ -1084,10 +1084,16 @@ create table if not exists brain_job_leads (
     outcome           text,          -- win | stopped | done
     outcome_reason    text,
     email             jsonb,         -- 082: the lead's own template / wording from the plan ({key, subject, body})
+    -- 084: the sample website built at Approve (null = none needed). waiting | building | built | failed (HELD: nothing
+    -- is sent; sample_note says why) | skipped (operator: "Send without a sample")
+    sample_state      text check (sample_state in ('waiting', 'building', 'built', 'failed', 'skipped')),
+    sample_note       text,
+    sample_at         timestamptz,
     updated_at        timestamptz not null default now(),
     primary key (job_id, lead_id)
 );
 create index if not exists brain_job_leads_lead_idx on brain_job_leads (lead_id);
+create index if not exists brain_job_leads_sample_idx on brain_job_leads (sample_state) where sample_state in ('waiting', 'building', 'failed');
 alter table if exists brain_job_leads disable row level security;
 
 alter table batches add column if not exists brain_job_id uuid;

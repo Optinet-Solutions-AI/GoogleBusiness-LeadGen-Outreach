@@ -4,7 +4,9 @@
  *
  * Inputs:  rows (GET /api/brain/jobs/:id), the operator's ticks, onPick; `readOnly` once the job runs (the row's
  *          progress is shown instead of the tick-boxes); `preview` while it is still judging (every row so far, its
- *          decision as text, nothing to tick: the plan fills in as leads are judged)
+ *          decision as text, nothing to tick: the plan fills in as leads are judged). Since 1 Dec 2026 each row shows
+ *          2–3 reason labels and a strip of its steps ("Sample site building", "Email sent", "Call Thu"), worked out
+ *          by lib/brain/view.ts (reasonLabels / planSteps / liveSteps)
  * Outputs: the table; changes go up through onPick (nothing is saved or sent from here). The Offer box lists the
  *          recommended offers, the other general ones and the saved templates (as Send email does); the Email column
  *          opens that lead's exact email to read or edit (components/brain/EmailWindow.tsx)
@@ -20,7 +22,7 @@ import { AlertTriangle, ClipboardList, Mail, PhoneCall } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { SERVICES } from "@/lib/email/service-templates";
 import { operatorOffers, templateFits, type Channel } from "@/lib/brain/rules";
-import { pickOffer, tickRow, type RowPick } from "@/lib/brain/view";
+import { liveSteps, pickOffer, planSteps, reasonLabels, tickRow, type RowPick, type Step, type StepTone } from "@/lib/brain/view";
 import { EmailWindow } from "./EmailWindow";
 import { AnalysisWindow } from "./AnalysisWindow";
 import type { ScoreSummary } from "@/lib/leads/lead-score";
@@ -51,6 +53,40 @@ export interface TableRow {
   call_due_at?: string | null;
   /** Test mode: the test address this lead's email goes to instead of theirs (29 Nov 2026). */
   testTo?: string | null;
+  /** 1 Dec 2026: the facts behind the reason labels, the lead's email progress, its sample website (lib/brain/plan.ts). */
+  segment?: string | null;
+  rating?: number | null;
+  review_count?: number | null;
+  has_booking?: boolean | null;
+  signal_type?: string | null;
+  demo_url?: string | null;
+  seq_status?: string | null;
+  seq_step?: number | null;
+  seq_next_step_at?: string | null;
+  seq_max_step?: number | null;
+  sample_state?: string | null;
+  sample_note?: string | null;
+}
+
+const STEP_TONE: Record<StepTone, string> = {
+  done: "border-positive/30 bg-positive/10 text-positive",
+  waiting: "border-rule bg-surface-alt text-ink-muted",
+  held: "border-warning/40 bg-warning-soft text-ink font-semibold",
+  off: "border-rule text-ink-subtle line-through",
+};
+
+/** A row's steps as a small strip of chips (dumb: lib/brain/view.ts planSteps / liveSteps say what). */
+function StepStrip({ steps, title }: { steps: Step[]; title?: string }) {
+  if (!steps.length) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1" title={title}>
+      {steps.map((s) => (
+        <span key={s.label} className={cx("rounded border px-1.5 py-px text-[10.5px] leading-4 whitespace-nowrap", STEP_TONE[s.tone])}>
+          {s.label}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 const CHANNEL: Record<Channel, { label: string; Icon: typeof Mail }> = {
@@ -68,6 +104,8 @@ function progressText(r: TableRow): { text: string; tone: string } {
   if (r.outcome === "win") return { text: `Won: ${r.outcome_reason ?? "they answered"}`, tone: "text-positive font-semibold" };
   if (r.outcome === "stopped") return { text: `Stopped: ${r.outcome_reason ?? ""}`, tone: "text-ink-muted" };
   if (r.outcome === "done") return { text: "Done, no answer yet", tone: "text-ink-muted" };
+  if (r.sample_state === "failed") return { text: "Held for you", tone: "text-warning font-semibold" };
+  if (r.sample_state === "waiting" || r.sample_state === "building") return { text: "Sample site first", tone: "text-ink" };
   const parts = [r.channels.includes("email") ? "emails going" : null, r.form_state ? FORM_STATE[r.form_state] ?? r.form_state : null, r.call_state ? CALL_STATE[r.call_state] ?? r.call_state : null].filter(Boolean);
   return { text: parts.join(" · ") || "waiting", tone: r.form_state === "needs_person" ? "text-warning font-semibold" : "text-ink" };
 }
@@ -82,6 +120,8 @@ export function PlanTable({
   onSelectAll,
   jobId,
   savedTemplates = [],
+  followUps = 0,
+  samples = false,
 }: {
   rows: TableRow[];
   picks: Record<string, RowPick>;
@@ -94,7 +134,11 @@ export function PlanTable({
   /** Review step: the job (for the Email window) and the Offer box's saved templates (the same list as Send email). */
   jobId?: string;
   savedTemplates?: { key: string; label: string; serviceKey?: string | null }[];
+  /** Review step: the follow-ups chosen and whether sample websites are built at Approve (for each row's steps). */
+  followUps?: number;
+  samples?: boolean;
 }) {
+  const now = new Date();
   const shown = readOnly && !preview ? rows.filter((r) => r.approved) : rows;
   const ticks = !readOnly && !preview;
   // The lead whose Email window is open.
@@ -150,6 +194,19 @@ export function PlanTable({
                     {r.business_name}
                   </Link>
                   {r.score && r.score.score !== null && <ScoreChip score={r.score} className="mt-1 flex w-fit" />}
+                  {(() => {
+                    const labels = reasonLabels(r);
+                    if (!labels.length) return null;
+                    return (
+                      <div className="mt-1 flex max-w-[260px] flex-wrap gap-1 font-normal" title={r.reason}>
+                        {labels.map((l) => (
+                          <span key={l} className="rounded bg-surface-alt px-1.5 py-px text-[10.5px] leading-4 text-ink-muted">
+                            {l}
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </td>
                 <td className="px-2 py-2 whitespace-nowrap">{r.site ?? (r.verdict ? VERDICT[r.verdict] ?? r.verdict : "—")}</td>
                 <td className="px-2 py-2">
@@ -207,7 +264,11 @@ export function PlanTable({
                 </td>
                 <td className="px-2 py-2">
                   {prog ? (
-                    <span className={prog.tone}>{prog.text}</span>
+                    <>
+                      <span className={prog.tone}>{prog.text}</span>
+                      <StepStrip steps={liveSteps(r, now)} title={r.sample_state === "failed" ? (r.sample_note ?? undefined) : undefined} />
+                      {r.sample_state === "failed" && r.sample_note && !r.outcome && <p className="mt-0.5 max-w-[260px] text-[11px] text-ink-muted">{r.sample_note}</p>}
+                    </>
                   ) : preview ? (
                     <span>{r.decision === "skip" || !r.channels.length ? "Left out" : r.channels.map((c) => CHANNEL[c].label).join(" · ")}</span>
                   ) : (
@@ -229,6 +290,14 @@ export function PlanTable({
                       })}
                       {!r.allowed_channels.length && <span>—</span>}
                     </div>
+                  )}
+                  {ticks && on && (
+                    <StepStrip
+                      steps={planSteps(
+                        p.channels.filter((c) => r.allowed_channels.includes(c) && !(c === "call" && !!p.emailKey)),
+                        { offer: p.offer, demoUrl: r.demo_url, followUps, samples },
+                      )}
+                    />
                   )}
                 </td>
                 {ticks && (

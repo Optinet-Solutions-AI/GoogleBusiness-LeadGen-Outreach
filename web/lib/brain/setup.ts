@@ -104,9 +104,13 @@ export interface JobSetup {
   showChecks: boolean;
   /** The EU / UK box: only when the place is there. */
   showEu: boolean;
-  /** The boxes as they start: all off. */
+  /** The boxes as they start: all off, except what the mission needs. */
   checks: AiChecks;
   estimate: ReturnType<typeof setupEstimate>;
+  /** Checks the mission needs (a gap mission that reads the website check, 1 Dec 2026): ticked and can't be unticked. */
+  locked?: (keyof AiChecks)[];
+  /** A gap mission's rule in one sentence ("Keeps only …"), shown on the card. */
+  mission?: string | null;
 }
 
 /** The three numbers the card keeps in step. */
@@ -119,10 +123,24 @@ export interface SetupState {
 const MAX_BUDGET = 500;
 const floorOf = (s: { leads: number; checks: AiChecks }, p: SetupPrices) => minBudget(setupEstimate(s.leads, s.checks, p).totalUsd);
 
-/** The card as it opens: the asked leads, no AI check, the smallest budget. */
-export function initialSetup(leads: number, p: SetupPrices): SetupState {
-  const s = { leads: Math.max(1, Math.floor(leads)), checks: NO_CHECKS };
+/** The card as it opens: the asked leads, no AI check (or the mission's), the smallest budget. */
+export function initialSetup(leads: number, p: SetupPrices, checks: AiChecks = NO_CHECKS): SetupState {
+  const s = { leads: Math.max(1, Math.floor(leads)), checks: cleanAiChecks(checks) };
   return { ...s, budgetUsd: floorOf(s, p) };
+}
+
+/** The checks a mission needs stay ticked whatever box was changed (the budget follows as for one box). */
+export function keepLocked(s: SetupState, locked: readonly (keyof AiChecks)[] | undefined, p: SetupPrices): SetupState {
+  let out = s;
+  for (const k of locked ?? []) if (!out.checks[k]) out = withCheck(out, k, true, p);
+  return out;
+}
+
+/** The checks a job runs: the ones ticked, plus the ones its mission needs. */
+export function withNeeded(checks: AiChecks, locked: readonly (keyof AiChecks)[] | undefined): AiChecks {
+  let out = checks;
+  for (const k of locked ?? []) if (!out[k]) out = toggleCheck(out, k, true);
+  return out;
 }
 
 /** The budget follows a change when it sat exactly on the old minimum, or is now under the new one. */

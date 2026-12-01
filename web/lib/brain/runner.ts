@@ -9,7 +9,8 @@
  * Used by: lib/automation/tick.ts (Cloud Run MODE=automation, every 15 minutes: it has the browser the forms need)
  *
  * Order per job: (1) re-read every open lead: a reply / interested call = win, unsubscribe / not interested = stop;
- * both close the lead's other steps. (2) contact forms that are due: working hours, the job's forms-per-day, 2 per run
+ * both close the lead's other steps. (1b) sample websites (1 Dec 2026, lib/brain/samples-run.ts): 2 builds per run in
+ * all, ready ones handed to the schedule. (2) contact forms that are due: working hours, the job's forms-per-day, 2 per run
  * in all, never past the budget (the job pauses instead). (3) calls that are due: the job's calls-per-day. (4) leads
  * with nothing left are done; a job with no open lead is done. Each form and call is claimed with a conditional
  * update first, so two overlapping runs can't do it twice. Emails are not sent here (the sequence tick does).
@@ -34,6 +35,9 @@ import { buildPlan } from "./plan";
 import { searchStoppedNotice } from "./search-stop";
 import { releasedForm } from "./send-now";
 import { FORM_USD, canSpend, type JobStatus } from "./rules";
+import { isMissingColumn } from "@/lib/db-errors";
+import { SAMPLES_PER_TICK, runSamples, type SampleSummary } from "./samples-run";
+import { SAMPLE_OFFERS, withDemoLink } from "./samples";
 
 const log = getLogger("brain-runner");
 
@@ -75,6 +79,9 @@ export interface RunnerDeps {
   stillRunning: (jobId: string) => Promise<boolean>;
   /** Undo an approval that died half-way: stop the emails it may have set up for this job's batch. */
   abortApproval: (job: BrainJob) => Promise<void>;
+  /** Sample websites (1 Dec 2026, lib/brain/samples-run.ts): build the waiting ones within `budget`, release the
+   *  ready ones. Absent = nothing to do (as before). */
+  samples?: (job: BrainJob, rows: JobLeadRow[], budget: { left: number; deadline: number }) => Promise<SampleSummary>;
 }
 
 export interface RunSummary {
@@ -84,7 +91,12 @@ export interface RunSummary {
   wins: number;
   done: number;
   notes: string[];
+  /** Sample websites built / failed (held) / released this run (1 Dec 2026). */
+  samples?: SampleSummary;
 }
+
+/** How long the tick spends starting sample builds (a build already started finishes). */
+const SAMPLE_TICK_MS = 8 * 60_000;
 
 /* ---------------------------------------------------------------- real deps ------------------------------------ */
 
@@ -103,9 +115,12 @@ async function sendFormForRow(job: BrainJob, row: JobLeadRow): Promise<{ state: 
   }
   // The same words as the lead's email: its own template / wording from the plan when it has one (migration 082),
   // else the offer's starting email. No wording-test turn for forms (they are not emails).
-  const c = composeEmail(await loadComposeData(job.batch_id, row.lead_id), row.lead_id, offer, await rowOwnEmail(job.id, row.lead_id));
+  const data = await loadComposeData(job.batch_id, row.lead_id);
+  const c = composeEmail(data, row.lead_id, offer, await rowOwnEmail(job.id, row.lead_id));
   if (!c.ok) return { state: "failed", usd: 0, note: c.message };
-  const s = await startSend(row.lead_id, { runId: looked.id, senderEmail: c.senderEmail, subject: c.subject, message: c.body, offerKey: offer });
+  // A website offer whose sample was built for it (1 Dec 2026): wording written before the sample gets its link.
+  const message = SAMPLE_OFFERS.includes(offer) ? withDemoLink(c.body, data.lead?.demo_url) : c.body;
+  const s = await startSend(row.lead_id, { runId: looked.id, senderEmail: c.senderEmail, subject: c.subject, message, offerKey: offer });
   if (!s.ok) return { state: "failed", usd: 0, note: s.message };
   await runSendStep(looked.id);
   const sent = await latestRun(row.lead_id);
@@ -140,15 +155,13 @@ const defaultDeps: RunnerDeps = {
   },
   plan: buildPlan,
   rows: async (jobId) => {
-    const { data, error } = await getDb()
-      .from("brain_job_leads")
-      .select("job_id,lead_id,decision,offer,channels,approved,first_touch_at,form_state,call_due_at,call_state,outcome,updated_at")
-      .eq("job_id", jobId)
-      .eq("approved", true)
-      .is("outcome", null)
-      .limit(1000);
+    const cols = "job_id,lead_id,decision,offer,channels,approved,first_touch_at,form_state,call_due_at,call_state,outcome,updated_at";
+    const read = (c: string) => getDb().from("brain_job_leads").select(c).eq("job_id", jobId).eq("approved", true).is("outcome", null).limit(1000);
+    // + the sample website's state (migration 084); without it, the columns as before.
+    let { data, error } = await read(`${cols},sample_state,sample_at`);
+    if (error && isMissingColumn(error, "sample_")) ({ data, error } = await read(cols));
     if (error) throw new Error(error.message);
-    return (data ?? []) as JobLeadRow[];
+    return (data ?? []) as unknown as JobLeadRow[];
   },
   leadsNow: async (ids) => {
     const out = new Map<string, LeadNow>();
@@ -227,13 +240,20 @@ const defaultDeps: RunnerDeps = {
     const r = await queueQuickCall(leadId, { voizoCampaignId });
     return { queued: r.queued, message: r.message };
   },
+  samples: (job, rows, budget) => runSamples(job, rows, budget),
 };
 
 /* ---------------------------------------------------------------- the run -------------------------------------- */
 
 const money = (n: number) => `$${n.toFixed(2)}`;
 
-async function runJob(job: BrainJob, now: number, deps: RunnerDeps, state: { formsLeft: number }, out: RunSummary): Promise<void> {
+async function runJob(
+  job: BrainJob,
+  now: number,
+  deps: RunnerDeps,
+  state: { formsLeft: number; samples: { left: number; deadline: number } },
+  out: RunSummary,
+): Promise<void> {
   const rows = await deps.rows(job.id);
   const leads = await deps.leadsNow(rows.map((r) => r.lead_id));
 
@@ -268,6 +288,19 @@ async function runJob(job: BrainJob, now: number, deps: RunnerDeps, state: { for
       { form_state: "sending" },
     );
     if (closed) row.form_state = "failed";
+  }
+
+  // 1b. Sample websites (1 Dec 2026): build the waiting ones (a few per tick), hand the ready ones to the schedule. A
+  // lead held for its sample has no day 0 yet, so nothing below sends for it.
+  if (deps.samples && open.some((r) => r.sample_state)) {
+    const s = await deps.samples(job, open, state.samples);
+    if (s.built || s.failed || s.released) {
+      const t = (out.samples ??= { built: 0, failed: 0, released: 0 });
+      t.built += s.built;
+      t.failed += s.failed;
+      t.released += s.released;
+    }
+    if (!(await deps.stillRunning(job.id))) return;
   }
 
   // 2. Contact forms that are due.
@@ -370,7 +403,7 @@ export async function runBrainJobs(now: number = Date.now(), deps: RunnerDeps = 
     if (now - Date.parse(job.updated_at) > PLANNING_STALE_MS) await guard(job.id, () => deps.plan(job.id));
   }
 
-  const state = { formsLeft: FORMS_PER_TICK };
+  const state = { formsLeft: FORMS_PER_TICK, samples: { left: SAMPLES_PER_TICK, deadline: deps.now() + SAMPLE_TICK_MS } };
   for (const job of await deps.jobs(["running"])) {
     // Approve claims "running" first and writes the schedule after: until approved_at is set the rows have no day 0,
     // so the job is left alone (it must not be read as "nothing left to do"). An approval that never finished is undone.

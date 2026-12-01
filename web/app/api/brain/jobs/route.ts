@@ -2,8 +2,9 @@
  * api/brain/jobs/route.ts — the Brain: list the jobs, or give it a new one in plain words.
  *
  * Inputs:  GET  —
- *          POST { command } (3–500 characters) as JSON, or multipart/form-data: command + up to 5 files (≤ 4 MB in
- *          total): one list (.csv / .xlsx) and / or briefs (.pdf / .docx / .txt / .md / images), 27 Nov 2026
+ *          POST { command, gap? } (3–500 characters) as JSON, or multipart/form-data: command (+ gap) + up to 5 files
+ *          (≤ 4 MB in total): one list (.csv / .xlsx) and / or briefs (.pdf / .docx / .txt / .md / images), 27 Nov
+ *          2026; gap = a gap mission's keep-only rule (1 Dec 2026, lib/brain/gaps.ts)
  * Outputs: GET  { jobs, missing } (missing = migration 074 not applied)
  *          POST { kind: "reply", text } (something it can't do: nothing happens) or
  *               { kind: "job", job, questions?, estimate?, candidates? } (a job in "asking"; nothing is searched or sent)
@@ -27,14 +28,14 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /** The command and the files of a multipart message (JSON keeps working, without files). */
-async function readMessage(req: Request): Promise<{ command: unknown; files: File[] }> {
+async function readMessage(req: Request): Promise<{ command: unknown; gap: unknown; files: File[] }> {
   if ((req.headers.get("content-type") ?? "").includes("multipart/form-data")) {
     const form = await req.formData();
     const files = form.getAll("files").filter((f): f is File => typeof f === "object" && f !== null && "arrayBuffer" in f);
-    return { command: form.get("command"), files };
+    return { command: form.get("command"), gap: form.get("gap") || null, files };
   }
-  const body = (await req.json().catch(() => null)) as { command?: unknown } | null;
-  return { command: body?.command, files: [] };
+  const body = (await req.json().catch(() => null)) as { command?: unknown; gap?: unknown } | null;
+  return { command: body?.command, gap: body?.gap ?? null, files: [] };
 }
 
 export const GET = withApi(async () => {
@@ -49,7 +50,7 @@ export const POST = withApi(async (req) => {
   // With files, a short or empty message is fine: the files say what to do.
   const typed = typeof msg.command === "string" ? msg.command.trim() : "";
   const command = msg.files.length && typed.length < 3 ? "Work the attached list (or use the attached brief)." : typed;
-  const parsed = createBody.safeParse({ command });
+  const parsed = createBody.safeParse({ command, gap: msg.gap });
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid body", 400);
 
   let files: JobFiles | undefined;
@@ -64,7 +65,7 @@ export const POST = withApi(async (req) => {
     files = read;
   }
   try {
-    return ok(await createJob(parsed.data.command, undefined, files));
+    return ok(await createJob(parsed.data.command, undefined, files, parsed.data.gap ?? null));
   } catch (err) {
     if (err instanceof BrainError) {
       return fail(

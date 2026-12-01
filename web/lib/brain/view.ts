@@ -3,10 +3,12 @@
  * Pure (safe in client components).
  *
  * Inputs:  a job (status, notice, spend, budget), the plan rows, the operator's ticks
- * Outputs: statusText, planTotals (what Approve would start), progressOf (what has happened so far), spendText
+ * Outputs: statusText, planTotals (what Approve would start), progressOf (what has happened so far), spendText;
+ *          reasonLabels / planSteps / liveSteps / dayWord (each row's reasons and steps, 1 Dec 2026)
  * Used by: components/brain/{BrainClient,JobView,PlanTable}.tsx
  */
 import type { Channel, JobStatus } from "./rules";
+import { SAMPLE_TEXT, needsSample, sampleBlocks } from "./samples";
 
 export interface ViewJob {
   status: JobStatus;
@@ -24,6 +26,9 @@ export interface ViewRow {
   form_state: string | null;
   call_state: string | null;
   outcome: string | null;
+  /** The sample website (migration 084, lib/brain/samples.ts) and whether the lead already has a demo. */
+  sample_state?: string | null;
+  demo_url?: string | null;
 }
 
 /** The flow's five steps (30 Nov 2026): one on screen at a time. */
@@ -188,17 +193,159 @@ export function initialPicks(rows: (ViewRow & { offer: string | null })[]): Reco
 }
 
 /** What has happened so far in a running job. */
-export function progressOf(rows: ViewRow[]): { leads: number; open: number; wins: number; stopped: number; formsSent: number; needsPerson: number; callsQueued: number } {
+export function progressOf(rows: ViewRow[]): {
+  leads: number;
+  open: number;
+  wins: number;
+  stopped: number;
+  formsSent: number;
+  needsPerson: number;
+  callsQueued: number;
+  /** Sample websites still to build or building (1 Dec 2026). */
+  samplesBuilding: number;
+  /** Leads held because their sample site failed (the operator: Try again / Send without a sample). */
+  samplesHeld: number;
+} {
   const mine = rows.filter((r) => r.approved);
+  const open = mine.filter((r) => !r.outcome);
   return {
     leads: mine.length,
-    open: mine.filter((r) => !r.outcome).length,
+    open: open.length,
     wins: mine.filter((r) => r.outcome === "win").length,
     stopped: mine.filter((r) => r.outcome === "stopped").length,
     formsSent: mine.filter((r) => r.form_state === "sent").length,
     needsPerson: mine.filter((r) => r.form_state === "needs_person").length,
     callsQueued: mine.filter((r) => r.call_state === "queued").length,
+    samplesBuilding: open.filter((r) => r.sample_state === "waiting" || r.sample_state === "building").length,
+    samplesHeld: open.filter((r) => r.sample_state === "failed").length,
   };
+}
+
+/* ---------------------------------------------------------------- reasons and steps (1 Dec 2026) --------------- */
+
+const clipText = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+const SIGNAL_LABEL: Record<string, string> = { exhibitor: "Had a stand at a show", review_site: "Low review-site rating" };
+const SITE_LABEL: Record<string, string> = { no_website: "No website", old_website: "Old website", good_website: "Good website", has_website: "Has a website" };
+
+/** The facts a row's reason labels are made from (lib/brain/plan.ts loadPlan reads them with the plan). */
+export interface LabelRow {
+  decision: "contact" | "skip";
+  reason: string;
+  verdict?: string | null;
+  segment?: string | null;
+  rating?: number | null;
+  review_count?: number | null;
+  has_booking?: boolean | null;
+  signal_type?: string | null;
+}
+
+/**
+ * 2–3 short labels beside a lead (why it is in the plan): its website, its Google reviews, no online booking, the kind
+ * of signal; a lead left out shows why instead. Measured facts only, never a guess. Pure.
+ */
+export function reasonLabels(r: LabelRow): string[] {
+  if (r.decision === "skip") return r.reason ? [clipText(r.reason, 56)] : [];
+  const out: string[] = [];
+  if (r.signal_type) out.push(SIGNAL_LABEL[r.signal_type] ?? "Closing business");
+  const site = (r.verdict && SITE_LABEL[r.verdict]) || (!r.signal_type && r.segment ? SITE_LABEL[r.segment] : null);
+  if (site) out.push(site);
+  const n = typeof r.review_count === "number" ? r.review_count : 0;
+  if (typeof r.rating === "number" && n > 0) {
+    out.push(n >= 10 && r.rating < 4 ? `Low rating ${r.rating.toFixed(1)}★` : `${r.rating.toFixed(1)}★ · ${n} review${n === 1 ? "" : "s"}`);
+  } else if (!r.signal_type && n === 0) out.push("No Google reviews");
+  const hasSite = r.verdict === "good_website" || r.verdict === "old_website" || r.segment === "has_website" || r.segment === "old_website";
+  if (r.has_booking === false && hasSite) out.push("No online booking");
+  return out.length ? out.slice(0, 3) : r.reason ? [clipText(r.reason, 56)] : [];
+}
+
+export type StepTone = "done" | "waiting" | "held" | "off";
+export interface Step {
+  label: string;
+  tone: StepTone;
+}
+
+const ymd = (d: Date, tz?: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+
+/** "today" / "tomorrow" / "Thu" (this week) / "9 Dec", in the viewer's time (or `tz`). */
+export function dayWord(iso: string, now: Date, tz?: string): string {
+  const at = new Date(iso);
+  if (!Number.isFinite(at.getTime())) return "";
+  const [a, b] = [ymd(at, tz), ymd(now, tz)].map((s) => Date.parse(`${s}T00:00:00Z`));
+  const days = Math.round((a - b) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days < 7) return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(at);
+  return new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "numeric", month: "short" }).format(at);
+}
+
+/** What a ticked lead of the plan will go through (Review step). `samples` = sample websites at Approve are on (084). */
+export function planSteps(channels: readonly Channel[], o: { offer: string | null; demoUrl?: string | null; followUps: number; samples: boolean }): Step[] {
+  const out: Step[] = [];
+  if (o.samples && needsSample({ offer: o.offer, channels, demoUrl: o.demoUrl })) out.push({ label: "Sample site first", tone: "waiting" });
+  if (channels.includes("email")) out.push({ label: "Email", tone: "waiting" });
+  if (channels.includes("form")) out.push({ label: "Contact form", tone: "waiting" });
+  if (channels.includes("call")) out.push({ label: "Call 2 days later", tone: "waiting" });
+  if (channels.includes("email") && o.followUps > 0) out.push({ label: `${o.followUps} follow-up${o.followUps === 1 ? "" : "s"}`, tone: "waiting" });
+  return out;
+}
+
+/** A running lead's row, with what its email sequence has done (the lead's seq_* columns). */
+export interface StepRow {
+  channels: Channel[];
+  first_touch_at?: string | null;
+  call_due_at?: string | null;
+  form_state: string | null;
+  call_state: string | null;
+  outcome: string | null;
+  sample_state?: string | null;
+  seq_status?: string | null;
+  seq_step?: number | null;
+  seq_next_step_at?: string | null;
+  seq_max_step?: number | null;
+}
+
+const FORM_STEP: Record<string, Step> = {
+  sending: { label: "Form sending", tone: "waiting" },
+  sent: { label: "Form sent", tone: "done" },
+  needs_person: { label: "Form needs you", tone: "held" },
+  failed: { label: "Form not sent", tone: "off" },
+  skipped: { label: "Form skipped", tone: "off" },
+};
+
+/**
+ * Each step of a running lead with its status in plain words: "Sample site building", "Email sent", "Follow-up Mon",
+ * "Form waiting", "Call Thu". A closed lead (won / stopped / done) has none: its outcome says it. Pure.
+ */
+export function liveSteps(r: StepRow, now: Date, tz?: string): Step[] {
+  if (r.outcome) return [];
+  const out: Step[] = [];
+  const s = r.sample_state;
+  if (s && s !== "skipped") out.push({ label: SAMPLE_TEXT[s as keyof typeof SAMPLE_TEXT] ?? s, tone: s === "failed" ? "held" : s === "built" ? "done" : "waiting" });
+  const blocked = sampleBlocks({ sample_state: s, first_touch_at: r.first_touch_at ?? null });
+  const future = (iso: string | null | undefined) => !!iso && Date.parse(iso) > now.getTime();
+  if (r.channels.includes("email")) {
+    const step = r.seq_step ?? 0;
+    if (blocked) out.push({ label: "Email waits for the site", tone: "waiting" });
+    else if (step >= 1) {
+      out.push({ label: "Email sent", tone: "done" });
+      const more = r.seq_max_step == null || step < r.seq_max_step;
+      if ((r.seq_status === "active" || r.seq_status === "paused") && more && r.seq_next_step_at) out.push({ label: `Follow-up ${dayWord(r.seq_next_step_at, now, tz)}`, tone: "waiting" });
+    } else if (r.seq_status === "stopped" || r.seq_status === "completed") out.push({ label: "Email stopped", tone: "off" });
+    else if (future(r.first_touch_at)) out.push({ label: `Email ${dayWord(r.first_touch_at!, now, tz)}`, tone: "waiting" });
+    else out.push({ label: "Email going out", tone: "waiting" });
+  }
+  if (r.channels.includes("form") && r.form_state) {
+    if (r.form_state === "pending") {
+      if (blocked || !r.first_touch_at) out.push({ label: "Form waits for the site", tone: "waiting" });
+      else out.push({ label: future(r.first_touch_at) ? `Form ${dayWord(r.first_touch_at, now, tz)}` : "Form waiting", tone: "waiting" });
+    } else out.push(FORM_STEP[r.form_state] ?? { label: `Form ${r.form_state}`, tone: "waiting" });
+  }
+  if (r.channels.includes("call") && r.call_state) {
+    if (r.call_state === "pending") out.push({ label: r.call_due_at ? (future(r.call_due_at) ? `Call ${dayWord(r.call_due_at, now, tz)}` : "Call due") : "Call after first contact", tone: "waiting" });
+    else if (r.call_state === "queued") out.push({ label: "Call queued", tone: "waiting" });
+    else if (r.call_state === "skipped") out.push({ label: "Call skipped", tone: "off" });
+  }
+  return out;
 }
 
 /** A row of the plan that can be ticked: it has a way to be reached and an offer. */
@@ -235,12 +382,13 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function approveSummary(
   rows: ViewRow[],
   picks: Record<string, RowPick>,
-  settings: { followUps: number; perDay: { emails: number; forms: number; calls: number } },
+  settings: { followUps: number; perDay: { emails: number; forms: number; calls: number }; samples?: boolean },
   offerLabel: (key: string) => string,
 ): { title: string; lines: string[] } {
   const t = planTotals(rows, picks);
   const offers = new Map<string, number>();
   let edited = 0;
+  let samples = 0;
   for (const r of rows) {
     const p = picks[r.lead_id];
     const channels = (p?.channels ?? []).filter((c) => r.allowed_channels.includes(c));
@@ -248,11 +396,17 @@ export function approveSummary(
     const name = p.emailKey ? "Saved template" : p.offer ? offerLabel(p.offer) : "No offer";
     offers.set(name, (offers.get(name) ?? 0) + 1);
     if (p.email && (channels.includes("email") || channels.includes("form"))) edited++;
+    if (settings.samples && needsSample({ offer: p.offer, channels, demoUrl: r.demo_url })) samples++;
   }
   const how = [t.emails ? plural(t.emails, "email") : null, t.forms ? plural(t.forms, "contact form") : null, t.calls ? plural(t.calls, "AI call") : null].filter(Boolean);
   const lines: string[] = [`${how.join(", ") || "Nothing to send"}${t.calls ? " (2 days after the first contact)" : ""}.`];
   if (offers.size) lines.push(`Offers: ${[...offers.entries()].map(([k, n]) => `${k} (${n})`).join(", ")}.`);
   if (edited) lines.push(`${plural(edited, "email was", "emails were")} edited by you and ${edited === 1 ? "is" : "are"} sent as you left ${edited === 1 ? "it" : "them"}.`);
+  if (samples) {
+    lines.push(
+      `${plural(samples, "sample website is", "sample websites are")} built first: ${samples === 1 ? "that lead's" : "those leads'"} email and contact form wait for it and include the link. A sample that fails holds its lead for you.`,
+    );
+  }
   if (t.emails) {
     const days = ["4", "4 and 8", "4, 8 and 12"][settings.followUps - 1];
     lines.push(settings.followUps > 0 ? `${plural(settings.followUps, "follow-up email")} if they don't reply (day ${days}).` : "No follow-up emails.");

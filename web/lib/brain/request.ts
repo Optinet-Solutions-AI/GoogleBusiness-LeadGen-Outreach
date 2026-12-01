@@ -2,13 +2,15 @@
  * brain/request.ts — the bodies the Brain's API routes accept (zod). Pure.
  *
  * Inputs:  the request JSON
- * Outputs: createBody · patchBody · approveBody · controlBody
+ * Outputs: createBody (+ the gap mission) · patchBody · approveBody · controlBody (+ sample_retry / sample_skip)
  * Used by: app/api/brain/jobs/** (route files may only export handlers, so the schemas live here)
  */
 import { z } from "zod";
 
 export const createBody = z.object({
   command: z.string().trim().min(3, "Type what you want me to do").max(500, "Keep it under 500 characters"),
+  // A gap mission's button (1 Dec 2026, lib/brain/gaps.ts): only leads with that gap are kept.
+  gap: z.enum(["no_site_good_reviews", "old_site_busy", "good_site_no_booking", "low_rating"]).nullable().optional(),
 });
 
 export const patchBody = z.discriminatedUnion("action", [
@@ -61,4 +63,7 @@ export const controlBody = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cancel") }),
   z.object({ action: z.literal("raise_budget"), budgetUsd: z.number().positive().max(500) }),
   z.object({ action: z.literal("send_now") }),
+  // A lead held for its sample website (1 Dec 2026): build it again, or send without a sample.
+  z.object({ action: z.literal("sample_retry"), leadId: z.string().uuid() }),
+  z.object({ action: z.literal("sample_skip"), leadId: z.string().uuid() }),
 ]);

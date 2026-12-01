@@ -4,7 +4,9 @@
  * Inputs:  job id; GET /api/brain/jobs/:id (with the files it used: "Using: …", 27 Nov 2026) (polled while it searches / judges / runs)
  * Outputs: asking → the missing question, the batch list or the settings as choices (PATCH refine / start) ·
  *          searching / planning → a progress line · review → the plan table + Approve ticked / Cancel ·
- *          running / paused / done → progress, "needs a person", Pause / Resume / Cancel / Raise budget (POST control)
+ *          running / paused / done → progress, "needs a person", Pause / Resume / Cancel / Raise budget (POST control);
+ *          since 1 Dec 2026 the gap mission's rule, the sample websites being built, and the leads held because their
+ *          sample failed with "Try again" / "Send without a sample" (POST control sample_retry / sample_skip)
  * Used by: components/brain/BrainClient.tsx
  *
  * Dumb: every rule (what may be ticked, the budget check, the gates) is the server's; this renders and posts.
@@ -30,6 +32,7 @@ import { PlanTable, offerLabel, type TableRow } from "./PlanTable";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { InfoTip } from "@/components/ui/InfoTip";
 import { attachmentsLine, type AttachmentNote } from "@/lib/brain/attachments";
+import { gapDef } from "@/lib/brain/gaps";
 
 interface Job {
   id: string;
@@ -62,6 +65,8 @@ interface JobData {
   testMode?: boolean;
   /** Test mode's daily cap per test inbox (TEST_INBOX_DAILY_CAP). */
   testCap?: number;
+  /** Sample websites are built at Approve (migration 084), while the plan is reviewed. */
+  samples?: boolean;
 }
 
 const INPUT = "h-9 px-3 text-[13px] text-ink border border-rule-strong rounded-lg bg-white focus:ring-2 focus:ring-action/20 focus:border-action outline-none";
@@ -236,6 +241,11 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
             {job.attachments?.length ? attachmentsLine(job.attachments) : null}
           </p>
         )}
+        {gapDef(job.settings.gap) && (
+          <p className="text-[12px] text-ink">
+            <span className="font-semibold">{gapDef(job.settings.gap)!.label}:</span> {gapDef(job.settings.gap)!.keeps}
+          </p>
+        )}
         {job.notice && <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-ink">{job.notice}</p>}
       </header>
 
@@ -396,7 +406,7 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
             )}
           </div>
           {(() => {
-            const sum = approveSummary(data.rows, picks, { followUps: contact?.followUps ?? job.settings.followUps, perDay: job.settings.perDay }, offerLabel);
+            const sum = approveSummary(data.rows, picks, { followUps: contact?.followUps ?? job.settings.followUps, perDay: job.settings.perDay, samples: !!data.samples }, offerLabel);
             return (
               <ConfirmModal
                 open={confirming}
@@ -406,7 +416,13 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
                 busy={busy}
                 onCancel={() => setConfirming(false)}
                 onConfirm={() =>
-                  void post("/approve", "POST", { rows: approvePayload(data.rows, picks), ...(contact ? { settings: contact } : {}) }, "Approved. It runs by itself now.").then(() => setConfirming(false))
+                  void post("/approve", "POST", { rows: approvePayload(data.rows, picks), ...(contact ? { settings: contact } : {}) }, "Approved. It runs by itself now.").then((d) => {
+                    setConfirming(false);
+                    // Approve's answer counts the leads waiting for their sample (the GET's `samples` is a switch).
+                    const raw: unknown = (d as Record<string, unknown> | null)?.samples;
+                    const n = typeof raw === "number" ? raw : 0;
+                    if (n > 0) toast.success(`Building ${n} sample website${n === 1 ? "" : "s"} first: ${n === 1 ? "its email waits" : "their emails wait"} for ${n === 1 ? "it" : "them"}.`);
+                  })
                 }
               >
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-ink">
@@ -427,6 +443,8 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
             onSelectAll={(on) => setPicks((cur) => selectAll(data.rows, cur, on))}
             jobId={job.id}
             savedTemplates={data.offers?.saved ?? []}
+            followUps={contact?.followUps ?? job.settings.followUps}
+            samples={!!data.samples}
           />
         </>
       )}
@@ -473,6 +491,45 @@ export function JobView({ jobId, onChanged }: { jobId: string; onChanged: () => 
                       <Link href={`/leads/${r.lead_id}`} target="_blank" className="text-action hover:underline">
                         {r.business_name}
                       </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {progress.samplesBuilding > 0 && (
+              <p className="text-[12px] text-ink-muted">
+                Building {progress.samplesBuilding} sample website{progress.samplesBuilding === 1 ? "" : "s"}: {progress.samplesBuilding === 1 ? "that lead's" : "those leads'"} first email and contact form wait for it and include the link.
+              </p>
+            )}
+            {progress.samplesHeld > 0 && (
+              <div className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-ink">
+                <p className="font-semibold">Sample site failed — held ({progress.samplesHeld}): nothing is sent to {progress.samplesHeld === 1 ? "this lead" : "these leads"} until you choose.</p>
+                <ul className="mt-1 space-y-1.5">
+                  {data.rows.filter((r) => r.approved && !r.outcome && r.sample_state === "failed").map((r) => (
+                    <li key={r.lead_id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <Link href={`/leads/${r.lead_id}`} target="_blank" className="font-semibold text-action hover:underline">
+                        {r.business_name}
+                      </Link>
+                      <span className="min-w-0 flex-1 text-ink-muted">{r.sample_note ?? "The build failed."}</span>
+                      <button
+                        type="button"
+                        className="font-semibold text-action hover:underline disabled:opacity-50"
+                        disabled={busy}
+                        onClick={() => void post("/control", "POST", { action: "sample_retry", leadId: r.lead_id }).then((d) => d && toast.success(String(d.message ?? "Trying again.")))}
+                      >
+                        Try again
+                      </button>
+                      <button
+                        type="button"
+                        className="font-semibold text-ink-muted hover:text-ink hover:underline disabled:opacity-50"
+                        disabled={busy}
+                        onClick={() =>
+                          window.confirm(`Send to ${r.business_name} without a sample website? The usual email goes out, with no link.`) &&
+                          void post("/control", "POST", { action: "sample_skip", leadId: r.lead_id }).then((d) => d && toast.success(String(d.message ?? "Sending without a sample.")))
+                        }
+                      >
+                        Send without a sample
+                      </button>
                     </li>
                   ))}
                 </ul>

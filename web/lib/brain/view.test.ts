@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLOW, stepOf, selectAll, allSelected, pickOffer, tickRow, approveSummary, approvePayload, earlyControl, switchChannel, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, type ViewJob, type ViewRow } from "./view";
+import { FLOW, stepOf, selectAll, allSelected, pickOffer, tickRow, approveSummary, approvePayload, earlyControl, switchChannel, initialPicks, planTotals, progressOf, siteLabel, spendText, statusText, reasonLabels, dayWord, planSteps, liveSteps, type StepRow, type ViewJob, type ViewRow } from "./view";
 import type { JobStatus } from "./rules";
 
 const job = (status: JobStatus, over: Partial<ViewJob> = {}): ViewJob => ({ status, notice: null, spent_usd: 3.1, settings: { budgetUsd: 20 }, ...over });
@@ -64,7 +64,106 @@ describe("progressOf", () => {
       row("D", { outcome: "stopped" }),
       row("E", { approved: false }),
     ]);
-    expect(p).toEqual({ leads: 4, open: 2, wins: 1, stopped: 1, formsSent: 2, needsPerson: 1, callsQueued: 1 });
+    expect(p).toEqual({ leads: 4, open: 2, wins: 1, stopped: 1, formsSent: 2, needsPerson: 1, callsQueued: 1, samplesBuilding: 0, samplesHeld: 0 });
+  });
+
+  it("counts the sample websites being built and the leads held because theirs failed (1 Dec 2026)", () => {
+    const p = progressOf([
+      row("A", { sample_state: "waiting" }),
+      row("B", { sample_state: "building" }),
+      row("C", { sample_state: "failed" }),
+      row("D", { sample_state: "failed", outcome: "stopped" }),
+      row("E", { sample_state: "built" }),
+    ]);
+    expect(p).toMatchObject({ samplesBuilding: 2, samplesHeld: 1 });
+  });
+});
+
+describe("reasonLabels (1 Dec 2026)", () => {
+  const base = { decision: "contact" as const, reason: "Busy plumber with no site." };
+  it("the measured facts, at most three", () => {
+    expect(reasonLabels({ ...base, verdict: "no_website", rating: 4.8, review_count: 52 })).toEqual(["No website", "4.8★ · 52 reviews"]);
+    expect(reasonLabels({ ...base, verdict: "good_website", rating: 4.5, review_count: 30, has_booking: false })).toEqual(["Good website", "4.5★ · 30 reviews", "No online booking"]);
+    expect(reasonLabels({ ...base, segment: "old_website", rating: 3.2, review_count: 40, has_booking: false })).toEqual(["Old website", "Low rating 3.2★", "No online booking"]);
+    expect(reasonLabels({ ...base, segment: "no_website", review_count: 0 })).toEqual(["No website", "No Google reviews"]);
+  });
+  it("a signal lead says what kind it is", () => {
+    expect(reasonLabels({ ...base, signal_type: "exhibitor", segment: "exhibitor" })).toEqual(["Had a stand at a show"]);
+    expect(reasonLabels({ ...base, signal_type: "closure", segment: "liquidation" })).toEqual(["Closing business"]);
+  });
+  it("a lead left out shows why", () => {
+    expect(reasonLabels({ decision: "skip", reason: "Only 3 Google reviews (looking for 10+)" })).toEqual(["Only 3 Google reviews (looking for 10+)"]);
+    expect(reasonLabels({ decision: "skip", reason: "x".repeat(80) })[0]).toHaveLength(56);
+  });
+  it("nothing measured: Autopilot's own reason", () => {
+    expect(reasonLabels({ ...base, signal_type: "closure", segment: "liquidation", rating: null, review_count: null }).length).toBe(1);
+  });
+});
+
+describe("dayWord", () => {
+  const now = new Date("2026-12-01T12:00:00Z"); // a Tuesday
+  it("today / tomorrow / weekday / date", () => {
+    expect(dayWord("2026-12-01T16:00:00Z", now, "UTC")).toBe("today");
+    expect(dayWord("2026-12-02T09:00:00Z", now, "UTC")).toBe("tomorrow");
+    expect(dayWord("2026-12-03T09:00:00Z", now, "UTC")).toBe("Thu");
+    expect(dayWord("2026-12-09T09:00:00Z", now, "UTC")).toBe("9 Dec");
+    expect(dayWord("2026-11-30T09:00:00Z", now, "UTC")).toBe("today");
+  });
+});
+
+describe("planSteps / liveSteps (1 Dec 2026)", () => {
+  const now = new Date("2026-12-01T12:00:00Z");
+  it("the plan: sample first for a website offer, then each channel, then the follow-ups", () => {
+    expect(planSteps(["email", "form", "call"], { offer: "website_build", demoUrl: null, followUps: 2, samples: true }).map((s) => s.label)).toEqual([
+      "Sample site first",
+      "Email",
+      "Contact form",
+      "Call 2 days later",
+      "2 follow-ups",
+    ]);
+    expect(planSteps(["email"], { offer: "website_build", demoUrl: null, followUps: 0, samples: false }).map((s) => s.label)).toEqual(["Email"]);
+    expect(planSteps(["call"], { offer: "ai_booking", followUps: 2, samples: true }).map((s) => s.label)).toEqual(["Call 2 days later"]);
+  });
+
+  const live = (over: Partial<StepRow> = {}): StepRow => ({ channels: ["email", "form", "call"], first_touch_at: null, call_due_at: null, form_state: "pending", call_state: "pending", outcome: null, ...over });
+  it("held for its sample: everything waits for the site", () => {
+    expect(liveSteps(live({ sample_state: "building" }), now, "UTC").map((s) => s.label)).toEqual(["Sample site building", "Email waits for the site", "Form waits for the site", "Call after first contact"]);
+    expect(liveSteps(live({ sample_state: "failed" }), now, "UTC")[0]).toEqual({ label: "Sample site failed — held", tone: "held" });
+  });
+  it("running: email sent, follow-up day, form and call days", () => {
+    const steps = liveSteps(
+      live({
+        sample_state: "built",
+        first_touch_at: "2026-11-30T15:00:00Z",
+        call_due_at: "2026-12-03T15:00:00Z",
+        form_state: "sent",
+        seq_status: "active",
+        seq_step: 1,
+        seq_max_step: 3,
+        seq_next_step_at: "2026-12-07T15:00:00Z",
+      }),
+      now,
+      "UTC",
+    );
+    expect(steps.map((s) => s.label)).toEqual(["Sample site ready", "Email sent", "Follow-up Mon", "Form sent", "Call Thu"]);
+  });
+  it("before day 0: the days it goes out", () => {
+    const steps = liveSteps(live({ first_touch_at: "2026-12-02T15:00:00Z", call_due_at: "2026-12-04T15:00:00Z", seq_status: "active", seq_step: 0 }), now, "UTC");
+    expect(steps.map((s) => s.label)).toEqual(["Email tomorrow", "Form tomorrow", "Call Fri"]);
+  });
+  it("a closed lead has no steps (its outcome says it)", () => {
+    expect(liveSteps(live({ outcome: "win" }), now)).toEqual([]);
+  });
+});
+
+describe("approveSummary: sample websites", () => {
+  it("says how many samples are built first", () => {
+    const rows = [row("A"), row("B", { demo_url: "https://b.pages.dev" }), row("C", { offer: "ai_booking" })];
+    const picks = initialPicks(rows);
+    const s = approveSummary(rows, picks, { followUps: 2, perDay: { emails: 10, forms: 10, calls: 5 }, samples: true }, (k) => k);
+    expect(s.lines.some((l) => l.startsWith("1 sample website is built first"))).toBe(true);
+    const off = approveSummary(rows, picks, { followUps: 2, perDay: { emails: 10, forms: 10, calls: 5 } }, (k) => k);
+    expect(off.lines.some((l) => l.includes("sample website"))).toBe(false);
   });
 });
 

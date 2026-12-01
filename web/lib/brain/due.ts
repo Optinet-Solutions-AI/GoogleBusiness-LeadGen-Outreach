@@ -10,6 +10,7 @@
  * call is skipped (the call queue refuses it); a bounce only ends the emails (the sequence does that itself).
  */
 import type { Channel } from "./rules";
+import { sampleBlocks } from "./samples";
 
 export interface JobLeadRow {
   job_id: string;
@@ -25,6 +26,9 @@ export interface JobLeadRow {
   outcome: string | null;
   /** When the row last changed (used to spot a contact form send that never reported back). */
   updated_at?: string | null;
+  /** The sample website (migration 084, lib/brain/samples.ts); absent without it. */
+  sample_state?: string | null;
+  sample_at?: string | null;
 }
 
 /** The lead as it is right now. */
@@ -84,6 +88,8 @@ export const CALL_SETTLE_DAYS = 4;
  * call has had its answer (or its days). After a call is queued, `call_due_at` holds when it was queued.
  */
 export function rowFinished(row: JobLeadRow, lead: LeadNow, now: number): boolean {
+  // Held for its sample website (being built, failed, or not handed to the schedule yet): never "finished".
+  if (sampleBlocks(row)) return false;
   if (row.form_state === "pending" || row.form_state === "sending") return false;
   if (row.call_state === "pending") return false;
   if (lead.seq_status === "active" || lead.seq_status === "paused") return false;
