@@ -19,7 +19,6 @@ import {
   BarChart3,
   LineChart,
   Mail,
-  Share2,
   Briefcase,
   Wallet,
   KanbanSquare,
@@ -78,7 +77,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/email-templates", label: "Templates", icon: FileText },
       // Voice agents page hidden (20 Nov 2026): one allowed script, "Lead Gen API (shadow)"; the page stays at /voice-agents.
       { href: "/call-logs", label: "Call logs", icon: AudioLines },
-      { href: "/social", label: "Social", icon: Share2 },
+      // Social hidden for now (operator, 1 Dec 2026): the page stays at /social; put this line back to show it.
+      // { href: "/social", label: "Social", icon: Share2 },
     ],
   },
 ];
@@ -90,6 +90,7 @@ const EXTRA_TITLES: Record<string, string> = {
   "/test-list": "Test list",
   "/manual": "User manual",
   "/ads": "Ad Library",
+  "/social": "Social",
 };
 
 /** Best-match page title for a pathname (longest matching href wins). */

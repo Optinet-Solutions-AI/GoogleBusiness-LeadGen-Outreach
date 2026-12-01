@@ -6,8 +6,8 @@
  *
  * Inputs:  GET /api/notifications (every minute, and when the tab gets focus); this browser's "last looked" time and
  *          the set-up reminders it has seen (localStorage: missing or blocked = everything counts as new, still works)
- * Outputs: the bell with a red count; a dropdown list (who said yes, stops, watchdog findings, paused mailboxes,
- *          set-up still missing), each opening where you act
+ * Outputs: the bell with a red count; a dropdown list (who said yes, stops, watchdog findings, paused mailboxes),
+ *          each opening where you act
  * Used by: components/TopBar.tsx
  *
  * Dumb: lib/notifications/notifications.ts decides what is listed and what counts as new.

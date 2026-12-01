@@ -3,8 +3,8 @@
  * it in notification, we have a notification icon like Facebook"). Pure (safe in client components).
  *
  * Inputs:  team alerts (a business said yes / opened or claimed its sample), the emergency stop's history, the
- *          watchdog's findings, paused mailboxes, set-up still missing; for the count: when this browser last looked
- * Outputs: buildNotices → Notice[] (set-up first, then newest first) · unreadCount
+ *          watchdog's findings, paused mailboxes; for the count: when this browser last looked
+ * Outputs: buildNotices → Notice[] (newest first) · unreadCount
  * Used by: lib/notifications/notifications-load.ts (GET /api/notifications), components/NotificationsBell.tsx
  *
  * Nothing is stored for the bell itself: every notice comes from records the app already keeps, so the bell can never
@@ -30,23 +30,14 @@ export interface NoticeSources {
   stops: StopEvent[];
   findings: { at: string; code: string; severity: "stop" | "warn"; title: string; detail: string; leadIds: string[]; stopped: boolean; testMode: boolean }[];
   mailboxes: { email: string; pausedAt: string | null; reason: string | null; by: string | null }[];
-  setup: { postalAddressMissing: boolean };
 }
 
 const MAX = 40;
 
 export function buildNotices(s: NoticeSources): Notice[] {
+  // Set-up reminders are not listed here (operator, 1 Dec 2026: the missing postal address was taken out of the bell).
+  // A notice with `at: null` would still be pinned on top, should one ever be added.
   const pinned: Notice[] = [];
-  if (s.setup.postalAddressMissing) {
-    pinned.push({
-      id: "setup:postal-address",
-      at: null,
-      tone: "warn",
-      title: "Our postal address is missing from emails",
-      body: "US law (CAN-SPAM) needs a real postal address in every cold email. A PO box or a rented mailbox address counts; a made-up one doesn't. Give it to Claude to set.",
-      href: null,
-    });
-  }
 
   const timed: Notice[] = [];
   for (const a of s.alerts) {

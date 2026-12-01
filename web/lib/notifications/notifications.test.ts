@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { buildNotices, unreadCount, type NoticeSources } from "./notifications";
 
-const none: NoticeSources = { alerts: [], stops: [], findings: [], mailboxes: [], setup: { postalAddressMissing: false } };
+const none: NoticeSources = { alerts: [], stops: [], findings: [], mailboxes: [] };
 
 describe("buildNotices", () => {
   it("nothing to tell: empty", () => {
@@ -70,12 +70,12 @@ describe("buildNotices", () => {
     expect(n).toEqual([{ id: "mailbox:grace@rp.rateupdigital.com:2026-12-01T08:00:00Z", at: "2026-12-01T08:00:00Z", tone: "warn", title: "Mailbox grace@rp.rateupdigital.com was paused automatically", body: "2 spam complaints in 7 days", href: "/email-accounts" }]);
   });
 
-  it("set-up still missing is pinned on top; the list holds the newest 40", () => {
+  it("the list holds the newest 40, and no set-up reminders", () => {
     const alerts = Array.from({ length: 60 }, (_, i) => ({ id: `E${i}`, leadId: "L", business: "B", reason: "sample_viewed", summary: "", at: new Date(Date.parse("2026-12-01T00:00:00Z") + i * 60_000).toISOString(), test: false }));
-    const n = buildNotices({ ...none, alerts, setup: { postalAddressMissing: true } });
-    expect(n).toHaveLength(41);
-    expect(n[0]).toMatchObject({ id: "setup:postal-address", at: null, tone: "warn" });
-    expect(n[1].id).toBe("alert:E59");
+    const n = buildNotices({ ...none, alerts });
+    expect(n).toHaveLength(40);
+    expect(n[0].id).toBe("alert:E59");
+    expect(n.every((x) => x.at !== null)).toBe(true);
   });
 });
 

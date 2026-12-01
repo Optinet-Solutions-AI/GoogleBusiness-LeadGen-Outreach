@@ -2,14 +2,13 @@
  * notifications/notifications-load.ts — reads what the bell lists from records the app already keeps.
  *
  * Inputs:  outreach_events kind 'team_alert' (last 14 days) with the lead's name, the emergency stop's history, the
- *          watchdog's findings, email_accounts paused_*, MAIL_POSTAL_ADDRESS
+ *          watchdog's findings, email_accounts paused_*
  * Outputs: loadNotices() → Notice[] (lib/notifications/notifications.ts)
  * Used by: app/api/notifications/route.ts
  *
  * Read only. A source that can't be read is left out (the bell never errors because one table is missing).
  */
 import "@/lib/server-guard";
-import { env } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
 import { getOutreachStop } from "@/lib/outreach-stop";
@@ -67,6 +66,5 @@ export async function loadNotices(): Promise<Notice[]> {
     stops: stop?.history ?? [],
     findings,
     mailboxes: boxes,
-    setup: { postalAddressMissing: !env.MAIL_POSTAL_ADDRESS.trim() },
   });
 }

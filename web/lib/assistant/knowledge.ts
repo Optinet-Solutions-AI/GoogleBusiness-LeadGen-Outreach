@@ -43,7 +43,7 @@ checks what went out every 10 minutes or so and presses Stop by itself for a cle
 business emailed twice within 12 hours or after it opted out, a bounce storm (20%+ of 10+ emails), 2 spam complaints,
 sending that keeps failing, repeated calls to one business, a form sent twice, or a mistake the AI found and could
 quote from the message. In Test mode it only reports, it never stops. The **bell** (top bar) lists what's new: who
-said yes or opened their sample, stops and resumes, watchdog findings, paused mailboxes, set-up still missing. While a batch or an Autopilot mission is working, **Running now** sits at the top of the sidebar on
+said yes or opened their sample, stops and resumes, watchdog findings, paused mailboxes. While a batch or an Autopilot mission is working, **Running now** sits at the top of the sidebar on
 every page: its steps with ticks, the live line ("checking websites… 12 of 42") and a clock. It also lists a batch
 that is paused or a plan ready to approve (for a day), and for 10 minutes one that just finished or stopped. Click one
 to open it. The arrow on "Running now" folds the card.
@@ -93,7 +93,7 @@ Outreach
 - [Campaigns](/campaigns) — bulk outreach. Channels: Email, SMS (not switched on yet), DM, and AI call.
 - [Inbox](/inbox) — replies and form submissions to follow up. "Sync replies" pulls new mail.
 - [Email](/email-accounts) — the sending mailboxes (connect, **Send test**, warm-up caps).
-- [Social](/social) — manual Facebook / Instagram DM worklist.
+- [Social](/social) (hidden from the sidebar since 1 Dec 2026; the page still opens at /social) — manual Facebook / Instagram DM worklist.
 
 Help (the gear next to your name, bottom of the sidebar): [User manual](/manual), API docs, Support, Take the tour.
 
