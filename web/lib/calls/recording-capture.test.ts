@@ -21,11 +21,14 @@ const h = vi.hoisted(() => {
       }),
     },
     sweepRows: [] as Record<string, unknown>[],
+    /** The row's meta as saved now (null = the row read found nothing: the handed copy is used). */
+    freshRow: null as { meta: Record<string, unknown> } | null,
     from: () => ({
       select: () => {
         const chain: Record<string, unknown> = {};
         for (const m of ["eq", "is", "not", "or", "gte", "order"]) chain[m] = () => chain;
         chain.limit = async () => ({ data: db.sweepRows, error: null });
+        chain.maybeSingle = async () => ({ data: db.freshRow, error: null });
         return chain;
       },
       update: (patch: Record<string, unknown>) => ({
@@ -62,6 +65,7 @@ const attempt = (endedMinutesAgo: number) => ({
 beforeEach(() => {
   h.updates.length = 0;
   h.uploads.length = 0;
+  h.db.freshRow = null;
   h.vapi.isVapiConfigured.mockReturnValue(true);
   h.vapi.getVapiCall.mockReset();
   h.vapi.downloadAudio.mockReset();
@@ -75,6 +79,13 @@ describe("captureRecording", () => {
     expect(h.uploads).toEqual([{ bucket: RECORDINGS_BUCKET, path: "a1.mp3", opts: expect.objectContaining({ upsert: true, contentType: "audio/mpeg" }) }]);
     expect(h.db.storage.createBucket).toHaveBeenCalledWith("call-recordings", { public: false });
     expect(h.updates[0]).toEqual({ id: "a1", patch: { recording_url: "a1.mp3", meta: { vapi_call_id: "v1", phone: "+15125550100", agent_name: null, recording_state: "copied" } } });
+  });
+
+  it("keeps a call back brief saved after the call ended (merges into the row's meta as it is now)", async () => {
+    h.db.freshRow = { meta: { vapi_call_id: "v1", brief: { quote: "yes please", openers: ["a"] } } };
+    h.vapi.getVapiCall.mockResolvedValue({ ok: false, code: "no_access", status: 404 });
+    await captureRecording(attempt(30));
+    expect(h.updates[0].patch.meta).toEqual({ vapi_call_id: "v1", brief: { quote: "yes please", openers: ["a"] }, recording_state: "no_access" });
   });
 
   it("a key that can't see the call is saved as no_access, nothing uploaded", async () => {

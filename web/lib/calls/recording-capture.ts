@@ -38,7 +38,11 @@ async function ensureBucket(): Promise<void> {
 }
 
 async function saveState(a: CaptureInput, state: RecordingState, recordingUrl?: string): Promise<void> {
-  const patch: Record<string, unknown> = { meta: { ...(a.meta ?? {}), recording_state: state } };
+  // Merged into the row's meta as it is NOW, not the copy we were handed: the call back brief (meta.brief) may have been
+  // saved since (lib/calls/call-brief-run.ts) and must not be wiped.
+  const { data: fresh } = await getDb().from("call_attempts").select("meta").eq("id", a.id).maybeSingle();
+  const current = ((fresh as { meta: Record<string, unknown> | null } | null)?.meta ?? a.meta ?? {}) as Record<string, unknown>;
+  const patch: Record<string, unknown> = { meta: { ...current, recording_state: state } };
   if (recordingUrl) patch.recording_url = recordingUrl;
   const { error } = await getDb().from("call_attempts").update(patch).eq("id", a.id);
   if (error) log.warn({ attempt_id: a.id, err: error.message }, "call.recording.save_failed");

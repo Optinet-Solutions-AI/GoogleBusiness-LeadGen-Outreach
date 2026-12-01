@@ -30,6 +30,7 @@ import { fetchSignals } from "@/lib/lead-signal-data";
 import { fetchWebsiteVerdicts } from "@/lib/leads/website-verdicts";
 import { fetchOutreachMarks } from "@/lib/leads/outreach-marks-load";
 import { fetchLeadScores } from "@/lib/leads/lead-score-load";
+import { fetchSocialPages } from "@/lib/leads/social-handoff-load";
 import { SIGNAL_FILTER_OPTIONS } from "@/lib/lead-signal";
 import { parseTableParams, type SortState } from "@/lib/table";
 
@@ -123,12 +124,14 @@ async function getLeads(
       // Sorting by score before migration 076: show the list in the default order instead of an empty page.
       if (error && sortCol === "lead_score") ({ data, count, error } = await build(undefined).range(from, from + per - 1));
       const base = (data ?? []) as unknown as Array<LeadRow & { address: string | null }>;
-      const [signals, verdicts, marks, scores] = await Promise.all([
+      const [signals, verdicts, marks, scores, socials] = await Promise.all([
         fetchSignals({ ids: base.map((l) => l.id) }),
         fetchWebsiteVerdicts({ ids: base.map((l) => l.id) }),
         // What we already sent each lead (emails, contact form): shown under the Reach out buttons.
         fetchOutreachMarks(base.map((l) => l.id)),
         fetchLeadScores({ ids: base.map((l) => l.id) }),
+        // Leads we can only reach on Facebook / Instagram: the Reach out column's "Message on …" button.
+        fetchSocialPages(base),
       ]);
       const rows = base.map((l) => ({
         ...l,
@@ -136,6 +139,7 @@ async function getLeads(
         website_ai: verdicts.get(l.id) ?? null,
         outreach: marks.get(l.id) ?? null,
         score_ai: scores.get(l.id) ?? null,
+        social_dm: socials.get(l.id) ? { label: socials.get(l.id)!.label } : null,
         city: cityFromAddress(l.address ?? null),
       }));
       return { rows, total: count ?? rows.length };

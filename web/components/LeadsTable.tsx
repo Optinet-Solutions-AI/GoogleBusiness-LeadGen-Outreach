@@ -12,7 +12,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, ExternalLink, Mail, PhoneCall, Sparkles, User } from "lucide-react";
+import { ChevronRight, ExternalLink, Mail, MessageCircle, PhoneCall, Sparkles, User } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { LeadBadges, type WebsiteKind } from "@/components/LeadBadges";
 import { ScoreChip } from "@/components/leads/ScoreChip";
@@ -35,6 +35,7 @@ import { EmailPreviewModal } from "@/components/outreach/EmailPreviewModal";
 import { SimpleEmailModal } from "@/components/outreach/SimpleEmailModal";
 import { CallPreviewModal } from "@/components/outreach/CallPreviewModal";
 import { VoiceTestModal } from "@/components/outreach/VoiceTestModal";
+import { SocialDmModal } from "@/components/leads/SocialDmModal";
 import { OutreachMarks } from "@/components/leads/OutreachMarks";
 import { formMarkLabel, type OutreachMark } from "@/lib/leads/outreach-marks";
 
@@ -70,6 +71,8 @@ export interface LeadRow extends SignalFields {
   outreach?: OutreachMark | null;
   /** The OpenAI lead score (lib/leads/lead-score-load.ts); absent before migration 076 or when not scored. */
   score_ai?: ScoreSummary | null;
+  /** Only reachable on Facebook / Instagram (lib/leads/social-handoff.ts): the "Message on …" button's page label. */
+  social_dm?: { label: string } | null;
   website_score: number | null;
   verification_status: string | null;
   call_segment: string | null;
@@ -168,6 +171,7 @@ export function LeadsTable({
   // Send email / Call with AI always open a preview first (one lead from a row, or the selection).
   const [preview, setPreview] = useState<null | { kind: "email" | "call"; ids: string[] }>(null);
   const [voiceTest, setVoiceTest] = useState<string | null>(null);
+  const [socialDm, setSocialDm] = useState<string | null>(null);
   function openPreview(kind: "email" | "call", ids: string[]) {
     const cap = kind === "email" ? 50 : 25;
     if (ids.length > cap) {
@@ -367,6 +371,18 @@ export function LeadsTable({
             >
               <Sparkles className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
+            {lead.social_dm && (
+              <button
+                type="button"
+                disabled={!!rowBusy}
+                onClick={() => setSocialDm(lead.id)}
+                title={`Message on ${lead.social_dm.label}: copy the message, open their page, send it yourself`}
+                className={btn}
+                aria-label={`Message on ${lead.social_dm.label}`}
+              >
+                <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+            )}
           </div>
           <OutreachMarks mark={lead.outreach} />
           </div>
@@ -502,6 +518,7 @@ export function LeadsTable({
       )}
 
       {voiceTest && <VoiceTestModal leadId={voiceTest} onClose={() => setVoiceTest(null)} />}
+      {socialDm && <SocialDmModal leadId={socialDm} onClose={() => setSocialDm(null)} />}
 
       {dialogOpen && (
         <AddToCampaignDialog

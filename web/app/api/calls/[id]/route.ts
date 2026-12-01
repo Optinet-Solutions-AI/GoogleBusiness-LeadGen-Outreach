@@ -2,7 +2,8 @@
  * api/calls/[id]/route.ts — one AI call for the call viewer: labels, recording message and the transcript.
  *
  * Inputs:  GET, :id = call_attempts id
- * Outputs: { success, data: CallLogRow & { transcript } } · 404 when there's no such AI call
+ * Outputs: { success, data: CallLogRow & { transcript, brief } } (brief = the call back brief, or null) · 404 when
+ *          there's no such AI call
  * Used by: components/calls/CallViewer.tsx
  */
 import { z } from "zod";
