@@ -97,6 +97,35 @@ describe("createJob", () => {
   });
 });
 
+describe("gap missions (1 Dec 2026)", () => {
+  it("the button's rule goes on the job; setup ticks and locks the website check, priced in the estimate", async () => {
+    const d = deps();
+    const r = await createJob("Find 50 plumbers in Austin, TX with no website but good Google reviews", d, undefined, "no_site_good_reviews");
+    if (r.kind !== "job") throw new Error("expected a job");
+    expect(d.insertJob).toHaveBeenCalledWith(expect.objectContaining({ settings: { gap: "no_site_good_reviews" } }));
+    expect(r.setup).toMatchObject({ checks: { website: true, lookup: false, analysis: false }, locked: ["website"], mission: expect.stringContaining("no website") });
+    // 100 leads: search 0.96 + website checks 100 x 1c = 1.96, picking 1.00, forms 4.00 → 6.96
+    expect(r.setup!.estimate.totalUsd).toBe(6.96);
+  });
+
+  it("a rule that doesn't read the website check locks nothing", async () => {
+    const r = await createJob("Find 50 restaurants in Phoenix with a low Google rating", deps(), undefined, "low_rating");
+    if (r.kind !== "job") throw new Error("expected a job");
+    expect(r.setup).toMatchObject({ checks: NO_CHECKS, mission: expect.stringContaining("under 4.0") });
+    expect(r.setup!.locked).toBeUndefined();
+  });
+
+  it("start keeps the job's own rule (never the browser's) and always pays for the website check it needs", async () => {
+    const d = deps({ getJob: vi.fn(async () => job({ settings: { ...DEFAULT_SETTINGS, gap: "old_site_busy" } })) });
+    const r = await startJob("J1", { settings: { ...DEFAULT_SETTINGS, budgetUsd: 20, gap: "low_rating", aiChecks: NO_CHECKS }, oidcToken: null }, d);
+    expect(r).toMatchObject({ ok: true });
+    const input = (d.createBatch as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(input.settings.ai_checks).toEqual({ website: true, lookup: false, analysis: false });
+    const patch = (d.updateJob as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(patch.settings.gap).toBe("old_site_busy");
+  });
+});
+
 describe("refineJob", () => {
   it("adds the missing answer to the command and understands it again", async () => {
     const d = deps({ getJob: vi.fn(async () => job({ ask: { ...ASK, place: null, missing: "Which city or state should I search in?" } })) });

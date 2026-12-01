@@ -2,7 +2,8 @@
  * brain/SetupCard.tsx — Autopilot's "Set up the mission" step: leads and budget that follow each other, the AI checks
  * to pay for, EU / UK when the place is there, then Continue (30 Nov 2026).
  *
- * Inputs:  the setup the server sent (lib/brain/setup.ts JobSetup: leads, prices, which boxes to show), busy
+ * Inputs:  the setup the server sent (lib/brain/setup.ts JobSetup: leads, prices, which boxes to show; a gap mission's
+ *          rule and the check it needs, ticked and locked, 1 Dec 2026), busy
  * Outputs: onStart({ budgetUsd, leads?, aiChecks?, includeEu }) — the server checks every number again
  * Used by: components/brain/JobView.tsx
  *
@@ -14,7 +15,7 @@ import { useState } from "react";
 import { cx } from "@/lib/cx";
 import { Button } from "@/components/ui/Button";
 import { InfoTip } from "@/components/ui/InfoTip";
-import { costShort, initialSetup, leadsForBudget, minBudget, setupEstimate, withAllChecks, withBudget, withCheck, withLeads, type AiChecks, type JobSetup, type SetupState } from "@/lib/brain/setup";
+import { costShort, initialSetup, keepLocked, leadsForBudget, minBudget, setupEstimate, withAllChecks, withBudget, withCheck, withLeads, type AiChecks, type JobSetup, type SetupState } from "@/lib/brain/setup";
 
 const INPUT = "h-9 w-24 rounded-lg border border-rule-strong bg-white px-3 text-[14px] font-semibold text-ink outline-none focus:border-action focus:ring-2 focus:ring-action/20";
 const cents = (usd: number) => (usd < 0.1 ? `${(usd * 100).toFixed(usd * 100 < 1 ? 1 : 0)}¢` : `$${usd.toFixed(2)}`);
@@ -34,7 +35,10 @@ export interface SetupAnswer {
 
 export function SetupCard({ setup, busy, onStart }: { setup: JobSetup; busy: boolean; onStart: (a: SetupAnswer) => void }) {
   const p = setup.prices;
-  const [s, setS] = useState<SetupState>(() => initialSetup(setup.leads, p));
+  const locked = setup.locked ?? [];
+  // A gap mission's needed check starts ticked and stays ticked (1 Dec 2026): every change goes through keepLocked.
+  const [s, setRaw] = useState<SetupState>(() => keepLocked(initialSetup(setup.leads, p, setup.checks), locked, p));
+  const setS = (fn: (cur: SetupState) => SetupState) => setRaw((cur) => keepLocked(fn(cur), locked, p));
   const [includeEu, setIncludeEu] = useState(false);
   // What is being typed: the numbers follow each other when the field is left (or Enter), not on every key.
   const [draft, setDraft] = useState<{ leads?: string; budget?: string }>({});
@@ -62,6 +66,7 @@ export function SetupCard({ setup, busy, onStart }: { setup: JobSetup; busy: boo
   return (
     <div className="ap-rise space-y-4 rounded-lg border border-rule bg-surface p-4">
       <p className="text-[14px] font-semibold text-ink">Set up the mission</p>
+      {setup.mission && <p className="rounded-lg border border-action/20 bg-action/5 px-3 py-2 text-[12px] text-ink">{setup.mission} Other leads are left out, never contacted.</p>}
 
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <label className="space-y-1">
@@ -149,11 +154,17 @@ export function SetupCard({ setup, busy, onStart }: { setup: JobSetup; busy: boo
                   s.checks[c.key] ? "border-action bg-action/5" : "border-rule hover:border-rule-strong",
                 )}
               >
-                <input type="checkbox" className="mt-0.5" checked={s.checks[c.key]} onChange={(e) => setS((cur) => withCheck(cur, c.key, e.target.checked, p))} />
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={s.checks[c.key]}
+                  disabled={locked.includes(c.key)}
+                  onChange={(e) => setS((cur) => withCheck(cur, c.key, e.target.checked, p))}
+                />
                 <span className="min-w-0">
                   <span className="block text-[13px] font-semibold text-ink">{c.label}</span>
                   <span className="block text-[11px] text-ink-muted">
-                    {c.hint} · {cents(c.price(p))} a lead
+                    {c.hint} · {cents(c.price(p))} a lead{locked.includes(c.key) ? " · needed for this mission" : ""}
                   </span>
                 </span>
               </label>

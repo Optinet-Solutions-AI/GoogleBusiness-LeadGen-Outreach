@@ -235,3 +235,23 @@ describe("runBrainJobs — finishing and repairing", () => {
     expect(r.notes.join(" ")).toMatch(/BAD/);
   });
 });
+
+describe("runBrainJobs — sample websites (1 Dec 2026)", () => {
+  it("a held lead goes to the samples step with the tick's budget, and is never finished or contacted while held", async () => {
+    const samples = vi.fn(async () => ({ built: 0, failed: 1, released: 0 }));
+    const held = row("A", { channels: ["email", "form"], first_touch_at: null, call_due_at: null, call_state: null, sample_state: "failed" });
+    const d = deps([held], { A: lead({ seq_status: "none" }) }, { samples });
+    const r = await runBrainJobs(NOW, d);
+    expect(samples).toHaveBeenCalledWith(expect.objectContaining({ id: "J1" }), [held], expect.objectContaining({ left: 2 }));
+    expect(r.samples).toEqual({ built: 0, failed: 1, released: 0 });
+    expect(d.sendForm).not.toHaveBeenCalled();
+    expect(d.setRow).not.toHaveBeenCalledWith("J1", "A", expect.objectContaining({ outcome: "done" }));
+    expect(d.updateJob).not.toHaveBeenCalledWith("J1", expect.objectContaining({ status: "done" }), ["running"]);
+  });
+
+  it("no sample on any row: the samples step isn't called", async () => {
+    const samples = vi.fn(async () => ({ built: 0, failed: 0, released: 0 }));
+    await runBrainJobs(NOW, deps([row("A")], {}, { samples }));
+    expect(samples).not.toHaveBeenCalled();
+  });
+});

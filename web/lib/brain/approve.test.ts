@@ -238,6 +238,49 @@ describe("the operator's own offer and email on a row (30 Nov 2026)", () => {
   });
 });
 
+describe("sample websites at Approve (1 Dec 2026)", () => {
+  const on = { samplesOn: async () => true, startSamples: vi.fn(async () => {}) };
+
+  it("a website lead with an email or form is held: no email yet, no day 0, sample waiting; the build starts", async () => {
+    const startSamples = vi.fn(async () => {});
+    const { d, saved } = deps([lead("A"), lead("B", { call_segment: "has_website", has_website: true, website_kind: "real" })], [row("A"), row("B", { offer: "ai_receptionist", allowed_offers: ["ai_receptionist", "ai_booking", "seo"] })], { ...on, startSamples });
+    const r = await approvePlan("J1", [pick("A"), pick("B", { offer: "ai_receptionist" })], d, undefined, "tok");
+    expect(r).toMatchObject({ ok: true, samples: 1 });
+    expect((d.startEmails as ReturnType<typeof vi.fn>).mock.calls[0][1].only).toEqual({ B: "ai_receptionist" });
+    expect(saved.get("A")).toMatchObject({ approved: true, channels: ["email", "form", "call"], first_touch_at: null, call_due_at: null, form_state: "pending", call_state: "pending", sample_state: "waiting" });
+    expect(saved.get("B")).toMatchObject({ sample_state: null, first_touch_at: "2026-11-27T16:10:00.000Z" });
+    expect(startSamples).toHaveBeenCalledWith("J1", "tok");
+  });
+
+  it("every emailed lead held: no campaign yet (the first release starts it)", async () => {
+    const { d } = deps([lead("A")], [row("A")], on);
+    const r = await approvePlan("J1", [pick("A")], d);
+    expect(r).toMatchObject({ ok: true, samples: 1 });
+    expect(d.startEmails).not.toHaveBeenCalled();
+  });
+
+  it("not held: a lead that already has a demo, a call-only lead, or without migration 084", async () => {
+    const withDemo = deps([lead("A", { demo_url: "https://a.pages.dev" })], [row("A")], on);
+    expect(await approvePlan("J1", [pick("A")], withDemo.d)).toMatchObject({ ok: true, samples: 0 });
+    const callOnly = deps([lead("A")], [row("A")], on);
+    expect(await approvePlan("J1", [pick("A", { channels: ["call"] })], callOnly.d)).toMatchObject({ ok: true, samples: 0 });
+    const off = deps([lead("A")], [row("A")]);
+    expect(await approvePlan("J1", [pick("A")], off.d)).toMatchObject({ ok: true, samples: 0 });
+    expect("sample_state" in (off.saved.get("A") ?? {})).toBe(false);
+  });
+});
+
+describe("gap missions (1 Dec 2026)", () => {
+  it("a lead that no longer has the mission's gap is not contacted", async () => {
+    const settings = { ...DEFAULT_SETTINGS, gap: "no_site_good_reviews" as const };
+    const { d, saved } = deps([lead("A", { review_count: 3 }), lead("B", { review_count: 30 })], [row("A"), row("B")], { getJob: vi.fn(async () => job({ settings })) });
+    const r = await approvePlan("J1", [pick("A"), pick("B")], d);
+    expect(r).toMatchObject({ ok: true });
+    expect((d.startEmails as ReturnType<typeof vi.fn>).mock.calls[0][1].only).toEqual({ B: "website_build" });
+    expect(saved.get("A")).toMatchObject({ approved: false, outcome: "stopped" });
+  });
+});
+
 describe("review fixes (30 Nov 2026)", () => {
   const general = "saved:11111111-2222-3333-4444-555555555555";
   const booth = "saved:99999999-2222-3333-4444-555555555555";

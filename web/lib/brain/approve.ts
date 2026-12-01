@@ -5,7 +5,9 @@
  *          lists; today's facts about each lead (lib/brain/judge.ts); the batch-email starter
  * Outputs: an email campaign for the ticked leads with ✉ (lib/campaigns/batch-email-plan.ts startBatchEmail `only`);
  *          brain_job_leads rows with approved / offer / channels / first_touch_at / call_due_at / form_state /
- *          call_state; the job "running" with its campaign id — or back in "review" with the reason
+ *          call_state; the job "running" with its campaign id — or back in "review" with the reason. A lead offered a
+ *          new website / redesign by email or form (1 Dec 2026, migration 084) is held instead: sample_state 'waiting',
+ *          no day 0, not in the campaign yet (lib/brain/samples-run.ts builds its sample, then releases it)
  * Used by: app/api/brain/jobs/[id]/approve/route.ts
  *
  * Once only (review → running is one conditional update). Never wider than the plan: a tick is kept only for a channel
@@ -31,6 +33,9 @@ import { getTestMode, type TestMode } from "@/lib/test-mode";
 import { testFormUrl, testModeGap } from "@/lib/test-mode-rules";
 import { env } from "@/lib/config";
 import { leadHost } from "@/lib/contact-form/rules";
+import { applyGap } from "./gaps";
+import { needsSample } from "./samples";
+import { samplesReady, triggerSamples } from "./samples-run";
 
 const log = getLogger("brain-approve");
 
@@ -73,6 +78,11 @@ export interface ApproveDeps {
   formsReady: () => boolean;
   /** The saved templates that still exist: "saved:<id>" → the offer each was written for (null = any). */
   templateOffers: () => Promise<Record<string, string | null>>;
+  /** Sample websites at Approve (1 Dec 2026) are on: migration 084 is applied. Absent = off (as before). */
+  samplesOn?: () => Promise<boolean>;
+  /** Start building this job's sample sites on the worker now (Cloud Run MODE=brain STEP=samples). Never fails the
+   *  approval: the automation tick builds them too. */
+  startSamples?: (jobId: string, oidcToken: string | null) => Promise<void>;
 }
 
 /** The batch's sending window: Mon–Fri 9–17 in its country's time (as batch emails). */
@@ -106,6 +116,8 @@ const defaultDeps: ApproveDeps = {
     const { templates } = await listTemplates();
     return Object.fromEntries(templates.map((t) => [`saved:${t.id}`, t.service_key ?? null]));
   },
+  samplesOn: samplesReady,
+  startSamples: (jobId, oidcToken) => triggerSamples(jobId, oidcToken),
   saveRow: async (jobId, leadId, patch) => {
     const save = (p: Record<string, unknown>) => getDb().from("brain_job_leads").update({ ...p, updated_at: new Date().toISOString() }).eq("job_id", jobId).eq("lead_id", leadId);
     let { error } = await save(patch);
@@ -133,7 +145,9 @@ export async function approvePlan(
   deps: ApproveDeps = defaultDeps,
   /** How to contact them, chosen on the plan (Meny, 27 Nov 2026): channels, how many a day, follow-ups. */
   chosen?: PlanSettings,
-): Promise<{ ok: true; emails: number; forms: number; calls: number; days: number } | { ok: false; message: string }> {
+  /** Vercel's OIDC token, to start the sample builds on Cloud Run (1 Dec 2026). */
+  oidcToken: string | null = null,
+): Promise<{ ok: true; emails: number; forms: number; calls: number; days: number; samples?: number } | { ok: false; message: string }> {
   // 1. Once only: a second click or a second tab finds the job no longer in review.
   if (!(await deps.updateJob(jobId, { status: "running" }, ["review"]))) return { ok: false, message: "This plan was already approved or cancelled." };
   let campaignId: string | null = null;
@@ -179,7 +193,8 @@ export async function approvePlan(
       }
       const lead = leadById.get(row.lead_id);
       const facts = lead ? leadFacts(lead, job.settings, ctx) : null;
-      const today = facts ? allowedMoves(facts, job.settings) : null;
+      // A gap mission's rule is re-checked too (1 Dec 2026): a lead that no longer has the gap isn't contacted.
+      const today = facts && lead ? applyGap(allowedMoves(facts, job.settings), job.settings.gap, lead) : null;
       if (!facts || !today || today.skip) {
         dropped.push({ leadId: row.lead_id, reason: today?.skip ?? "This lead is no longer in the batch" });
         continue;
@@ -217,9 +232,18 @@ export async function approvePlan(
     const gap = testModeGap(await deps.testMode(), [...new Set(finals.flatMap((f) => f.channels))], { formsReady: deps.formsReady() });
     if (gap) return await backToReview(gap);
 
-    // 4. The emails: one campaign for the leads with ✉ (the existing batch-email machinery sends them).
+    // Sample websites (1 Dec 2026, operator decision): a lead offered a new website or a redesign that gets an email or
+    // a contact form has its sample built first; its email / form waits for it (lib/brain/samples-run.ts). Without
+    // migration 084 nothing is held (as before).
+    const samplesOn = deps.samplesOn ? await deps.samplesOn().catch(() => false) : false;
+    const held = new Set(
+      samplesOn ? finals.filter((f) => needsSample({ offer: f.offer, channels: f.channels, demoUrl: leadById.get(f.leadId)?.demo_url })).map((f) => f.leadId) : [],
+    );
+
+    // 4. The emails: one campaign for the leads with ✉ (the existing batch-email machinery sends them). A held lead
+    // joins it once its sample is built.
     let slots: Record<string, string> = {};
-    const emailLeads = finals.filter((f) => f.channels.includes("email"));
+    const emailLeads = finals.filter((f) => f.channels.includes("email") && !held.has(f.leadId));
     if (emailLeads.length) {
       const started = await deps.startEmails(job.batch_id, {
         only: Object.fromEntries(emailLeads.map((f) => [f.leadId, f.offer])),
@@ -243,9 +267,9 @@ export async function approvePlan(
     for (const f of finals) if (!f.channels.length) dropped.push({ leadId: f.leadId, reason: "It started getting other emails since the plan" });
     if (!going.length) return await backToReview("None of the ticked leads could be started (they may be getting other emails already).");
 
-    // 5. Day 0 and the call day for each lead.
+    // 5. Day 0 and the call day for each lead (a held lead gets them when its sample is ready).
     const times = scheduleTouches({
-      rows: going.map((f) => ({ lead_id: f.leadId, channels: f.channels })),
+      rows: going.filter((f) => !held.has(f.leadId)).map((f) => ({ lead_id: f.leadId, channels: f.channels })),
       emailSlots: slots,
       window: await deps.window(job.batch_id),
       formsPerDay: job.settings.perDay.forms,
@@ -253,20 +277,24 @@ export async function approvePlan(
     });
     // Still ours? (Cancel pressed while the emails were being set up, or no email campaign to carry the check.)
     if (!(await deps.updateJob(jobId, { notice: null }, ["running"]))) return await cancelledMeanwhile();
+    const at = new Date(deps.now()).toISOString();
     for (const f of going) {
+      const hold = held.has(f.leadId);
       await deps.saveRow(jobId, f.leadId, {
         approved: true,
         decision: "contact",
         offer: f.offer,
         channels: f.channels,
-        first_touch_at: times[f.leadId].first_touch_at,
-        call_due_at: times[f.leadId].call_due_at,
+        first_touch_at: hold ? null : times[f.leadId].first_touch_at,
+        call_due_at: hold ? null : times[f.leadId].call_due_at,
         form_state: f.channels.includes("form") ? "pending" : null,
         call_state: f.channels.includes("call") ? "pending" : null,
         outcome: null,
         outcome_reason: null,
-        // The lead's own template / wording, for its contact form too (migration 082).
+        // The lead's own template / wording, for its email (once released) and its contact form (migration 082).
         ...(f.email ? { email: f.email } : {}),
+        // Migration 084: only written when it is there (samplesOn), so a database without it saves as before.
+        ...(samplesOn ? { sample_state: hold ? "waiting" : null, sample_note: null, sample_at: hold ? at : null } : {}),
       });
     }
     for (const d of dropped) {
@@ -279,10 +307,13 @@ export async function approvePlan(
     }
 
     const count = (c: Channel) => going.filter((f) => f.channels.includes(c)).length;
-    const last = Math.max(...going.map((f) => Date.parse(times[f.leadId].first_touch_at)));
+    const firsts = going.filter((f) => !held.has(f.leadId)).map((f) => Date.parse(times[f.leadId].first_touch_at));
+    const last = firsts.length ? Math.max(...firsts) : deps.now();
     const days = Math.max(1, Math.ceil((last - deps.now()) / 86_400_000));
-    log.info({ job_id: jobId, campaign_id: campaignId, leads: going.length, emails: count("email"), forms: count("form"), calls: count("call") }, "brain.approved");
-    return { ok: true, emails: count("email"), forms: count("form"), calls: count("call"), days };
+    // The held leads' sample sites start building on the worker now (the automation tick is the backstop).
+    if (held.size && deps.startSamples) await deps.startSamples(jobId, oidcToken).catch((e) => log.warn({ job_id: jobId, err: String(e) }, "brain.samples_trigger_failed"));
+    log.info({ job_id: jobId, campaign_id: campaignId, leads: going.length, emails: count("email"), forms: count("form"), calls: count("call"), samples: held.size }, "brain.approved");
+    return { ok: true, emails: count("email"), forms: count("form"), calls: count("call"), days, samples: held.size };
   } catch (err) {
     log.error({ job_id: jobId, err: String(err) }, "brain.approve_failed");
     const why = err instanceof BatchEmailError ? err.message : "something went wrong on our side";

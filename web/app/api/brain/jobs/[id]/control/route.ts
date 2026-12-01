@@ -1,8 +1,9 @@
 /**
  * api/brain/jobs/[id]/control/route.ts — Pause, Resume, Cancel a Brain job, or raise its budget.
  *
- * Inputs:  POST params.id + { action: "pause" | "resume" | "cancel" } | { action: "raise_budget", budgetUsd }
- * Outputs: { job } with its new status; 409 + plain reason when refused (e.g. "Raise the budget first")
+ * Inputs:  POST params.id + { action: "pause" | "resume" | "cancel" | "send_now" } | { action: "raise_budget", budgetUsd }
+ *          | { action: "sample_retry" | "sample_skip", leadId } (a lead held for its sample website, 1 Dec 2026)
+ * Outputs: { job, message? } with its new status; 409 + plain reason when refused (e.g. "Raise the budget first")
  * Used by: components/brain/JobView.tsx
  *
  * Thin: zod → lib/brain/control.ts.
@@ -24,9 +25,13 @@ export const POST = withApi(async (req, { params }) => {
   const action: ControlAction =
     b.action === "raise_budget"
       ? { kind: "raise_budget", budgetUsd: b.budgetUsd }
-      : b.action === "resume" || b.action === "send_now"
-        ? { kind: b.action, oidcToken }
-        : { kind: b.action };
+      : b.action === "sample_retry" || b.action === "sample_skip"
+        ? { kind: b.action, leadId: b.leadId, oidcToken }
+        : b.action === "resume" || b.action === "send_now"
+          ? { kind: b.action, oidcToken }
+          : { kind: b.action };
   const r = await controlJob(params.id, action);
-  return r.ok ? ok({ job: forBrowser(r.job), ...("sent" in r && r.sent ? { sent: r.sent } : {}) }) : fail(r.message, 409);
+  return r.ok
+    ? ok({ job: forBrowser(r.job), ...("sent" in r && r.sent ? { sent: r.sent } : {}), ...(r.message ? { message: r.message } : {}) })
+    : fail(r.message, 409);
 });

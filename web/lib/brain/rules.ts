@@ -12,6 +12,7 @@
  */
 import { DEFAULT_FOLLOW_UPS, type ServiceKey } from "@/lib/email/service-templates";
 import { cleanAiChecks, type AiChecks } from "./setup";
+import { cleanGap, type GapKey } from "./gaps";
 
 export type Channel = "email" | "form" | "call";
 export const CHANNELS: readonly Channel[] = ["email", "form", "call"];
@@ -29,6 +30,8 @@ export interface JobSettings {
   /** Setup (30 Nov 2026): how many leads to find (a new search only) and which AI checks to pay for. */
   leads?: number;
   aiChecks?: AiChecks;
+  /** A gap mission (1 Dec 2026, lib/brain/gaps.ts): only leads with this gap are kept in the plan. */
+  gap?: GapKey;
 }
 
 /**
@@ -76,6 +79,7 @@ export function cleanSettings(raw: unknown): JobSettings {
     ...(typeof r.sendNowAt === "string" && Number.isFinite(Date.parse(r.sendNowAt)) ? { sendNowAt: r.sendNowAt } : {}),
     ...(typeof r.leads === "number" && Number.isFinite(r.leads) ? { leads: Math.floor(clamp(r.leads, 1, MAX_COUNT, 1)) } : {}),
     ...(r.aiChecks && typeof r.aiChecks === "object" ? { aiChecks: cleanAiChecks(r.aiChecks) } : {}),
+    ...(cleanGap(r.gap) ? { gap: cleanGap(r.gap)! } : {}),
   };
 }
 

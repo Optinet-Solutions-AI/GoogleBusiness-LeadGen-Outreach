@@ -8,8 +8,9 @@
  * Used by: lib/pipeline/orchestrator.ts (planJobForBatch at the end of a batch run), scripts/cloud-run-job.ts
  *          (MODE=brain STEP=plan), app/api/brain/jobs/[id]/route.ts (loadPlan), lib/brain/{approve,runner}.ts
  *
- * The code decides first (lib/brain/judge.ts leadFacts → rules.ts allowedMoves): a lead that can't be reached, or that
- * the rules exclude, is skipped without asking the AI. The AI's answer is kept only inside the allowed lists
+ * The code decides first (lib/brain/judge.ts leadFacts → rules.ts allowedMoves, then a gap mission's keep-only rule,
+ * lib/brain/gaps.ts applyGap, 1 Dec 2026): a lead that can't be reached, or that the rules exclude, is skipped without
+ * asking the AI. The AI's answer is kept only inside the allowed lists
  * (validateDecision). Nothing is sent here.
  */
 import "@/lib/server-guard";
@@ -25,6 +26,7 @@ import { byScoreDesc, type ScoreSummary } from "@/lib/leads/lead-score";
 import { fetchLeadScores } from "@/lib/leads/lead-score-load";
 import { JUDGE_SCHEMA, judgeInput, judgeInstructions, leadFacts, type FactsContext, type JudgeLead } from "./judge";
 import { searchStoppedNotice } from "./search-stop";
+import { applyGap, gapDef } from "./gaps";
 import { JUDGE_USD_PER_LEAD, allowedMoves, canSpend, defaultDecision, validateDecision, type Channel, type Decision, type JobStatus } from "./rules";
 
 const log = getLogger("brain-plan");
@@ -60,6 +62,20 @@ export interface PlanRow extends SavedRow {
   call_state: string | null;
   outcome: string | null;
   outcome_reason: string | null;
+  /** 1 Dec 2026: the facts behind the row's reason labels and its steps (null when not read). */
+  segment?: string | null;
+  rating?: number | null;
+  review_count?: number | null;
+  has_booking?: boolean | null;
+  signal_type?: string | null;
+  demo_url?: string | null;
+  seq_status?: string | null;
+  seq_step?: number | null;
+  seq_next_step_at?: string | null;
+  seq_max_step?: number | null;
+  /** The sample website (migration 084; absent without it): lib/brain/samples.ts. */
+  sample_state?: string | null;
+  sample_note?: string | null;
 }
 
 export interface PlanDeps {
@@ -202,9 +218,12 @@ export async function buildPlan(jobId: string, deps: PlanDeps = defaultDeps): Pr
   const ctx = await deps.context(leads.map((l) => l.id), jobId);
   const decisions = new Map<string, { d: Decision; offers: string[]; channels: Channel[] }>();
   const toJudge: { lead: JudgeLead; facts: ReturnType<typeof leadFacts>; moves: ReturnType<typeof allowedMoves> }[] = [];
+  // A gap mission (1 Dec 2026): a lead without the gap is left out with the plain reason, before any AI call.
+  const gap = job.settings.gap ?? null;
+  const goal = gapDef(gap)?.keeps ?? null;
   for (const lead of leads) {
     const facts = leadFacts(lead, job.settings, ctx);
-    const moves = allowedMoves(facts, job.settings);
+    const moves = applyGap(allowedMoves(facts, job.settings), gap, lead);
     if (moves.skip) decisions.set(lead.id, { d: defaultDecision(moves, facts), offers: moves.offers, channels: moves.channels });
     else toJudge.push({ lead, facts, moves });
   }
@@ -287,7 +306,7 @@ export async function buildPlan(jobId: string, deps: PlanDeps = defaultDeps): Pr
       }
       asked++;
       try {
-        const r = await deps.judge(judgeInput({ lead, moves, place, brief: job.brief ?? null }));
+        const r = await deps.judge(judgeInput({ lead, moves, place, brief: job.brief ?? null, goal }));
         usd += r.usd;
         answered++;
         decisions.set(lead.id, { d: validateDecision(r.data, moves, facts), offers: moves.offers, channels: moves.channels });
@@ -359,14 +378,29 @@ export async function planJobForBatch(batchId: string, status: string, deps: Pla
 }
 
 /** The plan as the page shows it (decision + progress), contact rows first. */
+const PLAN_LEAD_COLS = "business_name, call_segment, has_website, website_kind, needs_improvement, signal_type, verdict:website_review->>verdict";
+/** + the facts behind the reason labels and the steps (1 Dec 2026). */
+const PLAN_LEAD_FACTS =
+  ", rating, review_count, demo_url, seq_status, seq_step, seq_next_step_at, seq_max_step, has_booking:website_review->checks->>has_booking";
+
 export async function loadPlan(jobId: string): Promise<PlanRow[]> {
-  const { data, error } = await getDb()
-    .from("brain_job_leads")
-    .select("*, leads(business_name, call_segment, has_website, website_kind, needs_improvement, signal_type, verdict:website_review->>verdict)")
-    .eq("job_id", jobId)
-    .limit(1000);
+  const read = (cols: string) => getDb().from("brain_job_leads").select(`*, leads(${cols})`).eq("job_id", jobId).limit(1000);
+  let { data, error } = await read(PLAN_LEAD_COLS + PLAN_LEAD_FACTS);
+  // An older database (a missing lead column): the plan as before, without the labels' facts.
+  if (error && /column|does not exist|schema cache/i.test(error.message)) ({ data, error } = await read(PLAN_LEAD_COLS));
   if (error) throw new Error(error.message);
-  type Embedded = { business_name: string; verdict: string | null } & Parameters<typeof resolveSegment>[0];
+  type Embedded = {
+    business_name: string;
+    verdict: string | null;
+    rating?: number | null;
+    review_count?: number | null;
+    demo_url?: string | null;
+    seq_status?: string | null;
+    seq_step?: number | null;
+    seq_next_step_at?: string | null;
+    seq_max_step?: number | null;
+    has_booking?: string | boolean | null;
+  } & Parameters<typeof resolveSegment>[0];
   const rows = ((data ?? []) as unknown as (PlanRow & { leads: Embedded | null })[]).map(({ leads, ...r }) => ({
     ...r,
     business_name: leads?.business_name ?? "(lead removed)",
@@ -374,6 +408,16 @@ export async function loadPlan(jobId: string): Promise<PlanRow[]> {
     // The Website column: the AI check, else what the scrape found (older batches have no AI check).
     site: leads ? siteLabel(leads.verdict, resolveSegment(leads)) : "—",
     score: null as ScoreSummary | null,
+    segment: leads ? resolveSegment(leads) : null,
+    rating: leads?.rating ?? null,
+    review_count: leads?.review_count ?? null,
+    has_booking: leads?.has_booking === true || leads?.has_booking === "true" ? true : leads?.has_booking === false || leads?.has_booking === "false" ? false : null,
+    signal_type: leads?.signal_type ?? null,
+    demo_url: leads?.demo_url ?? null,
+    seq_status: leads?.seq_status ?? null,
+    seq_step: leads?.seq_step ?? null,
+    seq_next_step_at: leads?.seq_next_step_at ?? null,
+    seq_max_step: leads?.seq_max_step ?? null,
   }));
   // The lead score (migration 076), read on its own: contact rows first, then high scores, then by name.
   const scores = await fetchLeadScores({ ids: rows.map((r) => r.lead_id) });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_CHECKS, initialSetup, withAllChecks, withBudget, withCheck, withLeads, cleanAiChecks, costShort, leadsForBudget, minBudget, setupEstimate, toggleCheck, type AiChecks, type SetupPrices } from "./setup";
+import { NO_CHECKS, initialSetup, keepLocked, withNeeded, withAllChecks, withBudget, withCheck, withLeads, cleanAiChecks, costShort, leadsForBudget, minBudget, setupEstimate, toggleCheck, type AiChecks, type SetupPrices } from "./setup";
 
 const ALL: AiChecks = { website: true, lookup: true, analysis: true };
 const P: SetupPrices = {
@@ -12,6 +12,22 @@ const P: SetupPrices = {
   checkCap: 100,
   maxLeads: 300,
 };
+
+describe("a gap mission's needed check (1 Dec 2026)", () => {
+  it("starts ticked, and stays ticked whatever else changes; the budget follows", () => {
+    const s = keepLocked(initialSetup(50, P, withNeeded(NO_CHECKS, ["website"])), ["website"], P);
+    expect(s.checks).toEqual({ website: true, lookup: false, analysis: false });
+    expect(s.budgetUsd).toBe(minBudget(setupEstimate(50, s.checks, P).totalUsd));
+    const off = keepLocked(withCheck(s, "website", false, P), ["website"], P);
+    expect(off.checks.website).toBe(true);
+    const none = keepLocked(withAllChecks(withAllChecks(s, true, P), false, P), ["website"], P);
+    expect(none.checks).toEqual({ website: true, lookup: false, analysis: false });
+  });
+  it("withNeeded adds only what is missing", () => {
+    expect(withNeeded(ALL, ["website"])).toEqual(ALL);
+    expect(withNeeded(NO_CHECKS, undefined)).toEqual(NO_CHECKS);
+  });
+});
 
 describe("the AI checks", () => {
   it("are all off by default", () => {

@@ -4,7 +4,8 @@
  * Inputs:  GET   params.id
  *          PATCH params.id + { action: "refine", missing? | batchId? } (the missing answer / the batch picked)
  *                          | { action: "start", settings } (budget, channels, per-day numbers, follow-ups, EU/UK)
- * Outputs: GET   { job, questions?, estimate?, candidates?, rows } (rows = the plan, once judged)
+ * Outputs: GET   { job, questions?, estimate?, candidates?, rows, samples? } (rows = the plan, once judged, with each
+ *                lead's facts for its reason labels and steps; samples = sample websites at Approve are on (084))
  *          PATCH refine → { job, questions?, estimate?, candidates? } · start → { job } (the search or the planning has
  *                started on Cloud Run); 409 + plain reason when refused, 503 when migration 074 / OpenAI is missing
  * Used by: components/brain/JobView.tsx (polls GET while the job is searching / planning / running)
@@ -24,6 +25,7 @@ import { loadPlan } from "@/lib/brain/plan";
 import { getDb } from "@/lib/db";
 import { brainProgress, type Progress } from "@/lib/progress";
 import { patchBody } from "@/lib/brain/request";
+import { samplesReady } from "@/lib/brain/samples-run";
 
 export const maxDuration = 60;
 
@@ -57,7 +59,18 @@ export const GET = withApi(async (_req, { params }) => {
     const testMode = (await getTestMode().catch(() => ({ on: true }))).on;
     // The Offer box's lists (the same as Send email's), only while the plan is being reviewed.
     const offers = job.status === "review" ? await planOffers() : undefined;
-    return ok({ ...(await jobAsk(job)), rows, progress, workingSince, testMode, testCap: env.TEST_INBOX_DAILY_CAP, ...(offers ? { offers } : {}) });
+    // Sample websites at Approve (migration 084): the plan says which leads get one first.
+    const samples = job.status === "review" ? await samplesReady().catch(() => false) : undefined;
+    return ok({
+      ...(await jobAsk(job)),
+      rows,
+      progress,
+      workingSince,
+      testMode,
+      testCap: env.TEST_INBOX_DAILY_CAP,
+      ...(offers ? { offers } : {}),
+      ...(samples !== undefined ? { samples } : {}),
+    });
   } catch (err) {
     if (missing074(err)) return fail(MISSING_074, 503);
     throw err;

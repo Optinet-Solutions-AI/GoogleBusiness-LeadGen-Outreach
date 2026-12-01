@@ -58,8 +58,74 @@ The Brain page is now **Autopilot** (sidebar → Outreach; the address is still 
   - The analysis is told the website situation in plain words ("no website of its own (only a Facebook page)",
     never "a website on file, not checked") and is told not to use our internal words or give "wasn't checked" as a
     reason (`lib/leads/lead-score.ts`).
-- Next: Autopilot building a sample website at Approve for leads offered a new website or a redesign, adding its
-  link to the email; a build that fails holds the lead for the operator (operator decisions, 30 Nov 2026).
+- Sample websites at Approve: built since 1 Dec 2026 (next section).
+
+## Sample websites, gap missions, reasons and steps (1 Dec 2026, migration 084)
+
+Approved by the operator on 1 Dec 2026.
+
+### Sample website at Approve
+
+- A ticked lead whose offer is **New website** or **Website redesign** and that gets an **email** or a **contact form**
+  has its sample site built first: the same build as the lead page's **Build website** (enrich → write → put online
+  → screenshot). A lead that already has a sample site, a call-only lead, and every other offer go out as before.
+- Its first email and contact form **wait** for the site, then go out **with the link** (the ready-made emails already
+  show it; an email you edited on the plan, or a saved template without the link, gets one closing line: "P.S. Here's
+  the sample website we made for you: …"). Its AI call is still 2 days after that first contact.
+- Builds run on the Cloud Run worker: Approve starts one run at once (`MODE=brain STEP=samples`, up to an hour, then
+  the rest); the automation tick also builds 2 per run (spending at most ~8 minutes starting them) and hands the
+  ready ones to the schedule. Builds cost nothing worth estimating (Gemini free tier + Cloudflare Pages); no spend is
+  recorded.
+- **A build that fails holds the lead** (operator decision): nothing is sent to it. The running view shows "Sample site
+  failed — held (n)" with each lead, the reason, **Try again** (builds it again now) and **Send without a sample**
+  (the usual email, no link, goes into the schedule at once). A build stuck for 30 minutes counts as failed.
+- The Approve window says how many samples are built first; the toast after Approve too.
+- Without migration 084 nothing is held: Autopilot sends exactly as before.
+
+### Missions by the gap we sell into
+
+- Above the message box: **No website, good reviews** · **Old website, busy** · **Good website, no online booking** ·
+  **Low Google rating**. A button fills in an example mission (change the business type and the place) and puts its
+  keep-only rule on the mission; press it again (or ×) to drop the rule.
+- The rule (`lib/brain/gaps.ts`, pure): good reviews = 10+ Google reviews at 4.0★ or more; busy = 20+ reviews; low
+  rating = under 4.0★ with 10+ reviews; "no online booking" = the website check found no booking (then AI booking is
+  offered first when the rules allow it). A low-rated business is offered whatever the usual rules allow; no new
+  offer.
+- A lead that doesn't match is **left out with a plain reason** ("Only 6 Google reviews (looking for 10+)") and can't
+  be ticked; it is never contacted (Approve checks the rule again).
+- The first three read the AI website check, so Setup ticks **Check their websites with AI** and locks it (its cost
+  is in the estimate). A lead whose check is missing or failed is **"Waiting for the website check"**, never kept
+  blindly. "Low Google rating" needs no check. For "work a batch I already have" no check runs: leads without one
+  are left out as waiting.
+- The mission's header shows the rule.
+
+### Reasons and steps on each row
+
+- Beside each lead: 2–3 short labels from what we measured ("No website", "4.8★ · 52 reviews", "No online booking",
+  "Low rating 3.2★", "Had a stand at a show"); a lead left out shows why. Hover = Autopilot's own reason.
+- Under its channels, a strip of its steps. On the plan: "Sample site first · Email · Contact form · Call 2 days later
+  · 2 follow-ups". While running: "Sample site building", "Email waits for the site", "Email sent", "Follow-up Mon",
+  "Form waiting", "Form needs you", "Call Thu" (days in your own time).
+- Developer: `lib/brain/view.ts` reasonLabels / planSteps / liveSteps / dayWord (pure, tested); the facts come with the
+  plan (`lib/brain/plan.ts` loadPlan: rating, reviews, booking check, the lead's email progress `seq_*`, demo link).
+
+### Open a mission by link
+
+`/brain?job=<mission id>` opens that mission (for "Needs you today"); an unknown id shows the page as usual.
+
+### Where things live (developer)
+
+| What | Where |
+|---|---|
+| Which leads get a sample, the states, the link line | `lib/brain/samples.ts` (pure) |
+| Build, hold, release, Try again / Send without a sample | `lib/brain/samples-run.ts` (`runSamples`, `releaseRow`, `sampleAction`, `runJobSamples`) |
+| Held at Approve | `lib/brain/approve.ts` (held leads skip `startBatchEmail`; no day 0) |
+| A released lead joins the job's campaign | `lib/campaigns/batch-email-plan.ts` `addToBatchEmail` (or `startBatchEmail` when the job has none yet) |
+| Controls | `POST /api/brain/jobs/:id/control` `{action: "sample_retry" \| "sample_skip", leadId}` |
+| The held state | `brain_job_leads.sample_state` = `failed` (+ `sample_note`), approved, `outcome` null |
+
+Going live: run `db/migrations/084_autopilot_samples.sql`, push, **redeploy the Cloud Run job** (STEP=samples and the
+tick's builds run there).
 
 ## What it is
 
@@ -162,7 +228,9 @@ today. Unsubscribe, "not interested", do-not-call stop every channel. A bounce e
   calling hours all still apply.
 - A batch that is already being emailed can't be given to the Brain until that is paused or cancelled. A lead is in
   one Brain job at a time and is never re-emailed.
-- Demo websites are never built automatically. The Brain sends the existing tested emails; it does not rewrite them.
+- Sample websites are built only for approved leads offered a new website or a redesign by email / form (since 1 Dec
+  2026, above); a failed one holds its lead. The Brain sends the existing tested emails; it does not rewrite them
+  (the only addition: the sample's link as one closing line when the wording lacks it).
 
 ## How it runs (developer)
 
@@ -200,3 +268,7 @@ Pure rules with tests: `lib/brain/{rules,command,judge,schedule,due,view}.ts`.
   "failed")`); before 30 Nov it sat on "search paused" until the automation tick noticed. Its step row stays on
   "Find & check" (`lib/brain/view.ts` stepOf).
 - Forms / calls not going out → is "automation-tick" created? Is the job running (not paused)? Inside Mon–Fri 9–17?
+- A website lead stays on "Sample site waiting" → the STEP=samples run didn't start (Cloud Run / OIDC; logged as
+  `brain.samples_trigger_failed`) and "automation-tick" isn't created to pick it up: check Cloud Run, or create the
+  tick (with the operator's word). "Sample site failed — held" → read the reason (the lead page's last error has the
+  raw one), then Try again or Send without a sample.

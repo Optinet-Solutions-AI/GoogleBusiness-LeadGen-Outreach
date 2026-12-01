@@ -1,7 +1,8 @@
 /**
  * brain/control.ts — Pause, Resume, Cancel a Brain job, or raise its budget.
  *
- * Inputs:  job id + the action; brain_jobs, brain_job_leads, the job's email campaign, the Quick calls queue
+ * Inputs:  job id + the action (+ "Try again" / "Send without a sample" on a lead held for its sample website, 1 Dec
+ *          2026: lib/brain/samples-run.ts); brain_jobs, brain_job_leads, the job's email campaign, the Quick calls queue
  * Outputs: the job's new status; its emails paused / resumed / stopped (lib/campaigns/campaign-status.ts); on Cancel
  *          its open leads closed ("Job cancelled") and their not-yet-dialled calls removed
  * Used by: app/api/brain/jobs/[id]/control/route.ts
@@ -22,6 +23,7 @@ import { triggerBatchJob, triggerJob } from "@/lib/services/cloud-run";
 import { batchJobTimeoutS } from "@/lib/batch-settings";
 import { getJob, updateJob, type BrainJob } from "./jobs";
 import { sendNowJob } from "./send-now-run";
+import { sampleAction } from "./samples-run";
 import { FORM_USD, canSpend, cleanSettings, type JobStatus } from "./rules";
 
 const log = getLogger("brain-control");
@@ -31,7 +33,9 @@ export type ControlAction =
   | { kind: "resume"; oidcToken?: string | null }
   | { kind: "cancel" }
   | { kind: "raise_budget"; budgetUsd: number }
-  | { kind: "send_now"; oidcToken?: string | null };
+  | { kind: "send_now"; oidcToken?: string | null }
+  /** A lead held for its sample website (1 Dec 2026): build it again / send without a sample. */
+  | { kind: "sample_retry" | "sample_skip"; leadId: string; oidcToken?: string | null };
 
 export interface ControlDeps {
   getJob: (id: string) => Promise<BrainJob | null>;
@@ -51,6 +55,8 @@ export interface ControlDeps {
   startPlan: (jobId: string, oidcToken: string | null) => Promise<void>;
   /** "Send now" (29 Nov 2026): lib/brain/send-now-run.ts. */
   sendNow: (jobId: string, oidcToken: string | null) => Promise<{ ok: true; emails: number; forms: number; calls: number } | { ok: false; message: string }>;
+  /** "Try again" / "Send without a sample" (lib/brain/samples-run.ts sampleAction). */
+  sample?: (jobId: string, leadId: string, action: "retry" | "skip", oidcToken: string | null) => Promise<{ ok: true; message: string } | { ok: false; message: string }>;
 }
 
 /** What to do with a lead's place in the call queue when its job no longer wants the call. Pure. */
@@ -120,6 +126,7 @@ const defaultDeps: ControlDeps = {
     await triggerJob({ MODE: "brain", STEP: "plan", JOB_ID: jobId }, { oidcToken, timeoutSeconds: 1800 });
   },
   sendNow: (jobId, oidcToken) => sendNowJob(jobId, { oidcToken }),
+  sample: (jobId, leadId, action, oidcToken) => sampleAction(jobId, leadId, action, { oidcToken }),
   setEmails: async (campaignId, status) => {
     await setCampaignStatus(campaignId, status);
   },
@@ -153,10 +160,16 @@ export async function controlJob(
   jobId: string,
   action: ControlAction,
   deps: ControlDeps = defaultDeps,
-): Promise<{ ok: true; job: BrainJob; sent?: { emails: number; forms: number; calls: number } } | { ok: false; message: string }> {
+): Promise<{ ok: true; job: BrainJob; sent?: { emails: number; forms: number; calls: number }; message?: string } | { ok: false; message: string }> {
   const job = await deps.getJob(jobId);
   if (!job) return { ok: false, message: "Job not found." };
   const done = (patch: Partial<BrainJob>) => ({ ok: true as const, job: { ...job, ...patch } });
+
+  if (action.kind === "sample_retry" || action.kind === "sample_skip") {
+    if (!deps.sample) return { ok: false, message: "Sample websites aren't available here." };
+    const r = await deps.sample(jobId, action.leadId, action.kind === "sample_retry" ? "retry" : "skip", action.oidcToken ?? null);
+    return r.ok ? { ok: true, job, message: r.message } : r;
+  }
 
   if (action.kind === "send_now") {
     if (job.status !== "running") return { ok: false, message: "Only a running job can send now." };
