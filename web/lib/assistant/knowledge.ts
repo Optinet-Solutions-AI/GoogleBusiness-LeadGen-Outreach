@@ -268,6 +268,12 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
   template's own follow-ups fill in) and editable, from the same mailbox. **Save as template** keeps them too.
   They stop by themselves on a reply, a bounce or an unsubscribe. The lead page's follow-up card
   and **Email selected** stay hidden for now.
+- **Message on Facebook / Instagram**: when a business has no email and no website of its own but we found its
+  Facebook or Instagram page, the lead page (under Contact) and the Leads list (speech-bubble button) show the message
+  to paste. Copy it, Open their page, send it yourself, then press Mark as sent. The app never sends it.
+- **Call back brief**: after an AI call ends interested, the lead page shows "Call back brief": their exact words,
+  their questions and three ways to open the call back (also in Call logs). No brief yet? Press "Write the brief"
+  (about 1 cent).
 - Every cold email ends with a small grey line: our postal address (once it is set) and "Not interested? Reply "no"
   and we won't email again." (US law). It isn't added to answers to their reply. A "no" stops the emails.
 - The first email goes right away. A never-checked address is checked first (under 1 cent); unsubscribed or bad

@@ -137,6 +137,15 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    EMAIL FOOTER (1 Dec 2026, CAN-SPAM): sendFromAccount appends lib/email/footer.ts withFooter: MAIL_POSTAL_ADDRESS
    (empty until the operator gives it) + 'Not interested? Reply "no"…' (no unsubscribe link), once; skipped on Inbox
    answers (inReplyTo) and when the email already has a reply-"no" line.
+   MESSAGE ON FACEBOOK / INSTAGRAM (1 Dec 2026, workflow message_on_social.md): a lead with no usable email and no own
+   website / contact page but a known FB/IG page (web address, contact page, AI Lookup socials, sources) gets the
+   copy-and-open helper under the Contact card + a Reach out button on the Leads list: the offer's ready-made email as
+   plain text, Open their page, Mark as sent (POST /api/leads/:id/dm). Never automated. lib/leads/social-handoff{,-load}.ts.
+   CALL BACK BRIEF (1 Dec 2026, workflow review_call_recordings.md): an interested AI call → one OpenAI call
+   (OPENAI_CALL_BRIEF_MODEL, ~1¢, CALL_BRIEF_MAX_PER_RUN 10) → call_attempts.meta.brief {quote (word for word or null),
+   questions, 3 openers}; written before the team alert (summary = the quote). Lead page "Call back brief" box ("Write
+   the brief", 2-min cooldown, fetches a missing transcript from Voizo) + Call logs viewer + Needs you ring-back lines.
+   lib/calls/call-brief{,-run}.ts.
    lib/campaigns/batch-email{,-plan}.ts, /api/batches/:id/email.
    LEAD SCORE (27 Nov 2026, migration 076, workflow score_leads.md): during scraping, after AI Lookup and the website
    check, OpenAI scores each lead AI Lookup ran on 0–100 (how likely to reply AND buy the offer we'd pitch; Hot 70+ /
@@ -491,6 +500,8 @@ This is non-negotiable. The point is: open any file, read 4 lines, know what it 
 | `OPENAI_SCORE_MODEL` / `LEAD_SCORE_MAX_PER_BATCH` | Lead score (workflow score_leads.md): model (default `gpt-5.4-mini`, priced with the `OPENAI_CONTACT_USD_PER_MTOK_*` rates, ~0.5¢ a lead) / most leads scored per scrape batch or "Score this batch" run (100; 0 = off). Uses `OPENAI_API_KEY` (Cloud Run for scraping / batches, Vercel for Score again) | no |
 | `OPENAI_REPLY_MODEL` / `REPLY_AI_MAX_PER_RUN` | AI reply handling (workflow handle_replies_with_ai.md): model (default `gpt-5.4-mini`, priced with the `OPENAI_CONTACT_USD_PER_MTOK_*` rates, ~1¢ a reply) / most replies drafted per inbox-tick run (30). Cloud Run for the tick, Vercel for Redraft | no |
 | `OPENAI_BRAIN_MODEL` | The Brain's model (default `gpt-5.4-mini`): reads the job typed on `/brain` (Vercel) and judges each lead (Cloud Run), ~1¢ a lead, priced with the `OPENAI_CONTACT_USD_PER_MTOK_*` rates. Uses `OPENAI_API_KEY` | no |
+| `OPENAI_CALL_BRIEF_MODEL` / `CALL_BRIEF_MAX_PER_RUN` | Call back brief: model (default gpt-5.4-mini, priced with `OPENAI_CONTACT_USD_PER_MTOK_*`) / most briefs per call tick (10; 0 = button only). Cloud Run + Vercel | no |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` / `TEAM_ALERT_EMAIL` / `BOOKING_URL` / `MAIL_POSTAL_ADDRESS` | "They said yes" alert channels (empty = off; workflow alert_the_team.md) / a booking page for reply drafts (empty = ask for a time) / our postal address in every cold email's footer. Cloud Run + Vercel | no |
 | `OPENAI_ASSISTANT_MODEL` | In-app assistant model (default `gpt-5.4-mini`); uses `OPENAI_API_KEY`, which must also be in **Vercel** (empty = panel says "not switched on") | no |
 | `APIFY_ADS_USD_PER_AD` / `ADS_MAX_PER_PULL` | Ad Library: pay-per-result price of the Meta Ad Library actor (0.0058) / most ads per pull (200) | no |
 | `SEC_USER_AGENT` | Declared identity for SEC EDGAR requests (`"Company contact@email"`; default RateUp ops address) | no |

@@ -2,7 +2,7 @@
  * today/today-load.ts — read everything the "Needs you" list shows, then shape it with lib/today/today.ts.
  *
  * Inputs:  team alerts + Inbox status (lib/alerts/waiting-load.ts), outreach_events sample_viewed / sample_claimed,
- *          leads with an interested AI call still to ring back, contact_form_runs blocked by a CAPTCHA (latest run per
+ *          leads with an interested AI call still to ring back (+ the call back brief's quote, call_attempts.meta.brief), contact_form_runs blocked by a CAPTCHA (latest run per
  *          lead), CRM follow-up dates due, auto-paused mailboxes, Autopilot leads held (when that state exists)
  * Outputs: { sections, count }
  * Used by: app/(dashboard)/today/page.tsx
@@ -107,6 +107,24 @@ export async function loadToday(now: Date = new Date()): Promise<{ sections: Tod
     }
     return m;
   }, new Map<string, string>());
+  // The call back brief's quote for each lead to ring back (call_attempts.meta.brief, newest interested call first).
+  const quotes = await part("quotes", async () => {
+    const m = new Map<string, string>();
+    if (!calls.length) return m;
+    const { data, error } = await db
+      .from("call_attempts")
+      .select("lead_id,meta,created_at")
+      .in("lead_id", calls.map((c) => c.id).slice(0, 200))
+      .eq("outcome", "interested")
+      .order("created_at", { ascending: false })
+      .limit(400);
+    if (error) throw new Error(error.message);
+    for (const r of (data ?? []) as { lead_id: string; meta: { brief?: { quote?: unknown } } | null }[]) {
+      const q = r.meta?.brief?.quote;
+      if (!m.has(r.lead_id) && typeof q === "string" && q.trim()) m.set(r.lead_id, q.trim().slice(0, 200));
+    }
+    return m;
+  }, new Map<string, string>());
   const known = (id: string) => names.has(id);
   const name = (id: string) => names.get(id) ?? "A business";
 
@@ -119,7 +137,7 @@ export async function loadToday(now: Date = new Date()): Promise<{ sections: Tod
       since: waiting.since[id],
     })),
     sampleOpens: [...opens].filter(([id]) => known(id)).map(([id, o]) => ({ leadId: id, business: name(id), at: o.at, seconds: o.seconds, claimed: claimed.has(id) })),
-    callBacks: calls.filter((c) => known(c.id)).map((c) => ({ leadId: c.id, business: name(c.id), at: c.updated_at, quote: null })),
+    callBacks: calls.filter((c) => known(c.id)).map((c) => ({ leadId: c.id, business: name(c.id), at: c.updated_at, quote: quotes.get(c.id) ?? null })),
     autopilotHeld: [],
     formsByHand: forms.filter((f) => known(f.leadId)).map((f) => ({ leadId: f.leadId, business: name(f.leadId), at: f.at })),
     followUps: followUps.filter((f) => known(f.id)).map((f) => ({ leadId: f.id, business: name(f.id), due: f.next_follow_up_at })),
