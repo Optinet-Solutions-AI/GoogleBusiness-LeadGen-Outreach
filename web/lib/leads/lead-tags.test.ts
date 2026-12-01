@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { gapTag, leadTags, reachTag, whyLine, type TagLead } from "./lead-tags";
+import { gapTag, leadTags, nextStep, reachTag, whyLine, type NextLead, type TagLead } from "./lead-tags";
 
 const lead = (over: Partial<TagLead> = {}): TagLead => ({
   rating: 4.8,
@@ -104,5 +104,53 @@ describe("leadTags", () => {
       reach: { key: "email", label: "Email ready" },
       why: "No website · 52 reviews at 4.8★",
     });
+  });
+});
+
+describe("nextStep (what happens next)", () => {
+  const NOW = new Date("2026-12-01T12:00:00Z");
+  const base = {
+    stage: "enriched", lifecycle_stage: null, inbox_status: null, reply_category: null, call_status: null,
+    seq_status: null, seq_next_step_at: null, next_follow_up_at: null, emails: 0, last_email_at: null, form: null,
+  } as NextLead;
+  const n = (over: Partial<NextLead>) => nextStep({ ...base, ...over }, NOW);
+
+  it("nobody contacted them yet", () => {
+    expect(n({})).toEqual({ key: "not_contacted", label: "Not contacted" });
+  });
+  it("emailed, a form sent, or called: says what and when", () => {
+    expect(n({ emails: 1, last_email_at: "2026-11-28T10:00:00Z" })).toEqual({ key: "contacted", label: "Emailed 28 Nov" });
+    expect(n({ form: { status: "sent", at: "2026-11-29T10:00:00Z" } })).toEqual({ key: "contacted", label: "Form sent 29 Nov" });
+    expect(n({ call_status: "no_answer" })).toEqual({ key: "contacted", label: "Called, no answer" });
+    expect(n({ call_status: "completed" })).toEqual({ key: "contacted", label: "Called" });
+  });
+  it("a follow-up planned: its day; due or overdue: Follow-up due", () => {
+    expect(n({ emails: 1, last_email_at: "2026-11-28T10:00:00Z", seq_status: "active", seq_next_step_at: "2026-12-03T09:00:00Z" })).toEqual({ key: "follow_up", label: "Follow-up 3 Dec" });
+    expect(n({ emails: 1, last_email_at: "2026-11-28T10:00:00Z", seq_status: "active", seq_next_step_at: "2026-12-01T09:00:00Z" })).toEqual({ key: "due", label: "Follow-up due" });
+    // A date set by hand on the CRM board.
+    expect(n({ emails: 1, last_email_at: "2026-11-28T10:00:00Z", next_follow_up_at: "2026-11-30T09:00:00Z" })).toEqual({ key: "due", label: "Follow-up due" });
+  });
+  it("they answered: replied, or interested, comes before any follow-up", () => {
+    expect(n({ emails: 2, inbox_status: "needs_reply", seq_status: "active", seq_next_step_at: "2026-11-30T09:00:00Z" })).toEqual({ key: "replied", label: "Replied: answer them" });
+    expect(n({ stage: "replied", reply_category: "interested" })).toEqual({ key: "replied", label: "Interested: answer them" });
+    expect(n({ stage: "replied", reply_category: "question" })).toEqual({ key: "replied", label: "Asked a question" });
+    expect(n({ call_status: "qualified" })).toEqual({ key: "replied", label: "Interested on the call: call back" });
+  });
+  it("an answered reply that isn't waiting any more is not shouted about", () => {
+    expect(n({ stage: "replied", inbox_status: "done", reply_category: "interested" })).toEqual({ key: "replied", label: "Replied" });
+  });
+  it("meetings and the end of the road", () => {
+    expect(n({ stage: "meeting_booked" })).toEqual({ key: "meeting", label: "Meeting booked" });
+    expect(n({ stage: "meeting_done" })).toEqual({ key: "meeting", label: "Meeting done" });
+    expect(n({ stage: "closed_won" })).toEqual({ key: "won", label: "Won" });
+    expect(n({ stage: "closed_lost" })).toEqual({ key: "closed", label: "Lost" });
+    expect(n({ stage: "dead" })).toEqual({ key: "closed", label: "Closed" });
+  });
+  it("opted out or not interested wins over everything else: never contacted again", () => {
+    expect(n({ lifecycle_stage: "unsubscribed", seq_status: "active", seq_next_step_at: "2026-11-30T09:00:00Z" })).toEqual({ key: "closed", label: "Opted out" });
+    expect(n({ lifecycle_stage: "dnc" })).toEqual({ key: "closed", label: "Opted out" });
+    expect(n({ reply_category: "not_interested", stage: "replied" })).toEqual({ key: "closed", label: "Not interested" });
+    expect(n({ reply_category: "stop", stage: "replied" })).toEqual({ key: "closed", label: "Opted out" });
+    expect(n({ reply_category: "not_now", stage: "replied" })).toEqual({ key: "replied", label: "Not now: try later" });
   });
 });

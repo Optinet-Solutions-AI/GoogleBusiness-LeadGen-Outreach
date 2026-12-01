@@ -10,7 +10,8 @@
  * Used by: app/(dashboard)/batches/[id]/page.tsx
  */
 
-import type { TagLead } from "@/lib/leads/lead-tags";
+import type { OutreachMark } from "@/lib/leads/outreach-marks";
+import type { NextLead, TagLead } from "@/lib/leads/lead-tags";
 import { LeadTags } from "@/components/leads/LeadTags";
 import { useRouter } from "next/navigation";
 import { ScoreChip } from "@/components/leads/ScoreChip";
@@ -61,6 +62,15 @@ export interface BatchLead extends SignalFields {
   /** For the lead labels (components/leads/LeadTags.tsx). */
   verification_status?: string | null;
   contact_page_url?: string | null;
+  /** For "what happens next". */
+  lifecycle_stage?: string | null;
+  inbox_status?: string | null;
+  reply_category?: string | null;
+  call_status?: string | null;
+  seq_status?: string | null;
+  seq_next_step_at?: string | null;
+  next_follow_up_at?: string | null;
+  outreach?: OutreachMark | null;
 }
 
 const HAS_NO = [
@@ -116,7 +126,7 @@ export function BatchLeadsTable({ leads }: { leads: BatchLead[] }) {
           <div className="mt-1">
             <LeadBadges lead={lead} />
           </div>
-          <LeadTags lead={tagLead(lead)} />
+          <LeadTags lead={tagLead(lead)} next={nextLead(lead)} />
         </>
       ),
     },
@@ -314,5 +324,22 @@ function tagLead(l: BatchLead): TagLead {
     verdict: l.website_ai?.verdict ?? null,
     has_booking: l.website_ai?.has_booking ?? null,
     site_reason: l.website_ai?.reason ?? null,
+  };
+}
+
+/** What "what happens next" needs from a row (lib/leads/lead-tags.ts nextStep). */
+function nextLead(l: BatchLead): NextLead {
+  return {
+    stage: l.stage,
+    lifecycle_stage: l.lifecycle_stage ?? null,
+    inbox_status: l.inbox_status ?? null,
+    reply_category: l.reply_category ?? null,
+    call_status: l.call_status ?? null,
+    seq_status: l.seq_status ?? null,
+    seq_next_step_at: l.seq_next_step_at ?? null,
+    next_follow_up_at: l.next_follow_up_at ?? null,
+    emails: l.outreach?.emails ?? 0,
+    last_email_at: l.outreach?.lastEmailAt ?? null,
+    form: l.outreach?.form ?? null,
   };
 }

@@ -9,7 +9,7 @@
  * Used by: app/(dashboard)/leads/page.tsx
  */
 
-import type { TagLead } from "@/lib/leads/lead-tags";
+import type { NextLead, TagLead } from "@/lib/leads/lead-tags";
 import { LeadTags } from "@/components/leads/LeadTags";
 import { TestTag } from "@/components/batches/TestBatchToggle";
 import { useEffect, useState } from "react";
@@ -96,6 +96,11 @@ export interface LeadRow extends SignalFields {
   review_count?: number | null;
   has_website?: boolean | null;
   contact_page_url?: string | null;
+  /** For "what happens next". */
+  inbox_status?: string | null;
+  reply_category?: string | null;
+  seq_next_step_at?: string | null;
+  next_follow_up_at?: string | null;
 }
 
 export function LeadsTable({
@@ -292,7 +297,7 @@ export function LeadsTable({
           <div className="mt-1">
             <LeadBadges lead={lead} />
           </div>
-          <LeadTags lead={tagLead(lead)} />
+          <LeadTags lead={tagLead(lead)} next={nextLead(lead)} />
         </>
       ),
     },
@@ -561,5 +566,22 @@ function tagLead(l: LeadRow): TagLead {
     verdict: l.website_ai?.verdict ?? null,
     has_booking: l.website_ai?.has_booking ?? null,
     site_reason: l.website_ai?.reason ?? null,
+  };
+}
+
+/** What "what happens next" needs from a row (lib/leads/lead-tags.ts nextStep). */
+function nextLead(l: LeadRow): NextLead {
+  return {
+    stage: l.stage,
+    lifecycle_stage: l.lifecycle_stage,
+    inbox_status: l.inbox_status ?? null,
+    reply_category: l.reply_category ?? null,
+    call_status: l.call_status,
+    seq_status: l.seq_status,
+    seq_next_step_at: l.seq_next_step_at ?? null,
+    next_follow_up_at: l.next_follow_up_at ?? null,
+    emails: l.outreach?.emails ?? 0,
+    last_email_at: l.outreach?.lastEmailAt ?? null,
+    form: l.outreach?.form ?? null,
   };
 }

@@ -5,6 +5,7 @@
  * lead tables (qualified + rejected) for this batch.
  */
 
+import { fetchOutreachMarks } from "@/lib/leads/outreach-marks-load";
 import { TestBatchToggle } from "@/components/batches/TestBatchToggle";
 import Link from "next/link";
 import { Download } from "lucide-react";
@@ -93,7 +94,8 @@ export default async function BatchDetailPage({
           "id,business_name,address,stage,email,demo_url,last_error,created_at,place_id," +
             "qualified,rejection_reason,category,rating,review_count,has_website,phone," +
             "website_url,website_kind,business_status,is_service_area_only,is_franchise_flagged,language_code," +
-            "category_off_niche,primary_offer,needs_improvement,website_score,call_segment,verification_status,contact_page_url",
+            "category_off_niche,primary_offer,needs_improvement,website_score,call_segment,verification_status,contact_page_url," +
+            "lifecycle_stage,inbox_status,reply_category,call_status,seq_status,seq_next_step_at,next_follow_up_at",
         )
         .eq("batch_id", params.id)
         .order("created_at", { ascending: false });
@@ -103,7 +105,17 @@ export default async function BatchDetailPage({
   );
 
   // Signal columns come from a separate query so a DB without migration 049 still renders.
-  const [signals, verdicts, scores] = await Promise.all([fetchSignals({ batchId: params.id }), fetchWebsiteVerdicts({ batchId: params.id }), fetchLeadScores({ batchId: params.id })]);
+  const [signals, verdicts, scores, marks] = await Promise.all([
+    fetchSignals({ batchId: params.id }),
+    fetchWebsiteVerdicts({ batchId: params.id }),
+    fetchLeadScores({ batchId: params.id }),
+    // What we already sent each lead, for "what happens next" (1 Dec 2026).
+    fetchOutreachMarks(allLeads.filter((l) => l.qualified !== false).map((l) => l.id)),
+  ]);
+  for (const l of allLeads) {
+    const m = marks.get(l.id);
+    if (m) l.outreach = m;
+  }
   if (signals.size) {
     for (const l of allLeads) {
       const sg = signals.get(l.id);

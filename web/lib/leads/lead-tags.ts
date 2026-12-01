@@ -119,3 +119,69 @@ export function whyLine(l: TagLead): string {
 export function leadTags(l: TagLead): { gap: ReturnType<typeof gapTag>; reach: ReturnType<typeof reachTag>; why: string } {
   return { gap: gapTag(l), reach: reachTag(l), why: whyLine(l) };
 }
+
+// ── What happens next (1 Dec 2026, operator: "do this also") ──────────────────────────────────────────────────────
+
+export interface NextLead {
+  stage: string | null;
+  lifecycle_stage: string | null;
+  inbox_status: string | null;
+  /** The AI's label on their latest reply (migration 078). */
+  reply_category: string | null;
+  call_status: string | null;
+  seq_status: string | null;
+  seq_next_step_at: string | null;
+  /** A follow-up date set by hand on the CRM board. */
+  next_follow_up_at: string | null;
+  /** Emails sent and when the last went (lib/leads/outreach-marks.ts). */
+  emails: number;
+  last_email_at: string | null;
+  /** The newest contact form attempt. */
+  form: { status: string; at: string } | null;
+}
+
+export type NextKey = "not_contacted" | "contacted" | "follow_up" | "due" | "replied" | "meeting" | "won" | "closed";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "28 Nov" in UTC, so the server and the browser write the same day. */
+function day(iso: string | null): string {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : "";
+}
+const due = (iso: string | null, now: Date) => !!iso && Date.parse(iso) <= now.getTime();
+
+/** One short status: where the lead stands and what is next. The most important thing wins. */
+export function nextStep(l: NextLead, now: Date = new Date()): { key: NextKey; label: string } {
+  // Never to be contacted again comes first.
+  if (l.lifecycle_stage === "unsubscribed" || l.lifecycle_stage === "dnc" || l.reply_category === "stop") return { key: "closed", label: "Opted out" };
+  if (l.reply_category === "not_interested") return { key: "closed", label: "Not interested" };
+  if (l.stage === "closed_won") return { key: "won", label: "Won" };
+  if (l.stage === "closed_lost") return { key: "closed", label: "Lost" };
+  if (l.stage === "dead") return { key: "closed", label: "Closed" };
+  if (l.stage === "meeting_booked") return { key: "meeting", label: "Meeting booked" };
+  if (l.stage === "meeting_done") return { key: "meeting", label: "Meeting done" };
+
+  // They answered.
+  const waiting = l.inbox_status === "needs_reply" || (l.stage === "replied" && l.inbox_status !== "done" && l.inbox_status !== "archived");
+  if (l.call_status === "qualified") return { key: "replied", label: "Interested on the call: call back" };
+  if (l.reply_category === "not_now") return { key: "replied", label: "Not now: try later" };
+  if (waiting) {
+    if (l.reply_category === "interested") return { key: "replied", label: "Interested: answer them" };
+    if (l.reply_category === "question") return { key: "replied", label: "Asked a question" };
+    return { key: "replied", label: "Replied: answer them" };
+  }
+  if (l.stage === "replied") return { key: "replied", label: "Replied" };
+
+  // A follow-up planned.
+  if (due(l.next_follow_up_at, now)) return { key: "due", label: "Follow-up due" };
+  if (l.seq_status === "active" && l.seq_next_step_at) {
+    return due(l.seq_next_step_at, now) ? { key: "due", label: "Follow-up due" } : { key: "follow_up", label: `Follow-up ${day(l.seq_next_step_at)}` };
+  }
+
+  // Contacted, nothing back yet.
+  if (l.emails > 0 && l.last_email_at) return { key: "contacted", label: `Emailed ${day(l.last_email_at)}` };
+  if (l.form?.status === "sent") return { key: "contacted", label: `Form sent ${day(l.form.at)}` };
+  if (l.call_status === "no_answer") return { key: "contacted", label: "Called, no answer" };
+  if (l.call_status === "completed") return { key: "contacted", label: "Called" };
+  return { key: "not_contacted", label: "Not contacted" };
+}

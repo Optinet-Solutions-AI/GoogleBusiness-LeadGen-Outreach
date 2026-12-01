@@ -161,7 +161,10 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    ours + measured problems only; website_review.compare_url), linked by the redesign follow-up. Existing samples:
    scripts/republish-samples.ts or MODE=republish-samples (copy the live site + redeploy, no Gemini).
    LEAD LABELS (1 Dec 2026, from the competitor review): under each lead's name in Leads and on a search's lead table,
-   a reach chip (Email ready / Email not checked / Contact form / Phone only / Facebook only / No way to reach), a gap
+   a "what happens next" chip (lead-tags.ts nextStep: Opted out / Not interested / Won / Lost / Meeting booked /
+   Interested: answer them / Asked a question / Replied: answer them / Interested on the call: call back / Not now /
+   Follow-up due / Follow-up 3 Dec / Emailed 28 Nov / Form sent / Called / Not contacted; from stage, replies,
+   sequence + CRM follow-up dates, outreach marks), a reach chip (Email ready / Email not checked / Contact form / Phone only / Facebook only / No way to reach), a gap
    chip when the website badge doesn't already say it (No online booking / Low rating 10+ reviews under 4.0★ /
    Closing down / Exhibitor) and one "why" line ("No website · 52 reviews at 4.8★", "<website check's first finding> ·
    31 reviews at 4.5★"). Pure lib/leads/lead-tags.ts, components/leads/LeadTags.tsx; the verdict query
