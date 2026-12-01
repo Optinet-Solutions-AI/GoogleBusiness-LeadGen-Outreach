@@ -1193,7 +1193,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
           <div className="mt-2 flex gap-2 flex-wrap">
             <ScraperButton selected={scraper === "apify"} onClick={() => setScraper("apify")}>Apify</ScraperButton>
             <ScraperButton selected={scraper === "google_places"} onClick={() => setScraper("google_places")}>Google Places</ScraperButton>
-            <ScraperButton selected={scraper === "outscraper"} onClick={() => setScraper("outscraper")}>Outscraper</ScraperButton>
+            {/* Outscraper hidden (operator, 1 Dec 2026: paid, not used). The code path stays for old searches. */}
           </div>
           <p className="mt-2 text-[11px] text-ink-muted leading-tight">{scraperCaption}</p>
         </details>

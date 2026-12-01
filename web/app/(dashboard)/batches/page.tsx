@@ -280,5 +280,5 @@ const BATCH_SCRAPER_OPTIONS = [
   { value: "", label: "All" },
   { value: "apify", label: "Apify" },
   { value: "google_places", label: "Google Places" },
-  { value: "outscraper", label: "Outscraper" },
+  // Outscraper hidden (operator, 1 Dec 2026: paid, not used).
 ];
