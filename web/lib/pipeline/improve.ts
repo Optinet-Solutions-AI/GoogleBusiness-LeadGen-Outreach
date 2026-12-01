@@ -59,7 +59,8 @@ export async function run(leadId: string, input: ImproveInput): Promise<string> 
     copy: input.copy,
     photos: input.photos,
   }, designSlug);
-  const liveUrl = await stage4.run(lead);
+  // No "made for you" bar on an Improve rebuild: it is built with their own content after the meeting.
+  const liveUrl = await stage4.run(lead, { bar: false });
 
   await db.from("leads").update({ stage: "improved" }).eq("id", leadId);
   log.info({ lead_id: leadId, url: liveUrl }, "improve.done");

@@ -266,6 +266,13 @@ const Schema = z.object({
   //   BOOKING_URL — a calendar booking page (Calendly or similar). Empty (the operator's choice on 1 Dec 2026: no link
   //                 yet) = AI reply drafts ask for a time in words instead.
   BOOKING_URL: z.string().default(""),
+
+  // Sample sites (1 Dec 2026, workflow track_sample_sites.md): the "made for you" bar on every sample counts real visits
+  // and "Yes, I want it" clicks. Each sample carries a token (HMAC of the lead id with this secret) so nobody can fake
+  // visits for another lead. Empty = derived from SUPABASE_SERVICE_KEY (works before setup; Vercel and Cloud Run must
+  // agree, which they do while both have the same service key). Changing it breaks the bar on already-published samples
+  // until they are republished (web/scripts/republish-samples.ts).
+  SITE_BEACON_SECRET: z.string().default(""),
 });
 
 export const env = Schema.parse(process.env);

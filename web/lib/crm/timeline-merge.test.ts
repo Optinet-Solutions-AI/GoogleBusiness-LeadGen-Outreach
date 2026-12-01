@@ -57,4 +57,15 @@ describe("mergeTimeline", () => {
     expect(items[0]).toMatchObject({ title: "Contact form sent", detail: "Quick idea for Joe's" });
     expect(items[1]).toMatchObject({ title: "Contact form failed" });
   });
+
+  it("labels sample-site visits and claims with what the sample saw", () => {
+    const items = mergeTimeline({
+      events: [
+        { id: "v1", kind: "sample_viewed", meta: { seconds: 34, scrolled: true, page: "home", agent: "Safari on iPhone", test: false }, created_at: "2026-12-01T10:00:00Z" },
+        { id: "c1", kind: "sample_claimed", meta: { page: "compare", agent: "Chrome on Windows" }, created_at: "2026-12-01T11:00:00Z" },
+      ],
+    });
+    expect(items[0]).toMatchObject({ kind: "event", title: "Said yes on their sample site", detail: "compare page, Chrome on Windows" });
+    expect(items[1]).toMatchObject({ kind: "event", title: "Opened their sample site", detail: "34 s on the page, scrolled, Safari on iPhone" });
+  });
 });

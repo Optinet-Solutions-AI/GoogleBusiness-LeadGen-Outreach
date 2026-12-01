@@ -37,6 +37,8 @@ import { scoreReady } from "@/lib/leads/lead-score";
 import type { LeadScore } from "@/lib/leads/lead-score";
 import { checkRows, PITCH_LABEL, VERDICT_LABEL, type WebsiteReview } from "@/lib/leads/website-review";
 import { OutreachLogTable, type OutreachEvent } from "@/components/OutreachLogTable";
+import { previewHref } from "@/lib/sample-site/preview-link";
+import { compareUrlFrom } from "@/lib/sample-site/compare";
 
 export const dynamic = "force-dynamic";
 
@@ -481,6 +483,8 @@ const VERDICT_TONE: Record<WebsiteReview["verdict"], string> = {
  */
 function WebsiteVerdictCard({ lead, review }: { lead: LeadWithSignal; review: StoredReview | null }) {
   const done = review?.verdict ? (review as WebsiteReview) : null;
+  // The compare page published with the sample (lib/sample-site/compare.ts), opened as a preview like the demo.
+  const compareUrl = compareUrlFrom(review) ? previewHref(compareUrlFrom(review)!) : null;
   const siteLabel = lead.website_url?.replace(/^https?:\/\//, "").replace(/\/$/, "");
   return (
     <section className="bg-surface border border-rule rounded-lg p-4 space-y-3">
@@ -590,9 +594,15 @@ function WebsiteVerdictCard({ lead, review }: { lead: LeadWithSignal; review: St
 
       {/* The demo site we built for them (Build website). */}
       {lead.demo_url && (
-        <a href={lead.demo_url} target="_blank" rel="noreferrer" className="btn btn-primary w-full">
+        // #rateup-preview: our own visit is never counted as the business looking (lib/sample-site/preview-link.ts).
+        <a href={previewHref(lead.demo_url)} target="_blank" rel="noreferrer" className="btn btn-primary w-full">
           Open demo website
           <ExternalLink strokeWidth={1.75} />
+        </a>
+      )}
+      {compareUrl && (
+        <a href={compareUrl} target="_blank" rel="noreferrer" className="block text-center text-[13px] text-action hover:underline">
+          Their site beside our sample
         </a>
       )}
     </section>

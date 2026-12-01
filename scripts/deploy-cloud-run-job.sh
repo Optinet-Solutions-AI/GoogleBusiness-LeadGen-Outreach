@@ -73,6 +73,8 @@ REQUIRED_SECRETS=(
 OPTIONAL_SECRETS=(
   # The app's public address: the contact-form robot opens <it>/test-form in Test mode (28 Nov 2026).
   PUBLIC_BASE_URL
+  # Sample sites' visit / "Yes, I want it" token secret (1 Dec 2026, workflows/track_sample_sites.md). Must match Vercel.
+  SITE_BEACON_SECRET
   PROXY_SERVER
   PROXY_USERNAME_TEMPLATE
   PROXY_PASSWORD
