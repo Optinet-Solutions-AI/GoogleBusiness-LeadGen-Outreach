@@ -24,7 +24,6 @@ import {
   Briefcase,
   Wallet,
   KanbanSquare,
-  Clapperboard,
   type LucideIcon,
   FileText,
   AudioLines,
@@ -65,7 +64,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Clients",
     items: [
       { href: "/clients", label: "Clients", icon: Briefcase },
-      { href: "/ads", label: "Ad Library", icon: Clapperboard },
+      // Ad Library hidden for now (operator, 1 Dec 2026): the page stays at /ads; put this line back to show it.
+      // { href: "/ads", label: "Ad Library", icon: Clapperboard },
     ],
   },
   {

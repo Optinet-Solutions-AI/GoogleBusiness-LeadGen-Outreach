@@ -367,7 +367,7 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
 9. CRM board (`/crm`, workflow `workflows/manage_crm.md`): every lead as a card in one column per sales stage; drag to
    move (writes leads.stage + lead_stage_events), side panel with the merged timeline (emails, calls, stage changes,
    notes), next follow-up, owner, tags (migration 054). Overdue / today / this-week follow-ups in the strip on top.
-10. Ad Library (`/ads`, workflow `workflows/build_ad_library.md`): pull competitors' image/video ads from the Meta Ad
+10. Ad Library (`/ads`, HIDDEN from the sidebar since 1 Dec 2026 by the operator, the page and APIs stay; workflow `workflows/build_ad_library.md`): pull competitors' image/video ads from the Meta Ad
     Library (Apify `apify/facebook-ads-scraper`, ≈$0.006/ad, Cloud Run MODE=ad-pull), browse / save (saving copies the
     media into Storage — Meta CDN links expire), then "Make our version": Gemini analyses the ad against the client's
     Brand Brain and creates a draft Creative Studio post + a video script. Never reuses the competitor's media or words.
