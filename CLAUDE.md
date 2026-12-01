@@ -202,6 +202,11 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    gap buttons under "Ready-made missions"). Find leads (NewBatchModal) = four screens, Source → Search → AI & next
    step → Start (lib/find-leads/steps.ts, pure), sliding animations (globals.css fl-*, `backwards` fill only); a click
    outside / Esc asks "Close Find leads?" once anything was picked, typed or read (wouldLoseWork); X / Cancel close.
+   EMAILS CHECKED BY THEMSELVES (1 Dec 2026, operator: "check the emails, no need to do it manually"): at the end of
+   every search (and of a resumed one) lib/verify/free-check.ts checks each new email with the FREE steps only
+   (syntax, junk / typo / no-reply filters, domain takes mail) → "likely" (sendable) or "invalid"; never Hunter /
+   ZeroBounce / MillionVerifier (those stay on the Verify emails button). scripts/check-lead-emails.ts does the same
+   for leads already saved (run once on 1 Dec: 45 checked, 42 OK, 3 bad).
    TOP MENU (1 Dec 2026, operator: "put the sidebar navigation to top nav so the progress can take the sidebar"): the
    main menu is in the top bar (components/TopNav.tsx: Overview / Pipeline / Outreach dropdowns with one line per page,
    Clients a plain link), then the bell, the settings gear (SettingsMenu: Test mode switch, Test list, help) and the

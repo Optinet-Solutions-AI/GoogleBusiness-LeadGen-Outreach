@@ -28,6 +28,7 @@
  * Idempotency: (place_id, batch_id) unique constraint dedupes re-runs.
  */
 
+import { checkSearchEmails } from "@/lib/verify/free-check";
 import { getDb } from "../db";
 import { qualifies } from "../filters";
 import { getLogger } from "../logger";
@@ -446,6 +447,8 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
   }
   const stopped = pending > 0 ? (ctl?.stopRequested() ?? null) : null;
 
+  // Every email found is checked by itself, free steps only (1 Dec 2026): no "Email not checked" left to do by hand.
+  await checkSearchEmails(batch.id);
   log.info({ batch_id: batch.id, accepted, rejected, rejection_reasons, stopped, pending }, "stage_1.done");
   return { accepted, rejected, rejection_reasons, stopped, pending_enrich: pending };
 }
@@ -523,6 +526,7 @@ export async function resumeEnrichment(
   await saveAiNotices(batch.id, ai, resumeCap, resumeCap === 0 && env.CONTACT_AI_MAX_PER_BATCH > 0);
   const pending = rows.length - enriched.length;
   const stopped = pending > 0 ? (ctl?.stopRequested() ?? null) : null;
+  await checkSearchEmails(batch.id);
   log.info({ batch_id: batch.id, enriched: enriched.length, pending, stopped }, "stage_1.resume_done");
   return { enriched: enriched.length, pending, stopped };
 }
