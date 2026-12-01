@@ -101,6 +101,8 @@ export interface JobsDeps {
   insertLeads: (batchId: string, rows: ImportRow[], countryCode: string) => Promise<void>;
   /** Is a mission still in play on this batch (merge.ts ACTIVE_MISSION)? One live mission per batch. */
   activeMissionOnBatch: (batchId: string) => Promise<boolean>;
+  /** One batch by id, however old (the hand-over must not depend on the newest-200 list). */
+  batchById: (batchId: string) => Promise<BatchLite | null>;
 }
 
 /* ---------------------------------------------------------------- db ------------------------------------------- */
@@ -233,6 +235,11 @@ const defaultDeps: JobsDeps = {
   },
   knownContacts: (rows) => loadKnownContacts(rows),
   insertLeads: (batchId, rows, countryCode) => insertImportLeads(batchId, rows, countryCode),
+  batchById: async (batchId) => {
+    const { data, error } = await getDb().from("batches").select("id,niche,city,status,country_code").eq("id", batchId).maybeSingle();
+    if (error) throw new Error(error.message);
+    return (data as BatchLite | null) ?? null;
+  },
   activeMissionOnBatch: async (batchId) => {
     const { data, error } = await getDb().from("brain_jobs").select("id").eq("batch_id", batchId).in("status", [...ACTIVE_MISSION]).limit(1);
     if (error) throw new Error(error.message);
@@ -647,6 +654,8 @@ export async function startDraftWithForm(
   const job = await deps.getJob(id);
   if (!job) return { ok: false, message: "Job not found." };
   if (job.status !== "asking") return { ok: false, message: "This job has already started." };
+  // A list draft never runs as a search (review fix): the form names a search, so it can't start the list's import.
+  if (job.intent === "work_list" && form) return { ok: false, message: "This is a list, not a search. Close the form and start again." };
   if (job.intent === "find_and_work") {
     if (!form) return { ok: false, message: "Fill in what to search for first." };
     if (!(await deps.updateJob(id, { ask: formToAsk(form) }, ["asking"]))) return { ok: false, message: "This job has already started." };
@@ -660,7 +669,7 @@ export async function createBatchJob(
   input: { settings: unknown; oidcToken: string | null },
   deps: JobsDeps = defaultDeps,
 ): Promise<StartResult> {
-  const batch = (await deps.batches()).find((b) => b.id === batchId);
+  const batch = await deps.batchById(batchId);
   if (!batch) return { ok: false, message: "Batch not found." };
   const refusal = handOverRefusal({
     batchStatus: batch.status,
@@ -680,13 +689,18 @@ export async function createBatchJob(
   });
   if (job === "no_table") throw new Error(MISSING_074);
   const r = await startJob(job.id, input, deps);
-  if (!r.ok) await deps.updateJob(job.id, { status: "cancelled", notice: r.message }, ["asking"]);
+  // A hand-over that couldn't start lets go of the batch, so the batch never shows as an Autopilot one (review fix).
+  if (!r.ok) await deps.updateJob(job.id, { status: "cancelled", notice: r.message, batch_id: null });
   return r;
 }
 
+/** The notice on a draft closed before it started: Batches' fold of stopped missions leaves these out. */
+export const DRAFT_CLOSED = "Closed before it started. Nothing was spent.";
+
 /** The Find leads form closed over a Describe draft it never started: close the draft (nothing was spent but the reading). */
 export async function cancelDraft(id: string, deps: JobsDeps = defaultDeps): Promise<boolean> {
-  return deps.updateJob(id, { status: "cancelled", notice: "Closed before it started. Nothing was spent." }, ["asking"]);
+  // It lets go of any batch it was pointed at ("work the X batch"), so that batch never shows as an Autopilot one.
+  return deps.updateJob(id, { status: "cancelled", notice: DRAFT_CLOSED, batch_id: null }, ["asking"]);
 }
 
 /** The per-lead prices the Find leads form's Autopilot section estimates with (the same as the Set up card's). */

@@ -9,6 +9,7 @@
  * Outputs: renders components/brain/JobView unchanged inside an opening section; refreshes the page when it changes
  * Used by: app/(dashboard)/batches/[id]/page.tsx
  */
+import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { JobView } from "@/components/brain/JobView";
 
@@ -24,6 +25,8 @@ export function AutopilotTab({
   earlier: { jobId: string; stage: string; notice: string | null; createdAt: string }[];
 }) {
   const router = useRouter();
+  // Stable, so a page refresh never resets the mission view (JobView reloads when onChanged changes: review fix).
+  const refresh = useCallback(() => router.refresh(), [router]);
   return (
     <details open={open} className="group rounded-lg border border-action/30 bg-surface" id="autopilot">
       <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
@@ -31,7 +34,7 @@ export function AutopilotTab({
         <span className="rounded-full border border-action/30 bg-action/10 px-2.5 py-0.5 text-[12px] font-semibold text-action">{stage}</span>
       </summary>
       <div className="border-t border-rule p-4">
-        <JobView jobId={jobId} onChanged={() => router.refresh()} />
+        <JobView jobId={jobId} onChanged={refresh} />
         {earlier.length > 0 && (
           <details className="mt-4 rounded-lg border border-rule px-3 py-2">
             <summary className="cursor-pointer text-[12px] font-semibold text-ink-muted">Earlier missions on this batch ({earlier.length})</summary>

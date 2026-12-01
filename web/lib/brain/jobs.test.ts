@@ -44,6 +44,7 @@ function deps(over: Partial<JobsDeps> = {}): JobsDeps {
     knownContacts: vi.fn(async () => ({ emails: new Set<string>(), phones: new Set<string>(), hosts: new Set<string>(), reason: new Map<string, string>() })),
     insertLeads: vi.fn(async () => {}),
     activeMissionOnBatch: vi.fn(async () => false),
+    batchById: vi.fn(async (id: string) => (id === "B1" ? { id: "B1", niche: "dentists", city: "Austin, TX", status: "done", country_code: "us" } : null)),
     ...over,
   };
 }
@@ -401,7 +402,7 @@ describe("one-step missions (Batches + Autopilot merged, 1 Dec 2026)", () => {
     expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, busy)).toEqual({ ok: false, message: "Autopilot is already working this batch." });
     const emailed = deps({ batchBusy: vi.fn(async () => "This batch is already being emailed.") });
     expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, emailed)).toEqual({ ok: false, message: "This batch is already being emailed." });
-    const running = deps({ batches: vi.fn(async () => [{ id: "B1", niche: "dentists", city: "Austin, TX", status: "running", country_code: "us" }]) });
+    const running = deps({ batchById: vi.fn(async () => ({ id: "B1", niche: "dentists", city: "Austin, TX", status: "running", country_code: "us" })) });
     expect(await createBatchJob("B1", { settings: DEFAULT_SETTINGS, oidcToken: null }, running)).toEqual({ ok: false, message: "Only a finished batch can be handed to Autopilot." });
     for (const d of [busy, emailed, running]) expect(d.insertJob).not.toHaveBeenCalled();
   });
@@ -410,5 +411,28 @@ describe("one-step missions (Batches + Autopilot merged, 1 Dec 2026)", () => {
     const d = deps();
     expect(await cancelDraft("J1", d)).toBe(true);
     expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "cancelled" }), ["asking"]);
+  });
+});
+
+describe("review fixes (1 Dec 2026, merge)", () => {
+  const FORM = { niche: "plumber", place: "Austin, TX", countryCode: "us", count: 20 };
+  it("a list draft never runs as a search: a form over it is refused", async () => {
+    const d = deps({ getJob: vi.fn(async () => job({ intent: "work_list" })) });
+    expect(await startDraftWithForm("J1", FORM, { settings: { ...DEFAULT_SETTINGS, budgetUsd: 20 }, oidcToken: null }, d)).toMatchObject({ ok: false });
+    expect(d.createBatch).not.toHaveBeenCalled();
+  });
+  it("a cancelled draft lets go of its batch, so the batch never shows as Autopilot", async () => {
+    const d = deps();
+    await cancelDraft("J1", d);
+    expect(d.updateJob).toHaveBeenCalledWith("J1", expect.objectContaining({ status: "cancelled", batch_id: null }), ["asking"]);
+  });
+  it("hand-over finds a batch by id, however old", async () => {
+    const d = deps({ batches: vi.fn(async () => []), batchById: vi.fn(async () => ({ id: "B7", niche: "roofers", city: "Denver, CO", status: "done", country_code: "us" })) });
+    expect(await createBatchJob("B7", { settings: { ...DEFAULT_SETTINGS, budgetUsd: 20 }, oidcToken: null }, d)).toMatchObject({ ok: true });
+  });
+  it("a hand-over that can't start lets go of the batch too", async () => {
+    const d = deps({ startPlan: vi.fn(async () => { throw new Error("down"); }) });
+    expect(await createBatchJob("B1", { settings: { ...DEFAULT_SETTINGS, budgetUsd: 20 }, oidcToken: null }, d)).toMatchObject({ ok: false });
+    expect(d.updateJob).toHaveBeenLastCalledWith("J1", expect.objectContaining({ status: "cancelled", batch_id: null }));
   });
 });

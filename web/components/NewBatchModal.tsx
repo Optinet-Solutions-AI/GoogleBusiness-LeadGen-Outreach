@@ -73,6 +73,10 @@ export interface FindLeadsPrefill {
 }
 
 const MANUAL_CHECKS: AiChecks = { website: true, lookup: true, analysis: true };
+/** The niche dropdown's pinned group (see nicheComboOptions) and the two groups that keep their own niches. */
+const DESIGN_READY = ["dentist", "chiropractor", "restaurant", "auto repair shop", "plumber"];
+const DESIGN_READY_GROUP = "★ Design-ready niches";
+const TOP_GROUPS = ["Home Services", "Trades"];
 /** Trustpilot category ids to suggest (free text is allowed; car_dealer + electronics_store verified 19 Nov 2026). */
 const TRUSTPILOT_CATEGORY_SUGGESTIONS = ["car_dealer", "electronics_store", "furniture_store", "insurance_agency", "real_estate_agency", "moving_company", "hotel"];
 const TRIPADVISOR_TYPE_OPTIONS = [
@@ -149,6 +153,9 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
   );
   const [uploading, setUploading] = useState(false);
   const started = useRef(false);
+  // Every draft mission this form knows (the Describe draft, each list uploaded): the ones not started are cancelled
+  // whichever way the form closes (review fix, 1 Dec 2026).
+  const drafts = useRef<Set<string>>(new Set(prefill?.jobId ? [prefill.jobId] : []));
   // "Email this batch automatically" (24 Nov 2026): its emails start 24 h after it finishes (cancellable).
   // OFF by default while QA tests (operator, 24 Nov 2026: leads must never be emailed by themselves during testing).
   const [autoEmail, setAutoEmail] = useState(false);
@@ -289,7 +296,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
       })),
       ...focus.map((f) => ({
         value: f.value,
-        group: "★ Design-ready niches",
+        group: DESIGN_READY_GROUP,
         meta: { hint: f.hint, focus: true },
       })),
       ...NICHE_OPTIONS.filter((n) => !focusValues.has(n.value) && !top.has(n.category)).map((n) => ({
@@ -310,9 +317,12 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
     }
     return [...m.entries()];
   }, [nicheComboOptions]);
-  const [nicheCategory, setNicheCategory] = useState<string>(
-    pf?.custom ? CUSTOM_CATEGORY : (pf?.niche && NICHE_OPTIONS.find((n) => n.value === pf.niche)?.category) || "Home Services",
-  );
+  const [nicheCategory, setNicheCategory] = useState<string>(() => {
+    if (pf?.custom) return CUSTOM_CATEGORY;
+    const cat = (pf?.niche && NICHE_OPTIONS.find((n) => n.value === pf.niche)?.category) || "Home Services";
+    // The five design-ready niches sit in their own group unless their category is one of the two top groups.
+    return pf?.niche && DESIGN_READY.includes(pf.niche) && !TOP_GROUPS.includes(cat) ? DESIGN_READY_GROUP : cat;
+  });
   const anyNiches = useMemo(
     () => (nicheGroups.find(([g]) => g === nicheCategory)?.[1] ?? []).map((o) => o.value),
     [nicheGroups, nicheCategory],
@@ -338,7 +348,9 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
   const autopilotOn = listMode || (mode === "autopilot" && source === "local");
   const checks = autopilotOn ? apChecks : manualChecks;
   const aiLookup = checks.lookup;
-  const draftId = listJob?.jobId ?? prefill?.jobId ?? null;
+  // The draft this submit completes: the uploaded list while "My own list" is picked, else the Describe draft of a
+  // search (never a list draft run as a search: review fix).
+  const draftId = listMode ? (listJob?.jobId ?? null) : pf ? (prefill?.jobId ?? null) : null;
   // Autopilot's estimate: the same prices and sums as its Set up card.
   const [prices, setPrices] = useState<SetupPrices | null>(null);
   const apLeads = listMode ? (listJob?.rows ?? 0) : limit;
@@ -358,11 +370,18 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
   const budgetUsd = Math.max(budget, apMin);
   const [includeEu, setIncludeEu] = useState(false);
 
-  /** Close; a "Describe it instead" draft or an uploaded list the form never started is cancelled (nothing was spent). */
-  function close() {
-    if (draftId && !started.current) {
-      void fetchJson(`/api/brain/jobs/${draftId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel_draft" }) });
+  /** Cancel every draft this form knows except `keep` (nothing was spent on them but reading the words / the list). */
+  function dropDrafts(keep: string | null) {
+    for (const id of drafts.current) {
+      if (id === keep) continue;
+      void fetchJson(`/api/brain/jobs/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel_draft" }) });
     }
+    drafts.current.clear();
+  }
+
+  /** Close: drafts the form never started are cancelled. */
+  function close() {
+    if (!started.current) dropDrafts(null);
     onClose();
   }
   const closeRef = useRef(close);
@@ -379,7 +398,6 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
   async function uploadList(file: File) {
     setUploading(true);
     setSubmitError(null);
-    if (listJob) void fetchJson(`/api/brain/jobs/${listJob.jobId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel_draft" }) });
     const fd = new FormData();
     fd.append("command", "Work the businesses in this list");
     fd.append("files", file);
@@ -388,6 +406,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
     if (!r.success) return void setSubmitError(r.error);
     if (r.data.kind === "reply" || !r.data.job) return void setSubmitError(r.data.text ?? "That list couldn't be used.");
     const note = r.data.job.attachments?.find((a) => a.kind === "list");
+    drafts.current.add(r.data.job.id);
     setListJob({ jobId: r.data.job.id, name: file.name, rows: note?.used ?? 0, skipped: (note?.skipped ?? []).reduce((n, x) => n + x.count, 0) });
   }
 
@@ -408,6 +427,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
       return;
     }
     started.current = true;
+    dropDrafts(draftId);
     onClose();
     router.refresh();
     router.push(r.data.job.batch_id ? `/batches/${r.data.job.batch_id}?tab=autopilot` : "/batches?mode=autopilot");
@@ -505,7 +525,9 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
       return;
     }
 
-    // 3. Close + navigate. Detail page polls for completion.
+    // 3. Close + navigate. Detail page polls for completion. A Describe / list draft not used is cancelled.
+    started.current = true;
+    dropDrafts(null);
     onClose();
     router.refresh();
     router.push(`/batches/${created.data.id}`);
@@ -959,7 +981,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
             </p>
           </div>
 
-          {!isSource && (
+          {!isSource && !autopilotOn && (
             <details className="rounded-lg border border-rule bg-surface-alt px-3 py-2">
               <summary className="cursor-pointer text-[12px] text-ink-muted">
                 Data provider: <span className="font-semibold text-ink">{scraper === "apify" ? "Apify" : scraper === "google_places" ? "Google Places" : "Outscraper"}</span>

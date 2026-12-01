@@ -46,9 +46,11 @@ type ModeFilter = "all" | "manual" | "autopilot";
 /** Batch ids that have an Autopilot mission (for the Mode filter). Missing table (074) = none. */
 async function missionBatchIds(): Promise<string[]> {
   try {
-    const { data, error } = await getDb().from("brain_jobs").select("batch_id").not("batch_id", "is", null).limit(2000);
+    const { data, error } = await getDb().from("brain_jobs").select("batch_id,status,spent_usd").not("batch_id", "is", null).limit(2000);
     if (error) return [];
-    return [...new Set(((data ?? []) as { batch_id: string }[]).map((r) => r.batch_id))];
+    // A mission cancelled before it spent anything doesn't make a batch an Autopilot one (review fix).
+    const rows = (data ?? []) as { batch_id: string; status: string; spent_usd: number | string | null }[];
+    return [...new Set(rows.filter((r) => !(r.status === "cancelled" && r.spent_usd != null && Number(r.spent_usd) === 0)).map((r) => r.batch_id))];
   } catch {
     return [];
   }

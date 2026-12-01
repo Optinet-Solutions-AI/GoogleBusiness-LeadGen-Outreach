@@ -171,6 +171,10 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    missions with no batch. Batch page: AutopilotTab (JobView unchanged) + "Let Autopilot work this batch"
    (HandOverButton → POST /api/batches/:id/autopilot = createBatchJob, merge.ts handOverRefusal). /brain redirects
    (brainRedirect). GET /api/brain/prices feeds the form's estimate. Engine unchanged.
+   Review fixes: a list draft never runs as a search (startDraftWithForm refuses a form over work_list); the form
+   cancels every draft it knows on any exit; cancelled drafts / refused hand-overs let go of their batch (batch_id null)
+   and missions cancelled with $0 spent never mark a batch Autopilot; the fold lists failed, cancelled-after-spending
+   and setups stuck > 1 day (batch-missions.ts isStranded); hand-over reads the batch by id (batchById).
    AUTOPILOT SAMPLES + GAPS (1 Dec 2026, migration 084, workflow run_brain_job.md): Approve holds New website / Website
    redesign leads with email or form (brain_job_leads.sample_state waiting→building→built|failed|skipped), builds their
    sample site on Cloud Run (MODE=brain STEP=samples + 2 per automation tick, lib/brain/samples{,-run}.ts), then sends

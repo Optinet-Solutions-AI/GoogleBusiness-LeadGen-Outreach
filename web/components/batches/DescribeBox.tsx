@@ -45,8 +45,9 @@ export function DescribeBox() {
   const [pick, setPick] = useState<{ id: string; label: string }[] | null>(null);
   const [prefill, setPrefill] = useState<FindLeadsPrefill | null>(null);
 
+  // Awaited before moving on, so the batch page never sees the draft as a mission at work (review fix).
   const cancelDraft = (id: string) =>
-    void fetchJson(`/api/brain/jobs/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel_draft" }) });
+    fetchJson(`/api/brain/jobs/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel_draft" }) });
 
   async function send(command: string, files: File[]): Promise<boolean> {
     if (sending) return false;
@@ -76,7 +77,7 @@ export function DescribeBox() {
     const { job } = r.data;
     if (job.intent === "work_batch") {
       // "Work the Austin dentists batch": the batch's own hand-over window (budget there), not the search form.
-      cancelDraft(job.id);
+      await cancelDraft(job.id);
       if (job.batch_id) {
         router.push(`/batches/${job.batch_id}?handover=1`);
         return true;
