@@ -354,7 +354,8 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
 11a. Call logs (`/call-logs`, workflow `workflows/review_call_recordings.md`, 19 Nov 2026): every AI call we placed, with
     recording (copied from Vapi by the call worker into private Storage, `VAPI_API_KEY`; Vapi keeps 14 days) + transcript,
     play / read / download; same viewer from the CRM panel's call rows. Our calls never go into Voizo's dashboard/reports.
-11. App assistant ("Ask how", every dashboard page; workflow `workflows/use_app_assistant.md`): operator asks how to do
+11. App assistant ("Ask how"; SWITCHED OFF 1 Dec 2026 by the operator: the widget is out of the dashboard layout and the
+    tour, code + /api/assistant kept; workflow `workflows/use_app_assistant.md`): operator asks how to do
     something (typed, or spoken in English/Hebrew via Chrome's Google speech) → POST /api/assistant → OpenAI (no tools)
     answers from `lib/assistant/knowledge.ts` only, always in English; off-topic → fixed reply. Keep knowledge.ts current.
 ```

@@ -4,7 +4,8 @@
  * Wraps every dashboard route with the same TopBar + SideNav (the Test mode switch sits in the top bar beside the
  * bell since 1 Dec 2026; the top-bar weekly cost chip was removed the same day),
  * and surfaces a ConnectSupabaseBanner when env vars aren't configured. The "Ask how" assistant
- * (components/assistant) sits on every page.
+ * (components/assistant/AssistantWidget) is switched off for now (operator, 1 Dec 2026); its code and
+ * /api/assistant stay, so putting <AssistantWidget /> back after <OnboardingTour /> brings it back.
  */
 
 import { TopBar } from "@/components/TopBar";
@@ -16,7 +17,6 @@ import { MailboxPausedBanner } from "@/components/MailboxPausedBanner";
 import { YesWaitingBanner } from "@/components/YesWaitingBanner";
 import { Toaster } from "@/components/ui/Toaster";
 import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
-import { AssistantWidget } from "@/components/assistant/AssistantWidget";
 import { TopProgressBar } from "@/components/ui/TopProgressBar";
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -37,7 +37,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </div>
       <Toaster />
       <OnboardingTour />
-      <AssistantWidget />
     </div>
   );
 }

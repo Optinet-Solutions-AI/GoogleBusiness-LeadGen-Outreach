@@ -82,12 +82,7 @@ export const TOUR_STEPS: TourStep[] = [
     body: "The gear opens the user manual, API docs and support. You can replay this tour any time with “Take the tour” there.",
     placement: "right",
   },
-  {
-    key: "assistant",
-    title: "Stuck? Click “Ask how”",
-    body: "The “Ask how” button (bottom-right, on every page) is an assistant that knows this app. Type or speak your question in English or Hebrew — click the mic and allow it once (“Allow on every visit”). It answers in English with the exact steps and links. It only answers questions about this app.",
-    placement: "center",
-  },
+  // The "Ask how" step is out while the assistant is switched off (operator, 1 Dec 2026).
   {
     key: "done",
     title: "You're all set 🚀",
