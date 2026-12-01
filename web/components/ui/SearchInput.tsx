@@ -19,12 +19,18 @@ export function SearchInput({
   placeholder = "Search…",
   basePath,
   current,
+  autoFocus,
+  onBlurEmpty,
 }: {
   value: string;
   param?: string;
   placeholder?: string;
   basePath: string;
   current: Record<string, string | undefined>;
+  /** Focus the box when it appears (an icon that opens into a search box). */
+  autoFocus?: boolean;
+  /** Called when the box loses focus while empty (the icon can fold it away again). */
+  onBlurEmpty?: () => void;
 }) {
   const router = useRouter();
   const [text, setText] = useState(value);
@@ -63,6 +69,10 @@ export function SearchInput({
         type="search"
         value={text}
         onChange={(e) => setText(e.target.value)}
+        autoFocus={autoFocus}
+        onBlur={() => {
+          if (!text.trim()) onBlurEmpty?.();
+        }}
         placeholder={placeholder}
         aria-label={placeholder}
         className="rounded-md border border-rule bg-surface pl-8 pr-3 py-1.5 text-[12px] text-ink placeholder:text-ink-subtle hover:border-rule-strong focus:border-action min-w-[180px]"

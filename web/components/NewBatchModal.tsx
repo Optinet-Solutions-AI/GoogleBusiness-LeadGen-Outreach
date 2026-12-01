@@ -13,7 +13,10 @@
  * The "Suggest best market" button keeps the operator's niche and only
  * swaps country + city — see pickHighYieldMarket in @/lib/data/cities.
  *
- * The whole modal is keyboard-accessible: Esc closes; Enter submits.
+ * Four screens (1 Dec 2026, operator: "I don't want a long scrollbar"; lib/find-leads/steps.ts): Source → Search →
+ * AI & next step → Start. Each slides in from the side you move to, its parts arriving one after another. A click
+ * outside (or Esc) never closes it silently: with anything picked, typed or read it nudges and asks "Close Find
+ * leads?"; X and Cancel close at once.
  *
  * One Find leads place (1 Dec 2026, docs/superpowers/specs/2026-12-01-batches-autopilot-merge-design.md): the three
  * AI checks in one row, a "My own list" source, and a last choice "I'll work them myself" / "Autopilot works them"
@@ -23,8 +26,26 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Rocket, X, AlertTriangle, Sparkles } from "lucide-react";
+import {
+  CheckCircle2,
+  Rocket,
+  X,
+  AlertTriangle,
+  Sparkles,
+  MapPin,
+  DoorClosed,
+  Presentation,
+  Star,
+  FileSpreadsheet,
+  ArrowLeft,
+  ArrowRight,
+  Pencil,
+  Check,
+  type LucideIcon,
+} from "lucide-react";
+import { FL_STEPS, LAST_STEP, firstStep, searchReady, startRefusal, wouldLoseWork } from "@/lib/find-leads/steps";
 import { fetchJson } from "@/lib/fetch-json";
+import { pokeRunning } from "@/components/running/useRunning";
 import { AiChecksRow } from "@/components/batches/AiChecksRow";
 import { AutopilotFields } from "@/components/batches/AutopilotFields";
 import { NO_CHECKS, costShort, leadsForBudget, minBudget, setupEstimate, type AiChecks, type SetupPrices } from "@/lib/brain/setup";
@@ -84,13 +105,22 @@ const TRIPADVISOR_TYPE_OPTIONS = [
   { value: "hotels", label: "Hotels" },
   { value: "attractions", label: "Attractions / things to do" },
 ];
-const SOURCES: { value: Source; label: string; hint: string }[] = [
-  { value: "local", label: "Local businesses", hint: "Google Maps · any niche, any city" },
-  { value: "closing", label: "Closing businesses", hint: "US closure + bankruptcy notices · free" },
-  { value: "exhibitors", label: "Conference exhibitors", hint: "Companies with a stand · Europe" },
-  { value: "reviews", label: "Review sites", hint: "Low-rated businesses · Trustpilot or TripAdvisor · reputation offer" },
-  { value: "list", label: "My own list", hint: "CSV or Excel · up to 1,000 rows · worked by Autopilot" },
+const SOURCES: { value: Source; label: string; hint: string; icon: LucideIcon }[] = [
+  { value: "local", label: "Local businesses", hint: "Google Maps · any niche, any city", icon: MapPin },
+  { value: "closing", label: "Closing businesses", hint: "US closure + bankruptcy notices · free", icon: DoorClosed },
+  { value: "exhibitors", label: "Conference exhibitors", hint: "Companies with a stand · Europe", icon: Presentation },
+  { value: "reviews", label: "Review sites", hint: "Low-rated businesses · Trustpilot or TripAdvisor · reputation offer", icon: Star },
+  { value: "list", label: "My own list", hint: "CSV or Excel · up to 1,000 rows · worked by Autopilot", icon: FileSpreadsheet },
 ];
+/** Each screen's question, by source. */
+const SEARCH_TITLE: Record<Source, string> = {
+  local: "Which businesses, and where?",
+  closing: "Which notices, and where?",
+  exhibitors: "Which shows?",
+  reviews: "Which review site, and which ratings?",
+  list: "Add your list",
+};
+const CHECK_NAMES: Record<keyof AiChecks, string> = { website: "Website check", lookup: "AI Lookup", analysis: "AI analysis" };
 const CLOSING_MODES: { scraper: "warn" | "sec"; mode: WarnNiche; label: string; hint: string }[] = [
   { scraper: "warn", mode: "closures", label: "Closures", hint: "WARN notices · businesses closing a site" },
   { scraper: "warn", mode: "closures_layoffs", label: "Closures + layoffs", hint: "WARN notices · closures and big layoffs" },
@@ -387,9 +417,46 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
   const closeRef = useRef(close);
   closeRef.current = close;
 
-  // Esc to close
+  // The four screens (lib/find-leads/steps.ts) and which way we moved (the slide's direction).
+  const prefilled = !!prefill;
+  const [step, setStep] = useState(() => firstStep(prefilled));
+  const [dir, setDir] = useState<"next" | "back">("next");
+  function go(to: number) {
+    const next = Math.max(0, Math.min(LAST_STEP, to));
+    setDir(next >= step ? "next" : "back");
+    setStep(next);
+  }
+
+  // Closing loses work once anything was picked or typed, the form was filled in from words, or a list was read.
+  const sig = JSON.stringify([
+    listMode, scraper, niche, nicheCategory, country, city, limit, warnState, warnNiche, windowDays, minEmployees,
+    exCategory, exCountry, exYear, exUrls, rvCountry, rvCategory, rvCity, taType, minRating, maxRating, minReviews,
+    mode, manualChecks, apChecks, budget, includeEu, autoEmail,
+  ]);
+  const [startSig] = useState(sig);
+  const losing = wouldLoseWork({ changed: sig !== startSig, prefilled, listRead: !!listJob });
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [nudging, setNudging] = useState(false);
+  /** A click outside or Esc: close only when nothing would be lost; otherwise nudge the window and ask. */
+  function outside() {
+    if (submitting) return;
+    if (!losing) return close();
+    setNudging(false);
+    requestAnimationFrame(() => setNudging(true));
+    setConfirmClose(true);
+  }
+  const outsideRef = useRef(outside);
+  outsideRef.current = outside;
+  const confirmRef = useRef(confirmClose);
+  confirmRef.current = confirmClose;
+
+  // Esc: closes the "Close Find leads?" question first, then behaves like a click outside.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (confirmRef.current) setConfirmClose(false);
+      else outsideRef.current();
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
@@ -429,6 +496,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
     started.current = true;
     dropDrafts(draftId);
     onClose();
+    pokeRunning();
     router.refresh();
     router.push(r.data.job.batch_id ? `/batches/${r.data.job.batch_id}?tab=autopilot` : "/batches?mode=autopilot");
   }
@@ -529,75 +597,320 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
     started.current = true;
     dropDrafts(null);
     onClose();
+    pokeRunning();
     router.refresh();
     router.push(`/batches/${created.data.id}`);
   }
 
-  return (
-    <div
-      className="fixed inset-0 bg-ink/40 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4"
-      onClick={close}
-    >
-      <section
-        className="bg-white w-full max-w-[480px] rounded-xl border border-rule shadow-xl overflow-hidden flex flex-col max-h-[calc(100vh-2rem)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="px-6 py-4 border-b border-rule flex justify-between items-center flex-none">
-          <h2 className="text-headline-sm text-action">Find leads</h2>
-          <button onClick={close} className="text-ink-subtle hover:text-ink-muted">
-            <X className="h-5 w-5" />
-          </button>
-        </header>
+  // ---- What each screen needs to move on, and the Start screen's summary.
+  const ready = searchReady({
+    source,
+    niche,
+    list: { ready: !!listJob, uploading },
+    reviews: isReviews ? { site: scraper === "tripadvisor" ? "tripadvisor" : "trustpilot", category: rvCategory, city: rvCity, minRating, maxRating } : undefined,
+  });
+  const refusal = startRefusal({ autopilot: autopilotOn, list: listMode, anyNiche: isAny, city });
+  // Source and Search are always open; the later screens once the search is complete.
+  const reachable = (i: number) => i <= 1 || ready;
+  const canNext = step === 1 ? ready : true;
+  const nameOf = (code: string) => countryLabel(code) ?? code.toUpperCase();
+  const searchLine = listMode
+    ? listJob
+      ? `${listJob.name}: ${listJob.rows} businesses${listJob.skipped ? `, ${listJob.skipped} left out` : ""}`
+      : "No file yet"
+    : isWarn
+      ? `${CLOSING_MODES.find((m) => m.scraper === scraper && m.mode === warnNiche)?.label ?? "Notices"} · ${warnState === "US" ? "all US" : warnState} · last ${windowDays} days · up to ${limit}`
+      : isExhibitors
+        ? `${EXHIBITOR_CATEGORIES.find((c) => c.value === exCategory)?.label ?? exCategory} · ${exCountry === EUROPE_ALL ? "all of Europe" : nameOf(exCountry)} · ${exYear} · up to ${limit}`
+        : isReviews
+          ? `${scraper === "trustpilot" ? `Trustpilot · ${rvCategory.trim()}` : `TripAdvisor · ${TRIPADVISOR_TYPE_OPTIONS.find((o) => o.value === taType)?.label ?? taType}`} · ${rvCity.trim() || nameOf(rvCountry)} · ${minRating}–${maxRating}★ · up to ${limit}`
+          : `${isAny ? anyLabel : niche.trim()} in ${city.trim() || `all of ${nameOf(country)}`} · up to ${limit}`;
+  const checksLine = (Object.keys(CHECK_NAMES) as (keyof AiChecks)[]).filter((k) => checks[k]).map((k) => CHECK_NAMES[k]).join(", ") || "None";
+  const thenLine = listMode
+    ? `Autopilot works the list · budget $${budgetUsd}`
+    : source === "local"
+      ? autopilotOn
+        ? `Autopilot works them · budget $${budgetUsd}${includeEu ? " · EU / UK included" : ""}`
+        : "I'll work them myself (on the batch page)"
+      : "You work them from the batch page";
+  const costNow = autopilotOn ? (apEst ? costShort(apEst.totalUsd, budgetUsd) : "…") : estimating ? "…" : estimate ? `$${estimate.total_usd.toFixed(2)}` : "";
 
-        <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
-          <Field label="What are you looking for?">
-            <div className="grid grid-cols-3 gap-2">
-              {SOURCES.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  onClick={() => pickSource(o.value)}
-                  aria-pressed={source === o.value}
-                  className={[
-                    "rounded-lg border px-2.5 py-2 text-left transition-colors",
-                    source === o.value ? "border-action bg-action-soft" : "border-rule bg-surface hover:bg-surface-alt",
-                  ].join(" ")}
-                >
-                  <div className={["text-[13px] font-semibold leading-tight", source === o.value ? "text-action" : "text-ink"].join(" ")}>{o.label}</div>
-                  <div className="text-[10px] text-ink-muted leading-tight mt-0.5">{o.hint}</div>
-                </button>
-              ))}
-            </div>
+  const limitField = (
+    <Field label="How many (cap)" hint={<span className="text-[10px] text-ink-subtle">Up to 500. Small markets may return fewer.</span>}>
+      <div className="flex items-center gap-2">
+        <input
+          type="number"
+          min={1}
+          max={500}
+          step={1}
+          value={limit}
+          aria-label="How many leads at most"
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            if (Number.isNaN(n)) return;
+            setLimit(Math.min(500, Math.max(1, Math.round(n))));
+          }}
+          className="w-20 h-9 px-2 text-right font-mono text-[13px] text-action font-bold border border-rule-strong rounded-lg focus:ring-2 focus:ring-action/20 focus:border-action outline-none"
+        />
+        <input
+          type="range"
+          min={1}
+          max={500}
+          value={limit}
+          aria-label="How many leads at most (slider)"
+          onChange={(e) => setLimit(Number(e.target.value))}
+          className="min-w-0 flex-1 h-1.5 bg-rule-strong rounded-lg appearance-none cursor-pointer accent-action"
+        />
+      </div>
+    </Field>
+  );
+
+  const screenTitle = (title: string, sub?: string) => (
+    <div>
+      <h3 className="text-[16px] font-semibold text-ink">{title}</h3>
+      {sub && <p className="mt-0.5 text-[12px] text-ink-muted">{sub}</p>}
+    </div>
+  );
+
+  // ---- Screen 1: Source
+  const sourceScreen = (
+    <>
+      {screenTitle("What are you looking for?")}
+      <div className="grid grid-cols-2 gap-2.5">
+        {SOURCES.map((o) => {
+          const on = source === o.value;
+          const Icon = o.icon;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => {
+                pickSource(o.value);
+                // A short beat on the picked card, then on to Search.
+                window.setTimeout(() => go(1), 160);
+              }}
+              aria-pressed={on}
+              className={[
+                "group rounded-xl border px-3.5 py-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm",
+                o.value === "list" ? "col-span-2" : "",
+                on ? "border-action bg-action-soft ring-2 ring-action/15" : "border-rule bg-surface hover:border-rule-strong",
+              ].join(" ")}
+            >
+              <span className="flex items-center gap-2">
+                <span className={["flex h-7 w-7 flex-none items-center justify-center rounded-lg", on ? "bg-action text-white" : "bg-surface-alt text-ink-muted group-hover:text-ink"].join(" ")}>
+                  <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
+                </span>
+                <span className={["text-[13.5px] font-semibold leading-tight", on ? "text-action" : "text-ink"].join(" ")}>{o.label}</span>
+                {on && <Check className="ml-auto h-4 w-4 text-action" strokeWidth={2.5} aria-hidden />}
+              </span>
+              <span className="mt-1.5 block text-[11px] leading-snug text-ink-muted">{o.hint}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+
+  // ---- Screen 2: Search (only what this source needs)
+  const searchScreen = (
+    <>
+      {screenTitle(SEARCH_TITLE[source], prefilled && step === 1 ? "Filled in from what you wrote. Check it, change anything, then go on." : undefined)}
+      {listMode ? (
+        <div className="space-y-3">
+          <label className="block rounded-xl border-2 border-dashed border-rule-strong bg-surface-alt px-4 py-6 text-center text-[12px] text-ink cursor-pointer hover:border-action hover:bg-action-soft transition-colors">
+            <FileSpreadsheet className="mx-auto mb-2 h-6 w-6 text-ink-muted" strokeWidth={1.75} aria-hidden />
+            <span className="font-semibold">{listJob ? "Choose another file" : "Choose a CSV or Excel file"}</span>
+            <span className="mt-1 block text-[11px] text-ink-muted">Up to 1,000 rows. Businesses we already contacted, or that asked not to be contacted, are left out.</span>
+            <input
+              type="file"
+              accept=".csv,.xlsx,.xls"
+              className="sr-only"
+              disabled={uploading || submitting}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void uploadList(f);
+              }}
+            />
+          </label>
+          {uploading && <p className="text-[12px] text-ink-muted">Reading the list…</p>}
+          {listJob && (
+            <p className="ap-pop flex items-center gap-2 rounded-lg border border-positive/30 bg-positive-soft px-3 py-2 text-[12px] text-ink">
+              <CheckCircle2 className="h-4 w-4 flex-none text-positive" strokeWidth={2.5} aria-hidden />
+              <span>
+                <span className="font-semibold">{listJob.name}</span>: {listJob.rows} businesses to work
+                {listJob.skipped ? `, ${listJob.skipped} left out` : ""}.
+              </span>
+            </p>
+          )}
+          <p className="text-[12px] text-ink-muted">Lists are worked by Autopilot.</p>
+          {submitError && <SubmitErrorBlock error={submitError} />}
+        </div>
+      ) : isExhibitors ? (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Conference category">
+              <select value={exCategory} onChange={(e) => setExCategory(e.target.value)} className={INPUT_CLS}>
+                {EXHIBITOR_CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Where">
+              <select value={exCountry} onChange={(e) => setExCountry(e.target.value)} className={INPUT_CLS}>
+                <option value={EUROPE_ALL}>All of Europe</option>
+                {COUNTRIES.filter((c) => c.continent === "Europe").map((c) => (
+                  <option key={c.code} value={c.code}>{c.label}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Year">
+              <input type="number" min={2020} max={2035} value={exYear} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setExYear(Math.min(2035, Math.max(2020, Math.round(n)))); }} className={INPUT_CLS} />
+            </Field>
+            {limitField}
+          </div>
+          <Field
+            label="Conference links — optional"
+            hint={<span className="text-[10px] text-ink-subtle">One per line: the exhibitors page or the ExpoFP floor plan (…expofp.com). Blank = OpenAI finds the shows for this category and place.</span>}
+          >
+            <textarea value={exUrls} onChange={(e) => setExUrls(e.target.value)} rows={2} placeholder={"https://sigma.world/summits/world/floor-plan/\nhttps://techshowmadrid2026.expofp.com/"} className={INPUT_CLS + " h-auto py-2"} />
           </Field>
-
-          {listMode ? (
-            <div className="space-y-3">
-              <label className="block rounded-lg border border-dashed border-rule-strong bg-surface-alt px-3 py-3 text-[12px] text-ink cursor-pointer">
-                <span className="font-semibold">{listJob ? "Choose another file" : "Choose a CSV or Excel file"}</span>
-                <span className="block text-[11px] text-ink-muted">Up to 1,000 rows. Businesses we already contacted, or that asked not to be contacted, are left out.</span>
+        </>
+      ) : isReviews ? (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            {(["trustpilot", "tripadvisor"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={scraper === s}
+                onClick={() => setScraper(s)}
+                className={[
+                  "rounded-lg border px-2.5 py-2 text-left transition-colors",
+                  scraper === s ? "border-action bg-action-soft" : "border-rule bg-surface hover:bg-surface-alt",
+                ].join(" ")}
+              >
+                <div className={["text-[13px] font-semibold leading-tight", scraper === s ? "text-action" : "text-ink"].join(" ")}>
+                  {s === "trustpilot" ? "Trustpilot" : "TripAdvisor"}
+                </div>
+                <div className="text-[10px] text-ink-muted leading-tight mt-0.5">
+                  {s === "trustpilot" ? "Companies by category · ~$0.18 / 1,000" : "Restaurants, hotels, attractions · ~$2 / 1,000"}
+                </div>
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Country">
+              <select value={rvCountry} onChange={(e) => setRvCountry(e.target.value)} className={INPUT_CLS}>
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>{c.label}</option>
+                ))}
+              </select>
+            </Field>
+            {scraper === "trustpilot" ? (
+              <Field label="Trustpilot category">
+                <input list="tp-categories" value={rvCategory} onChange={(e) => setRvCategory(e.target.value)} placeholder="car_dealer" className={INPUT_CLS} />
+                <datalist id="tp-categories">
+                  {TRUSTPILOT_CATEGORY_SUGGESTIONS.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </Field>
+            ) : (
+              <Field label="Type of place">
+                <select value={taType} onChange={(e) => setTaType(e.target.value)} className={INPUT_CLS}>
+                  {TRIPADVISOR_TYPE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Lowest ★">
+              <input type="number" step={0.1} min={1} max={5} value={minRating} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setMinRating(Math.min(5, Math.max(1, n))); }} className={INPUT_CLS} />
+            </Field>
+            <Field label="Highest ★">
+              <input type="number" step={0.1} min={1} max={5} value={maxRating} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setMaxRating(Math.min(5, Math.max(1, n))); }} className={INPUT_CLS} />
+            </Field>
+            <Field label="Min. reviews">
+              <input type="number" min={0} value={minReviews} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setMinReviews(Math.max(0, Math.round(n))); }} className={INPUT_CLS} />
+            </Field>
+          </div>
+          {maxRating < minRating && <p className="text-[11px] text-urgent">The lowest rating is above the highest.</p>}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={scraper === "trustpilot" ? "City — optional" : "City"}>
+              <input value={rvCity} onChange={(e) => setRvCity(e.target.value)} placeholder={scraper === "trustpilot" ? "Blank = whole country" : "Austin"} className={INPUT_CLS} />
+            </Field>
+            {limitField}
+          </div>
+        </>
+      ) : isWarn ? (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            {CLOSING_MODES.map((m) => (
+              <button
+                key={m.mode}
+                type="button"
+                aria-pressed={scraper === m.scraper && warnNiche === m.mode}
+                onClick={() => { setScraper(m.scraper); setWarnNiche(m.mode); }}
+                className={[
+                  "rounded-lg border px-2.5 py-2 text-left transition-colors",
+                  scraper === m.scraper && warnNiche === m.mode ? "border-action bg-action-soft" : "border-rule bg-surface hover:bg-surface-alt",
+                ].join(" ")}
+              >
+                <div className={["text-[13px] font-semibold leading-tight", scraper === m.scraper && warnNiche === m.mode ? "text-action" : "text-ink"].join(" ")}>{m.label}</div>
+                <div className="text-[10px] text-ink-muted leading-tight mt-0.5">{m.hint}</div>
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="State">
+              <select value={warnState} onChange={(e) => setWarnState(e.target.value)} className={INPUT_CLS}>
+                <option value="US">All US</option>
+                {US_STATES.map((st) => (
+                  <option key={st.code} value={st.code}>{st.name}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Window (days)">
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={windowDays}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (!Number.isNaN(n)) setWindowDays(Math.min(365, Math.max(1, Math.round(n))));
+                }}
+                className={INPUT_CLS}
+              />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {scraper === "warn" ? (
+              <Field label="Min employees">
                 <input
-                  type="file"
-                  accept=".csv,.xlsx,.xls"
-                  className="sr-only"
-                  disabled={uploading || submitting}
+                  type="number"
+                  min={0}
+                  max={100000}
+                  value={minEmployees}
                   onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void uploadList(f);
+                    const n = Number(e.target.value);
+                    if (!Number.isNaN(n)) setMinEmployees(Math.min(100000, Math.max(0, Math.round(n))));
                   }}
+                  className={INPUT_CLS}
                 />
-              </label>
-              {uploading && <p className="text-[12px] text-ink-muted">Reading the list…</p>}
-              {listJob && (
-                <p className="text-[12px] text-ink">
-                  <span className="font-semibold">{listJob.name}</span>: {listJob.rows} businesses to work
-                  {listJob.skipped ? `, ${listJob.skipped} left out` : ""}.
-                </p>
-              )}
-              <p className="text-[12px] text-ink-muted">Lists are worked by Autopilot.</p>
-            </div>
-          ) : (
-          <>
-          {!isSource && (
+              </Field>
+            ) : (
+              <span />
+            )}
+            {limitField}
+          </div>
+        </>
+      ) : (
+        <>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Category">
               <select
@@ -624,7 +937,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
               label="Niche"
               hint={
                 isAny ? (
-                  <span className="text-[11px] text-ink-muted">Searches all {anyNiches.length} niches in this category; the lead limit is shared between them.</span>
+                  <span className="text-[11px] text-ink-muted">Searches all {anyNiches.length} niches in this category; the limit is shared.</span>
                 ) : matchedNiche ? (
                   <YieldHint yield={matchedNiche.yield} text={matchedNiche.hint} />
                 ) : undefined
@@ -635,7 +948,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
                   ref={inputRef}
                   value={niche}
                   onChange={(e) => applyNiche(e.target.value)}
-                  placeholder="e.g. lawyer, personal trainer, food truck"
+                  placeholder="e.g. lawyer, food truck"
                   className={INPUT_CLS}
                 />
               ) : (
@@ -648,488 +961,402 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
               )}
             </Field>
           </div>
-          )}
 
-          {isExhibitors && (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Conference category">
-                  <select value={exCategory} onChange={(e) => setExCategory(e.target.value)} className={INPUT_CLS}>
-                    {EXHIBITOR_CATEGORIES.map((c) => (
-                      <option key={c.value} value={c.value}>{c.label}</option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="Where">
-                  <select value={exCountry} onChange={(e) => setExCountry(e.target.value)} className={INPUT_CLS}>
-                    <option value={EUROPE_ALL}>All of Europe</option>
-                    {COUNTRIES.filter((c) => c.continent === "Europe").map((c) => (
-                      <option key={c.code} value={c.code}>{c.label}</option>
-                    ))}
-                  </select>
-                </Field>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Year">
-                  <input type="number" min={2020} max={2035} value={exYear} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setExYear(Math.min(2035, Math.max(2020, Math.round(n)))); }} className={INPUT_CLS} />
-                </Field>
-              </div>
-              <Field
-                label="Conference links — optional"
-                hint={<span className="text-[10px] text-ink-subtle">One per line: the exhibitors page or the ExpoFP floor plan (…expofp.com). Blank = OpenAI finds the shows for this category and place.</span>}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Country">
+              <select
+                value={country}
+                onChange={(e) => {
+                  setCountry(e.target.value as CountryCode);
+                  setSuggestSource(null);
+                }}
+                className={INPUT_CLS}
               >
-                <textarea value={exUrls} onChange={(e) => setExUrls(e.target.value)} rows={3} placeholder={"https://sigma.world/summits/world/floor-plan/\nhttps://techshowmadrid2026.expofp.com/"} className={INPUT_CLS + " h-auto py-2"} />
-              </Field>
-            </>
-          )}
-
-          {isReviews && (
-            <>
-              <Field label="Which site">
-                <div className="grid grid-cols-2 gap-2">
-                  {(["trustpilot", "tripadvisor"] as const).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      aria-pressed={scraper === s}
-                      onClick={() => setScraper(s)}
-                      className={[
-                        "rounded-lg border px-2.5 py-2 text-left transition-colors",
-                        scraper === s ? "border-action bg-action-soft" : "border-rule bg-surface hover:bg-surface-alt",
-                      ].join(" ")}
-                    >
-                      <div className={["text-[13px] font-semibold leading-tight", scraper === s ? "text-action" : "text-ink"].join(" ")}>
-                        {s === "trustpilot" ? "Trustpilot" : "TripAdvisor"}
-                      </div>
-                      <div className="text-[10px] text-ink-muted leading-tight mt-0.5">
-                        {s === "trustpilot" ? "Companies by category · ~$0.18 / 1,000" : "Restaurants, hotels, attractions · ~$2 / 1,000"}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Country">
-                  <select value={rvCountry} onChange={(e) => setRvCountry(e.target.value)} className={INPUT_CLS}>
-                    {COUNTRIES.map((c) => (
-                      <option key={c.code} value={c.code}>{c.label}</option>
-                    ))}
-                  </select>
-                </Field>
-                {scraper === "trustpilot" ? (
-                  <Field label="Trustpilot category">
-                    <input list="tp-categories" value={rvCategory} onChange={(e) => setRvCategory(e.target.value)} placeholder="car_dealer" className={INPUT_CLS} />
-                    <datalist id="tp-categories">
-                      {TRUSTPILOT_CATEGORY_SUGGESTIONS.map((c) => (
-                        <option key={c} value={c} />
+                {CONTINENTS.map((cont) => {
+                  const list = COUNTRIES.filter((c) => c.continent === cont);
+                  if (list.length === 0) return null;
+                  return (
+                    <optgroup key={cont} label={cont}>
+                      {list.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
                       ))}
-                    </datalist>
-                  </Field>
+                    </optgroup>
+                  );
+                })}
+              </select>
+            </Field>
+            <Field
+              label="City — optional"
+              hint={
+                matchedCity ? (
+                  <CityHint quality={matchedCity.quality} populationK={matchedCity.population_k} region={matchedCity.region} />
                 ) : (
-                  <Field label="Type of place">
-                    <select value={taType} onChange={(e) => setTaType(e.target.value)} className={INPUT_CLS}>
-                      {TRIPADVISOR_TYPE_OPTIONS.map((o) => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </select>
-                  </Field>
-                )}
-              </div>
-              <Field label={scraper === "trustpilot" ? "City — optional" : "City"}>
-                <input value={rvCity} onChange={(e) => setRvCity(e.target.value)} placeholder={scraper === "trustpilot" ? "Leave blank for the whole country" : "Austin"} className={INPUT_CLS} />
-              </Field>
-              <div className="grid grid-cols-3 gap-3">
-                <Field label="Lowest rating">
-                  <input type="number" step={0.1} min={1} max={5} value={minRating} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setMinRating(Math.min(5, Math.max(1, n))); }} className={INPUT_CLS} />
-                </Field>
-                <Field label="Highest rating">
-                  <input type="number" step={0.1} min={1} max={5} value={maxRating} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setMaxRating(Math.min(5, Math.max(1, n))); }} className={INPUT_CLS} />
-                </Field>
-                <Field label="Min. reviews">
-                  <input type="number" min={0} value={minReviews} onChange={(e) => { const n = Number(e.target.value); if (!Number.isNaN(n)) setMinReviews(Math.max(0, Math.round(n))); }} className={INPUT_CLS} />
-                </Field>
-              </div>
-            </>
-          )}
+                  <span className="text-[10px] text-ink-subtle">Blank = the whole country · {citiesForCountry.length} suggested</span>
+                )
+              }
+            >
+              <Combobox
+                value={city}
+                onChange={(v) => {
+                  setCity(v);
+                  setSuggestSource(null);
+                }}
+                options={cityComboOptions}
+                placeholder="e.g. Mobile, AL"
+                renderOption={(o) => {
+                  const m = o.meta as
+                    | { quality: "good" | "ok" | "saturated"; population_k: number; region: string }
+                    | undefined;
+                  return (
+                    <div className="min-w-0 flex-1 flex items-center gap-2">
+                      {m && (
+                        <span
+                          className={`shrink-0 h-1.5 w-1.5 rounded-full ${QUALITY_DOT[m.quality]}`}
+                          aria-hidden
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] text-ink font-medium truncate">{o.value}</div>
+                        {m && (
+                          <div className="text-[10px] text-ink-muted truncate">
+                            <span className="font-semibold uppercase tracking-wider">
+                              {QUALITY_LABEL[m.quality]}
+                            </span>
+                            <span className="mx-1">·</span>
+                            {m.population_k}k people · {m.region}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }}
+              />
+            </Field>
+          </div>
 
-          {isWarn && (
-            <>
-              <Field label="Which notices">
-                <div className="grid grid-cols-2 gap-2">
-                  {CLOSING_MODES.map((m) => (
-                    <button
-                      key={m.mode}
-                      type="button"
-                      aria-pressed={scraper === m.scraper && warnNiche === m.mode}
-                      onClick={() => { setScraper(m.scraper); setWarnNiche(m.mode); }}
-                      className={[
-                        "rounded-lg border px-2.5 py-2 text-left transition-colors",
-                        scraper === m.scraper && warnNiche === m.mode ? "border-action bg-action-soft" : "border-rule bg-surface hover:bg-surface-alt",
-                      ].join(" ")}
-                    >
-                      <div className={["text-[13px] font-semibold leading-tight", scraper === m.scraper && warnNiche === m.mode ? "text-action" : "text-ink"].join(" ")}>{m.label}</div>
-                      <div className="text-[10px] text-ink-muted leading-tight mt-0.5">{m.hint}</div>
-                    </button>
-                  ))}
-                </div>
-              </Field>
-              <Field label="State">
-                <select value={warnState} onChange={(e) => setWarnState(e.target.value)} className={INPUT_CLS}>
-                  <option value="US">All US</option>
-                  {US_STATES.map((st) => (
-                    <option key={st.code} value={st.code}>{st.name}</option>
-                  ))}
-                </select>
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Window (days)">
-                  <input
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={windowDays}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      if (!Number.isNaN(n)) setWindowDays(Math.min(365, Math.max(1, Math.round(n))));
-                    }}
-                    className={INPUT_CLS}
-                  />
-                </Field>
-                {scraper === "warn" && <Field label="Min employees">
-                  <input
-                    type="number"
-                    min={0}
-                    max={100000}
-                    value={minEmployees}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      if (!Number.isNaN(n)) setMinEmployees(Math.min(100000, Math.max(0, Math.round(n))));
-                    }}
-                    className={INPUT_CLS}
-                  />
-                </Field>}
-              </div>
-            </>
-          )}
-
-          {!isSource && (
-            <>
-          <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[10.5px] text-ink-muted">
+              {suggestSource === "combo"
+                ? "Picked from our list of good markets for this niche."
+                : suggestSource === "fallback"
+                  ? `No list for this niche: a good ${nameOf(country)} market instead.`
+                  : ""}
+            </span>
             <button
               type="button"
               onClick={suggestMarket}
               disabled={!canSuggest}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-positive-soft border border-positive/30 text-positive text-[12px] font-semibold hover:bg-positive-soft transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex flex-none items-center gap-1.5 rounded-full border border-positive/30 bg-positive-soft px-3 py-1.5 text-[11.5px] font-semibold text-positive transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Sparkles className="h-3.5 w-3.5" strokeWidth={2.5} />
-              {canSuggest
-                ? `Suggest best market for "${niche.trim()}"`
-                : "Pick a niche first"}
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
+              {canSuggest ? "Suggest the best market" : "Pick a niche first"}
             </button>
-            {suggestSource === "combo" && (
-              <p className="text-[10px] text-ink-muted">Curated combo on file for this niche.</p>
-            )}
-            {suggestSource === "fallback" && (
-              <p className="text-[10px] text-ink-muted">
-                No curated combo on file — using a high-tier {countryLabel(country)} market.
-              </p>
-            )}
           </div>
 
-          <Field label="Country">
-            <select
-              value={country}
-              onChange={(e) => {
-                setCountry(e.target.value as CountryCode);
-                setSuggestSource(null);
-              }}
-              className={INPUT_CLS}
+          <div className="grid grid-cols-2 gap-3">
+            {!isAny && designs.length > 0 ? (
+              <Field
+                label="Design"
+                hint={
+                  designVariant ? (
+                    <a
+                      href={`/template-previews/${nicheTemplateSlug}/${designVariant}.html`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-semibold text-action underline"
+                    >
+                      Preview it
+                    </a>
+                  ) : undefined
+                }
+              >
+                <select value={designVariant ?? ""} onChange={(e) => setDesignVariant(e.target.value)} className={INPUT_CLS}>
+                  {designs.map((d) => (
+                    <option key={d.slug} value={d.slug}>{d.name}</option>
+                  ))}
+                </select>
+              </Field>
+            ) : (
+              <span />
+            )}
+            {limitField}
+          </div>
+        </>
+      )}
+    </>
+  );
+
+  // ---- Screen 3: AI & next step
+  const workScreen = (
+    <>
+      {screenTitle("How should each lead be checked?")}
+      <AiChecksRow
+        checks={checks}
+        locked={autopilotOn ? lockedChecks : []}
+        disabled={submitting}
+        onChange={(next) => (autopilotOn ? setApChecks(next) : setManualChecks(next))}
+      />
+      {source === "local" || listMode ? (
+        <fieldset className="space-y-2">
+          <legend className="text-[12px] font-semibold text-ink mb-1.5">Then</legend>
+          {listMode ? null : (
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                ["manual", "I'll work them myself", "Leads land on the batch page; you build, email and call."],
+                ["autopilot", "Autopilot works them", "It plans who to contact; you approve; it sends, fills forms and calls by itself."],
+              ] as const).map(([v, title, hint]) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={mode === v}
+                  onClick={() => setMode(v)}
+                  className={[
+                    "rounded-lg border px-2.5 py-2 text-left transition-all",
+                    mode === v ? "border-action bg-action-soft ring-2 ring-action/15" : "border-rule bg-surface hover:bg-surface-alt",
+                  ].join(" ")}
+                >
+                  <div className={["text-[13px] font-semibold leading-tight", mode === v ? "text-action" : "text-ink"].join(" ")}>{title}</div>
+                  <div className="text-[10px] text-ink-muted leading-tight mt-0.5">{hint}</div>
+                </button>
+              ))}
+            </div>
+          )}
+          {autopilotOn && (
+            <div className="ap-rise">
+              <AutopilotFields
+                budget={budgetUsd}
+                minBudget={apMin}
+                enough={prices && !listMode ? leadsForBudget(budgetUsd, apChecks, prices) : null}
+                includeEu={includeEu}
+                mission={gapInfo?.keeps ?? null}
+                onBudget={(n) => setBudget(Number.isFinite(n) ? n : apMin)}
+                onEu={setIncludeEu}
+                disabled={submitting}
+              />
+            </div>
+          )}
+        </fieldset>
+      ) : (
+        <p className="rounded-lg border border-rule bg-surface-alt px-3 py-2 text-[12px] text-ink-muted">
+          These leads land on the batch page and you work them from there.
+        </p>
+      )}
+    </>
+  );
+
+  // ---- Screen 4: Start (what will happen, the cost, then go)
+  const summary: { label: string; value: string; to: number }[] = [
+    { label: "Looking for", value: SOURCES.find((o) => o.value === source)?.label ?? "", to: 0 },
+    { label: listMode ? "List" : "Search", value: searchLine, to: 1 },
+    { label: "AI checks", value: checksLine, to: 2 },
+    { label: "Then", value: thenLine, to: 2 },
+  ];
+  const startScreen = (
+    <>
+      {screenTitle("Ready to start?")}
+      <dl className="divide-y divide-rule rounded-xl border border-rule">
+        {summary.map((r) => (
+          <div key={r.label} className="flex items-start gap-3 px-3.5 py-2.5">
+            <dt className="w-24 flex-none text-[11px] font-semibold uppercase tracking-wider text-ink-subtle pt-0.5">{r.label}</dt>
+            <dd className="min-w-0 flex-1 text-[13px] text-ink break-words">{r.value}</dd>
+            <button type="button" onClick={() => go(r.to)} className="flex flex-none items-center gap-1 text-[11.5px] font-semibold text-action hover:underline">
+              <Pencil className="h-3 w-3" strokeWidth={2.25} aria-hidden />
+              Edit
+            </button>
+          </div>
+        ))}
+      </dl>
+
+      {!autopilotOn && !listMode && (
+        <label className="flex items-start gap-2 rounded-lg border border-rule px-3 py-2 text-[12px] text-ink">
+          <input type="checkbox" className="mt-0.5" checked={autoEmail} onChange={(e) => setAutoEmail(e.target.checked)} />
+          <span>
+            <span className="font-semibold">Email this batch automatically</span>
+            <span
+              className="block text-[11px] text-ink-muted"
+              title="10 a day, Mon–Fri 9–17, 2 follow-ups, EU / UK left out; leads with no email get the contact form."
             >
-              {CONTINENTS.map((cont) => {
-                const list = COUNTRIES.filter((c) => c.continent === cont);
-                if (list.length === 0) return null;
+              Starts 24 h after it finishes. Cancel any time on the batch page.
+            </span>
+          </span>
+        </label>
+      )}
+
+      {!isSource && !autopilotOn && !listMode && (
+        <details className="rounded-lg border border-rule bg-surface-alt px-3 py-2">
+          <summary className="cursor-pointer text-[12px] text-ink-muted">
+            Data provider: <span className="font-semibold text-ink">{scraper === "apify" ? "Apify" : scraper === "google_places" ? "Google Places" : "Outscraper"}</span>
+            <span className="ml-1 text-ink-subtle">(change)</span>
+          </summary>
+          <div className="mt-2 flex gap-2 flex-wrap">
+            <ScraperButton selected={scraper === "apify"} onClick={() => setScraper("apify")}>Apify</ScraperButton>
+            <ScraperButton selected={scraper === "google_places"} onClick={() => setScraper("google_places")}>Google Places</ScraperButton>
+            <ScraperButton selected={scraper === "outscraper"} onClick={() => setScraper("outscraper")}>Outscraper</ScraperButton>
+          </div>
+          <p className="mt-2 text-[11px] text-ink-muted leading-tight">{scraperCaption}</p>
+        </details>
+      )}
+
+      {autopilotOn ? (
+        <div className="flex items-center justify-between rounded-xl border border-rule bg-surface-alt px-4 py-3">
+          <span className="text-body-sm font-semibold text-ink">Estimated cost</span>
+          <span className="text-[14px] font-semibold text-ink">{apEst ? costShort(apEst.totalUsd, budgetUsd) : "…"}</span>
+        </div>
+      ) : (
+        <CostChip estimate={estimate} loading={estimating} />
+      )}
+
+      {aiDown && !isWarn && (
+        <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[11px] leading-relaxed text-ink" role="status">
+          <span className="font-semibold text-warning">AI research is unavailable</span> ({aiDown}).{" "}
+          {isExhibitors && !exUrls.trim()
+            ? "Finding the conferences needs AI, so paste the conference links on Search or this batch will fail. "
+            : ""}
+          Leads will be looked up with the free website crawl only: expect fewer emails and no owner names.
+        </div>
+      )}
+
+      {/* One short line only where the run differs from a plain search (operator, 1 Dec 2026: "too many words"). */}
+      {(autopilotOn || isReviews || isExhibitors || isWarn) && (
+        <p className="text-[11.5px] text-ink-muted">
+          {autopilotOn
+            ? "Nothing is sent before you approve the plan. The budget stops it."
+            : isReviews
+              ? "They get the reputation email: never a website, no AI calls yet."
+              : isExhibitors
+                ? "They get the booth-building email, never a website. Sites that block automated visits are skipped."
+                : "They get the inventory offer, never a website. Free (WARN Feed, CC BY 4.0)."}
+        </p>
+      )}
+
+      {refusal && (
+        <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-ink" role="status">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-none text-warning" aria-hidden />
+          <span className="flex-1">{refusal}</span>
+          <button type="button" onClick={() => go(1)} className="flex-none font-semibold text-action hover:underline">Go to Search</button>
+        </p>
+      )}
+      {submitError && <SubmitErrorBlock error={submitError} />}
+    </>
+  );
+
+  const screens = [sourceScreen, searchScreen, workScreen, startScreen];
+
+  return (
+    <div className="fixed inset-0 bg-ink/40 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4 ap-fade" onClick={outside}>
+      <div className="fl-window w-full max-w-[560px]" onClick={(e) => e.stopPropagation()}>
+        <section
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="find-leads-title"
+          onAnimationEnd={(e) => {
+            if (e.animationName === "fl-nudge") setNudging(false);
+          }}
+          className={[
+            "relative bg-white w-full rounded-xl border border-rule shadow-xl overflow-hidden flex flex-col h-[min(660px,calc(100vh-2rem))]",
+            nudging ? "fl-nudge" : "",
+          ].join(" ")}
+        >
+          <header className="flex-none border-b border-rule px-6 pt-4 pb-3">
+            <div className="flex items-center justify-between">
+              <h2 id="find-leads-title" className="text-headline-sm text-action">Find leads</h2>
+              <button type="button" onClick={close} aria-label="Close Find leads" className="text-ink-subtle hover:text-ink-muted">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <ol className="mt-3 grid grid-cols-4 gap-2" aria-label="Steps">
+              {FL_STEPS.map((st, i) => {
+                const done = i < step;
+                const cur = i === step;
+                const can = reachable(i);
                 return (
-                  <optgroup key={cont} label={cont}>
-                    {list.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </optgroup>
+                  <li key={st.key}>
+                    <button
+                      type="button"
+                      disabled={!can || submitting}
+                      onClick={() => go(i)}
+                      aria-current={cur ? "step" : undefined}
+                      className="flex w-full items-center gap-1.5 text-left disabled:cursor-not-allowed"
+                    >
+                      <span
+                        className={[
+                          "flex h-5 w-5 flex-none items-center justify-center rounded-full text-[10px] font-bold transition-colors",
+                          cur ? "bg-action text-white" : done ? "bg-positive text-white" : "bg-surface-alt text-ink-subtle",
+                        ].join(" ")}
+                      >
+                        {done ? <Check className="h-3 w-3" strokeWidth={3} aria-hidden /> : i + 1}
+                      </span>
+                      <span className={["truncate text-[11.5px]", cur ? "font-semibold text-ink" : done ? "text-ink-muted" : "text-ink-subtle"].join(" ")}>{st.label}</span>
+                    </button>
+                  </li>
                 );
               })}
-            </select>
-          </Field>
-
-          <Field
-            label={`City — optional, blank = whole country (${citiesForCountry.length} curated)`}
-            hint={
-              matchedCity ? (
-                <CityHint quality={matchedCity.quality} populationK={matchedCity.population_k} region={matchedCity.region} />
-              ) : (
-                <span className="text-[10px] text-ink-subtle">
-                  Type to search curated cities or enter your own
-                </span>
-              )
-            }
-          >
-            <Combobox
-              value={city}
-              onChange={(v) => {
-                setCity(v);
-                setSuggestSource(null);
-              }}
-              options={cityComboOptions}
-              placeholder="e.g. Mobile, AL"
-              renderOption={(o) => {
-                const m = o.meta as
-                  | { quality: "good" | "ok" | "saturated"; population_k: number; region: string }
-                  | undefined;
-                return (
-                  <div className="min-w-0 flex-1 flex items-center gap-2">
-                    {m && (
-                      <span
-                        className={`shrink-0 h-1.5 w-1.5 rounded-full ${QUALITY_DOT[m.quality]}`}
-                        aria-hidden
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] text-ink font-medium truncate">{o.value}</div>
-                      {m && (
-                        <div className="text-[10px] text-ink-muted truncate">
-                          <span className="font-semibold uppercase tracking-wider">
-                            {QUALITY_LABEL[m.quality]}
-                          </span>
-                          <span className="mx-1">·</span>
-                          {m.population_k}k people · {m.region}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              }}
-            />
-          </Field>
-            </>
-          )}
-
-          {!isSource && !isAny && designs.length > 0 && (
-            <Field
-              label="Design"
-              hint={
-                <span className="text-[10px] text-ink-subtle">
-                  {designs.length} designs for this niche — preview opens in a new tab
-                </span>
-              }
-            >
-              <select
-                value={designVariant ?? ""}
-                onChange={(e) => setDesignVariant(e.target.value)}
-                className={INPUT_CLS}
-              >
-                {designs.map((d) => (
-                  <option key={d.slug} value={d.slug}>{d.name}</option>
-                ))}
-              </select>
-              {designVariant && (
-                <a
-                  href={`/template-previews/${nicheTemplateSlug}/${designVariant}.html`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-block mt-1 text-[11px] font-semibold text-action underline"
-                >
-                  Preview &quot;{designs.find((d) => d.slug === designVariant)?.name}&quot;
-                </a>
-              )}
-            </Field>
-          )}
-
-          <div className="space-y-3">
-            <div className="flex justify-between items-center">
-              <label className="text-label-caps text-ink-muted uppercase tracking-wider">Limit (cap)</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={500}
-                  step={1}
-                  value={limit}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    if (Number.isNaN(n)) return;
-                    setLimit(Math.min(500, Math.max(1, Math.round(n))));
-                  }}
-                  className="w-20 h-8 px-2 text-right font-mono text-[13px] text-action font-bold border border-rule-strong rounded-md focus:ring-2 focus:ring-action/20 focus:border-action outline-none"
-                />
-                <span className="text-[12px] text-ink-muted">max</span>
-              </div>
+            </ol>
+            <div className="mt-2.5 h-0.5 overflow-hidden rounded bg-rule" aria-hidden>
+              <div className="fl-steps-bar h-full bg-action" style={{ width: `${(step / LAST_STEP) * 100}%` }} />
             </div>
-            <input
-              type="range"
-              min={1}
-              max={500}
-              value={limit}
-              onChange={(e) => setLimit(Number(e.target.value))}
-              className="w-full h-1.5 bg-rule-strong rounded-lg appearance-none cursor-pointer accent-action"
-            />
-            <div className="flex justify-between text-[10px] text-ink-subtle font-mono">
-              <span>1</span>
-              <span>500</span>
+          </header>
+
+          <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+            <div key={step} className={["space-y-4 p-6", dir === "next" ? "fl-next" : "fl-back"].join(" ")}>
+              {screens[step]}
             </div>
-            <p className="text-[10px] text-ink-muted leading-tight">
-              Upper bound — small markets often have fewer total operators (e.g. only 5 estate sale companies in Mobile, AL). You&apos;ll see what was actually returned on the batch page.
-            </p>
           </div>
 
-          {!isSource && !autopilotOn && (
-            <details className="rounded-lg border border-rule bg-surface-alt px-3 py-2">
-              <summary className="cursor-pointer text-[12px] text-ink-muted">
-                Data provider: <span className="font-semibold text-ink">{scraper === "apify" ? "Apify" : scraper === "google_places" ? "Google Places" : "Outscraper"}</span>
-                <span className="ml-1 text-ink-subtle">(change)</span>
-              </summary>
-              <div className="mt-2 flex gap-2 flex-wrap">
-                <ScraperButton selected={scraper === "apify"} onClick={() => setScraper("apify")}>Apify</ScraperButton>
-                <ScraperButton selected={scraper === "google_places"} onClick={() => setScraper("google_places")}>Google Places</ScraperButton>
-                <ScraperButton selected={scraper === "outscraper"} onClick={() => setScraper("outscraper")}>Outscraper</ScraperButton>
-              </div>
-              <p className="mt-2 text-[11px] text-ink-muted leading-tight">{scraperCaption}</p>
-            </details>
-          )}
-
-          {!autopilotOn && (
-          <label className="flex items-start gap-2 rounded-lg border border-rule px-3 py-2 text-[12px] text-ink">
-            <input type="checkbox" className="mt-0.5" checked={autoEmail} onChange={(e) => setAutoEmail(e.target.checked)} />
-            <span>
-              <span className="font-semibold">Email this batch automatically</span>
-              <span className="block text-[11px] text-ink-muted">
-                24 hours after the batch finishes its emails start by themselves: 10 a day, Mon–Fri 9–17, 2 follow-ups, EU / UK left out; leads
-                with no email get the contact form (10 a day in all). Cancel any time on the batch page.
-              </span>
+          <footer className="flex flex-none items-center gap-3 border-t border-rule bg-surface-alt px-6 py-3.5">
+            {step === 0 ? (
+              <Button variant="ghost" onClick={close}>
+                Cancel
+              </Button>
+            ) : (
+              <Button variant="ghost" onClick={() => go(step - 1)} disabled={submitting}>
+                <ArrowLeft strokeWidth={2.25} />
+                Back
+              </Button>
+            )}
+            <span className="flex-1 text-right text-[11.5px] text-ink-muted" aria-live="polite">
+              {step > 0 && step < LAST_STEP && costNow ? (
+                <>
+                  Estimated <span className="font-mono font-semibold text-ink">{costNow}</span>
+                </>
+              ) : null}
             </span>
-          </label>
-          )}
-          </>
-          )}
+            {step < LAST_STEP ? (
+              <Button variant="primary" onClick={() => go(step + 1)} disabled={!canNext}>
+                Next
+                <ArrowRight strokeWidth={2.25} />
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={submit} loading={submitting} disabled={!ready || !!refusal}>
+                {!submitting && <Rocket strokeWidth={2.5} />}
+                {submitting ? "Starting…" : autopilotOn ? "Find leads and plan" : "Find leads"}
+              </Button>
+            )}
+          </footer>
 
-          <AiChecksRow
-            checks={checks}
-            locked={autopilotOn ? lockedChecks : []}
-            disabled={submitting}
-            onChange={(next) => (autopilotOn ? setApChecks(next) : setManualChecks(next))}
-          />
-
-          {(source === "local" || listMode) && (
-            <fieldset className="space-y-2">
-              <legend className="text-[12px] font-semibold text-ink mb-1.5">Then</legend>
-              {listMode ? null : (
-                <div className="grid grid-cols-2 gap-2">
-                  {([
-                    ["manual", "I'll work them myself", "Leads land on the batch page; you build, email and call."],
-                    ["autopilot", "Autopilot works them", "It plans who to contact; you approve; it sends, fills forms and calls by itself."],
-                  ] as const).map(([v, title, hint]) => (
-                    <button
-                      key={v}
-                      type="button"
-                      aria-pressed={mode === v}
-                      onClick={() => setMode(v)}
-                      className={[
-                        "rounded-lg border px-2.5 py-2 text-left transition-colors",
-                        mode === v ? "border-action bg-action-soft" : "border-rule bg-surface hover:bg-surface-alt",
-                      ].join(" ")}
-                    >
-                      <div className={["text-[13px] font-semibold leading-tight", mode === v ? "text-action" : "text-ink"].join(" ")}>{title}</div>
-                      <div className="text-[10px] text-ink-muted leading-tight mt-0.5">{hint}</div>
-                    </button>
-                  ))}
+          {confirmClose && (
+            <div className="ap-fade absolute inset-0 z-10 flex items-center justify-center bg-white/75 backdrop-blur-[1px] p-6">
+              <div role="alertdialog" aria-modal="true" aria-labelledby="fl-close-title" className="ap-pop w-full max-w-[360px] space-y-3 rounded-xl border border-rule bg-white p-5 shadow-xl">
+                <h3 id="fl-close-title" className="text-[15px] font-semibold text-ink">Close Find leads?</h3>
+                <p className="text-[12.5px] leading-relaxed text-ink-muted">
+                  {listJob ? "The list you added and what you picked" : prefilled ? "What was filled in from your words" : "What you picked and typed"} will be
+                  lost. Nothing has been searched yet.
+                </p>
+                <div className="flex justify-end gap-2">
+                  <Button variant="ghost" onClick={() => setConfirmClose(false)} autoFocus>
+                    Keep editing
+                  </Button>
+                  <Button variant="danger" onClick={close}>
+                    Discard and close
+                  </Button>
                 </div>
-              )}
-              {autopilotOn && (
-                <AutopilotFields
-                  budget={budgetUsd}
-                  minBudget={apMin}
-                  enough={prices && !listMode ? leadsForBudget(budgetUsd, apChecks, prices) : null}
-                  includeEu={includeEu}
-                  mission={gapInfo?.keeps ?? null}
-                  onBudget={(n) => setBudget(Number.isFinite(n) ? n : apMin)}
-                  onEu={setIncludeEu}
-                  disabled={submitting}
-                />
-              )}
-            </fieldset>
-          )}
-
-          {autopilotOn ? (
-            <div className="flex items-center justify-between rounded-lg border border-rule px-3 py-2.5">
-              <span className="text-body-sm font-semibold text-ink">Estimated cost</span>
-              <span className="text-[14px] font-semibold text-ink">{apEst ? costShort(apEst.totalUsd, budgetUsd) : "\u2026"}</span>
-            </div>
-          ) : (
-            <CostChip estimate={estimate} loading={estimating} />
-          )}
-
-          {aiDown && !isWarn && (
-            <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[11px] leading-relaxed text-ink" role="status">
-              <span className="font-semibold text-warning">AI research is unavailable</span> ({aiDown}).{" "}
-              {isExhibitors && !exUrls.trim()
-                ? "Finding the conferences needs AI, so paste the conference links above or this batch will fail. "
-                : ""}
-              Leads will be looked up with the free website crawl only: expect fewer emails and no owner names.
+              </div>
             </div>
           )}
-
-          {autopilotOn ? (
-            <div className="rounded-lg bg-action-soft border border-action/30 px-3 py-2 text-[11px] text-action leading-relaxed">
-              <span className="font-bold">Autopilot run.</span> It finds and checks the businesses, then makes one plan for you
-              to approve. Nothing is sent before you approve it. The budget stops it.
-            </div>
-          ) : isReviews ? (
-            <div className="rounded-lg bg-action-soft border border-action/30 px-3 py-2 text-[11px] text-action leading-relaxed">
-              <span className="font-bold">Review-site run.</span> Finds businesses rated {minRating}–{maxRating} stars with at least {minReviews} reviews, then their email, phone and contact. They get the reputation-management email (from Ethan or Lily), never a website, and no AI calls yet. A business found in an earlier batch only has its rating refreshed.
-            </div>
-          ) : isExhibitors ? (
-            <div className="rounded-lg bg-action-soft border border-action/30 px-3 py-2 text-[11px] text-action leading-relaxed">
-              <span className="font-bold">Exhibitor run.</span> Finds companies that had a stand at the shows (floor plans + exhibitor pages), then their website, email, phone and contact. Sites that block automated visitors are skipped — paste their ExpoFP floor-plan link instead. These leads get the booth-building email, never a website.
-            </div>
-          ) : isWarn ? (
-            <div className="rounded-lg bg-action-soft border border-action/30 px-3 py-2 text-[11px] text-action leading-relaxed">
-              <span className="font-bold">Free run.</span> Pulls WARN closure notices into your dashboard.
-              These leads are never built a website — email them the inventory offer from the lead page.
-              Source: WARN Feed, CC BY 4.0.
-            </div>
-          ) : (
-          <div className="rounded-lg bg-action-soft border border-action/30 px-3 py-2 text-[11px] text-action leading-relaxed">
-            <span className="font-bold">Scrape-only run.</span> Pulls leads into your dashboard
-            for review. To turn a lead into a live website, click <span className="font-bold">Build website</span> on
-            its detail page. No Gemini quota or Cloudflare projects are created until you do.
-          </div>
-          )}
-
-          {submitError && <SubmitErrorBlock error={submitError} />}
-        </div>
-
-        <footer className="px-6 py-4 bg-surface-alt border-t border-rule flex justify-end items-center gap-3 flex-none">
-          <Button variant="ghost" onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            onClick={submit}
-            loading={submitting}
-            disabled={
-              listMode
-                ? !listJob || uploading
-                : isReviews
-                  ? maxRating < minRating || (scraper === "trustpilot" ? !rvCategory.trim() : !rvCity.trim())
-                  : isSource
-                    ? false
-                    : !niche || (autopilotOn && !city.trim())
-            }
-          >
-            {!submitting && <Rocket strokeWidth={2.5} />}
-            {submitting ? "Starting…" : autopilotOn ? "Find leads and plan" : "Find leads"}
-          </Button>
-        </footer>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }
@@ -1398,11 +1625,13 @@ function SubmitErrorBlock({ error }: { error: string }) {
 function CostChip({ estimate, loading }: { estimate: Estimate | null; loading: boolean }) {
   if (!estimate && !loading) return null;
   return (
-    <div className="bg-surface-alt rounded-xl p-4 border border-rule">
+    <div className="bg-surface-alt rounded-xl px-4 py-3 border border-rule">
       <div className="flex justify-between items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-body-sm font-semibold text-ink">Estimated cost</p>
           {estimate && (
+            <details className="mt-1 group">
+              <summary className="cursor-pointer text-[11px] font-semibold text-action">Show what it&apos;s made of</summary>
             <div className="mt-2 space-y-3">
               <CostGroupBlock
                 title="Scraping"
@@ -1420,6 +1649,7 @@ function CostChip({ estimate, loading }: { estimate: Estimate | null; loading: b
                 </p>
               )}
             </div>
+            </details>
           )}
         </div>
         <div className="flex flex-col items-end shrink-0">

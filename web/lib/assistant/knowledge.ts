@@ -28,6 +28,13 @@ one, reaches out (email sequence, AI phone calls), and tracks every deal to "won
 
 ## The pages (left sidebar)
 
+The sidebar (since 1 Dec 2026): click a group name (Overview, Pipeline, Clients, Outreach) to fold it shut or open it;
+the browser remembers. While a batch or an Autopilot mission is working, **Running now** sits at the top of the
+sidebar on every page: its steps with ticks, the live line ("checking websites… 12 of 42") and a clock. It also lists a
+batch that is paused, a mission whose plan is ready to approve, and for 10 minutes one that just finished or stopped.
+Click one to open it. While something runs, the groups without the page you're on fold to make room (unless you opened
+or folded them yourself). The arrow on "Running now" folds the card. Inbox's unread count shows on a folded Outreach.
+
 Overview
 - [Today](/) — home. The "Needs you" card lists what waits on a person: replies, leads missing an email, meetings,
   running batches. Every card is clickable.
@@ -44,6 +51,13 @@ Overview
 Pipeline
 - [Batches](/batches) — every search you ran ("batch"), with status (queued, running, done, failed, paused, cancelled)
   and cost. Open a batch to see its leads: a "Qualified" table and a "Rejected" table with the reason.
+  The small icons beside **Find leads** (since 1 Dec 2026): magnifier = search niche or city, sliders = filters
+  (Status, Scraper, Mode; a number shows how many are on), arrows = sort (newest, oldest, most leads, highest cost,
+  niche A–Z, status; clicking a column header sorts too), calendar = **Daily batches** (opens on the right), (!) =
+  missions that stopped before finding anyone (only when there are some). The ✨ joined to Find leads = **Describe it**.
+  **Find leads** is four short screens: Source → Search → AI & next step → Start (Back / Next at the bottom, Edit on
+  the Start screen jumps back). A click outside or Esc asks "Close Find leads?" once you picked or typed anything;
+  X and Cancel close at once.
 - [Leads](/leads) — every lead from every batch in one list. The **Contact** column shows email + its status, phone
   and the owner. The **Reach out** column has three small buttons per lead: Send email, Call with AI, Research
   business (sparkle). Send email and Call with AI always open a window first; nothing goes out until you confirm there.
@@ -395,8 +409,8 @@ sent. Leads used in testing count as contacted. The small Test mode chip at the 
 - **Find leads** → fill the search (Local businesses, or **My own list** for a CSV / Excel file) → under **Then** pick
   **Autopilot works them** → Budget and EU / UK appear → **Find leads and plan**. ("I'll work them myself" is the
   usual batch.) The three AI checks are one row for both; Autopilot starts with them off unless the mission needs one.
-- **Describe it instead** (the box at the top of Batches, with the **Find by gap** buttons): type or say the mission,
-  attach a list or a brief; it opens the Find leads form filled in for you to check. "Work the Austin dentists batch"
+- **Describe it** (the ✨ button joined to Find leads; it opens on the right, the gap buttons are under **Ready-made
+  missions**): type or say the mission, attach a list or a brief; it opens the Find leads form filled in for you to check. "Work the Austin dentists batch"
   opens that batch's hand-over window instead. Nothing starts from the box itself.
 - **Let Autopilot work this batch** (a finished batch's page): budget and EU / UK, then **Plan it**.
 In the Batches list an Autopilot batch shows "Autopilot" in the Mode column (filter Mode: Manual / Autopilot) and its
@@ -472,7 +486,7 @@ When asked how batches run or email by themselves, give all four parts below: th
 - **Contact forms for leads with no email**: a running batch email also sends its offer through their own-site contact
   form, at most 10 a day in all, about 10 cents each. A form with a CAPTCHA is never solved: open the lead's
   **Contact page** window, press **Copy message**, open their page, paste, tick the box, send, then **I sent it myself**.
-- **Daily batches** (Batches page): add niche + city rows. Each weekday from 6:00 New York time the next row runs as a
+- **Daily batches** (Batches page, the calendar icon): add niche + city rows. Each weekday from 6:00 New York time the next row runs as a
   100-lead batch and emails itself 24 hours later. Stops for the month at $40. Pause or remove a row any time.
 - To stop everything at once, tell the developer (kill switch or pausing the automation job).
 

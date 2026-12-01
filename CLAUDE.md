@@ -160,6 +160,17 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    token SITE_BEACON_SECRET). Leads with a website check under 90 days get <slug>.pages.dev/compare (their site beside
    ours + measured problems only; website_review.compare_url), linked by the redesign follow-up. Existing samples:
    scripts/republish-samples.ts or MODE=republish-samples (copy the live site + redeploy, no Gemini).
+   MINIMAL BATCHES + FIND LEADS SCREENS (1 Dec 2026, operator: "too many text… I want a minimal design"): Batches =
+   title, count, icons beside Find leads (components/batches/BatchesToolbar.tsx: search, filters, sort, Daily batches
+   + stopped missions in a right-hand SidePanel), the table. "Describe it" = the ✨ joined to Find leads (side panel,
+   gap buttons under "Ready-made missions"). Find leads (NewBatchModal) = four screens, Source → Search → AI & next
+   step → Start (lib/find-leads/steps.ts, pure), sliding animations (globals.css fl-*, `backwards` fill only); a click
+   outside / Esc asks "Close Find leads?" once anything was picked, typed or read (wouldLoseWork); X / Cancel close.
+   RUNNING NOW SIDEBAR (1 Dec 2026, workflow watch_running_work.md): the sidebar's groups fold (remembered per browser);
+   on every page "Running now" (components/running/RunningPanel.tsx) lists batches / Autopilot missions at work (steps,
+   live line, clock), paused (≤1 day), plan ready, or finished in the last 10 min; while something works the groups
+   without the current page fold unless set by hand; tour = all open. GET /api/running (read only) →
+   lib/running/running{,-load}.ts (pure rules: runningItems, foldedGroups); 4 s / 20 s polls, pokeRunning on start.
    ONE FIND-LEADS PLACE (1 Dec 2026, spec docs/superpowers/specs/2026-12-01-batches-autopilot-merge-design.md): Autopilot
    left the sidebar and lives in Batches. Find leads (NewBatchModal) = three AI checks in one row (manual all ticked,
    Autopilot none unless the gap needs the website check), source "My own list" (draft list mission), and "Then: I'll

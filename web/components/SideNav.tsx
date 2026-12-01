@@ -3,22 +3,53 @@
 /**
  * SideNav.tsx — fixed 224px left rail.
  *
- * Inputs:  NAV_GROUPS (from lib/nav) + current route (usePathname)
- * Outputs: white sidebar, 1px right rule. Nav is split into labelled GROUPS
- *          (Overview / Pipeline / Outreach). Active item: black left-edge bar +
- *          surface-alt fill + black text. A Resources row + a user/workspace
- *          block pin to the bottom.
+ * Inputs:  NAV_GROUPS (from lib/nav) + current route (usePathname); what's running (useRunning → GET /api/running);
+ *          the groups folded by hand (this browser's localStorage); the guided tour's state
+ * Outputs: white sidebar, 1px right rule. On top, "Running now" (components/running/RunningPanel) while a batch /
+ *          Autopilot mission works, waits for you or just finished. Nav is split into labelled GROUPS (Overview /
+ *          Pipeline / Clients / Outreach) that fold open and shut (1 Dec 2026); while something runs, the groups
+ *          without the page you're on fold to make room, unless you set them yourself (lib/running/running.ts
+ *          foldedGroups). Active item: black left-edge bar + surface-alt fill + black text. A Resources row + a
+ *          user/workspace block pin to the bottom.
  * Used by: (dashboard)/layout.tsx
  *
  * High-contrast monochrome: the only "accent" is ink (black) on the active item.
  */
 
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Settings, HelpCircle, BookOpen, Code2, Compass } from "lucide-react";
+import { Settings, HelpCircle, BookOpen, Code2, Compass, ChevronDown } from "lucide-react";
 import { NAV_GROUPS } from "@/lib/nav";
-import { startTour } from "@/components/onboarding/tour-store";
+import { foldedGroups } from "@/lib/running/running";
+import { startTour, subscribe as subscribeTour, getState as getTourState } from "@/components/onboarding/tour-store";
 import { InboxUnreadBadge } from "@/components/inbox/InboxUnreadBadge";
+import { RunningPanel } from "@/components/running/RunningPanel";
+import { useRunning } from "@/components/running/useRunning";
+
+// This browser's choices (folded groups, the Running now card folded). Storage can be missing or blocked: then
+// nothing is remembered and the sidebar still works.
+const FOLD_KEY = "nav:folded";
+const RUNNING_FOLD_KEY = "nav:running-folded";
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* not remembered: fine */
+  }
+}
+
+const GROUP_HREFS = NAV_GROUPS.map((g) => ({ label: g.label, hrefs: g.items.map((i) => i.href) }));
 
 // Nav hrefs the guided tour spotlights, mapped to their data-tour key.
 const TOUR_TARGETS: Record<string, string> = {
@@ -47,13 +78,60 @@ export function SideNav() {
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname?.startsWith(href);
 
+  const { items: running } = useRunning();
+  const touring = useSyncExternalStore(subscribeTour, getTourState, getTourState).active;
+  // Read after the first paint (never on the server), so the page and the browser start the same.
+  const [saved, setSaved] = useState<Record<string, boolean>>({});
+  const [runningFolded, setRunningFolded] = useState(false);
+  useEffect(() => {
+    setSaved(readJson<Record<string, boolean>>(FOLD_KEY, {}));
+    setRunningFolded(readJson<boolean>(RUNNING_FOLD_KEY, false));
+  }, []);
+
+  const busy = running.some((i) => i.state === "working" || i.state === "paused" || i.state === "ready");
+  const folded = foldedGroups(GROUP_HREFS, pathname, saved, { running: busy, touring });
+
+  const toggle = useCallback(
+    (label: string, nowFolded: boolean) => {
+      setSaved((prev) => {
+        const next = { ...prev, [label]: !nowFolded };
+        writeJson(FOLD_KEY, next);
+        return next;
+      });
+    },
+    [],
+  );
+  const foldRunning = useCallback((f: boolean) => {
+    setRunningFolded(f);
+    writeJson(RUNNING_FOLD_KEY, f);
+  }, []);
+
   return (
     <aside className="fixed left-0 top-14 bottom-0 w-56 bg-surface border-r border-rule hidden md:flex flex-col">
       <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
-        {NAV_GROUPS.map((group) => (
+        <RunningPanel items={running} folded={runningFolded} onFold={foldRunning} />
+        {NAV_GROUPS.map((group) => {
+          const shut = folded[group.label];
+          const listId = `nav-group-${group.label.toLowerCase()}`;
+          return (
           <div key={group.label}>
-            <p className="eyebrow px-3 mb-2 text-ink-subtle">{group.label}</p>
-            <div className="space-y-0.5">
+            <button
+              type="button"
+              onClick={() => toggle(group.label, shut)}
+              aria-expanded={!shut}
+              aria-controls={listId}
+              className="flex w-full items-center gap-1.5 rounded px-3 mb-2 text-left text-ink-subtle hover:text-ink"
+            >
+              <span className="eyebrow flex-1 text-inherit">{group.label}</span>
+              {shut && group.items.some((i) => i.href === "/inbox") && <InboxUnreadBadge />}
+              <ChevronDown
+                className={`h-3.5 w-3.5 flex-none transition-transform ${shut ? "-rotate-90" : ""}`}
+                strokeWidth={2}
+                aria-hidden
+              />
+            </button>
+            {!shut && (
+            <div id={listId} className="space-y-0.5">
               {group.items.map(({ href, label, icon: Icon }) => {
                 const active = isActive(href);
                 return (
@@ -85,8 +163,10 @@ export function SideNav() {
                 );
               })}
             </div>
+            )}
           </div>
-        ))}
+          );
+        })}
       </nav>
 
       {/* Resources — in-app guides + external links */}

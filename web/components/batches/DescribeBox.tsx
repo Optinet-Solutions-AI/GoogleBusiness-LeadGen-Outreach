@@ -9,7 +9,7 @@
  *          the server reads the words (about 0.1¢) and keeps a draft mission (briefs read, list rows held there)
  * Outputs: the Find leads form (NewBatchModal) with `prefill`; "work the X batch" → that batch's hand-over window;
  *          a plain reply when the words aren't a search
- * Used by: app/(dashboard)/batches/page.tsx
+ * Used by: components/NewBatchButton.tsx (the "Describe it" side panel, `bare`)
  *
  * Dumb: what the words mean is decided on the server (lib/brain/command.ts) and in lib/brain/merge.ts prefillFromAsk.
  */
@@ -36,7 +36,8 @@ type Created =
 
 const NICHES = NICHE_OPTIONS.map((n) => n.value);
 
-export function DescribeBox() {
+/** `bare`: inside the "Describe it" side panel (1 Dec 2026): no card or heading, the gap buttons folded away. */
+export function DescribeBox({ bare = false }: { bare?: boolean } = {}) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [gap, setGap] = useState<GapKey | null>(null);
@@ -98,13 +99,9 @@ export function DescribeBox() {
 
   const gapOn = GAPS.find((g) => g.key === gap) ?? null;
 
-  return (
-    <section className="mb-5 space-y-2.5 rounded-lg border border-rule bg-surface p-4" aria-labelledby="describe-it">
-      <h2 id="describe-it" className="text-[14px] font-semibold text-ink">
-        Describe it instead
-      </h2>
+  const gapButtons = (
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Find by gap">
-        <span className="text-[12px] font-semibold text-ink-muted">Find by gap:</span>
+        {!bare && <span className="text-[12px] font-semibold text-ink-muted">Find by gap:</span>}
         {GAPS.map((g) => {
           const on = gap === g.key;
           return (
@@ -129,6 +126,27 @@ export function DescribeBox() {
           );
         })}
       </div>
+  );
+
+  return (
+    <section
+      className={bare ? "space-y-3" : "mb-5 space-y-2.5 rounded-lg border border-rule bg-surface p-4"}
+      aria-labelledby={bare ? undefined : "describe-it"}
+    >
+      {!bare && (
+        <h2 id="describe-it" className="text-[14px] font-semibold text-ink">
+          Describe it instead
+        </h2>
+      )}
+      {bare && <p className="text-[12.5px] text-ink-muted">Say what you want in your own words. The Find leads form opens filled in; nothing starts until you press its button.</p>}
+      {bare ? (
+        <details className="rounded-lg border border-rule px-3 py-2" open={!!gap}>
+          <summary className="cursor-pointer text-[12px] font-semibold text-ink-muted">Ready-made missions</summary>
+          <div className="mt-2">{gapButtons}</div>
+        </details>
+      ) : (
+        gapButtons
+      )}
       {gapOn && (
         <p className="flex items-start gap-2 rounded-lg border border-action/20 bg-action/5 px-3 py-2 text-[12px] text-ink">
           <span className="min-w-0 flex-1">

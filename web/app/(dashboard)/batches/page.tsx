@@ -5,21 +5,18 @@
  * directly from Supabase and renders a dense, scannable table. Filters
  * (?status=, ?scraper=), search (?q= on niche/city), sort (?sort=&dir=, keys
  * whitelisted in BATCH_SORTS) and paging (?page=&per=) all run server-side.
- * "+ New batch" lives in the header.
+ * "Find leads" (+ the ✨ "Describe it" panel) lives in the header. Minimal since 1 Dec 2026 (operator: "too many text,
+ * buttons"): search, filters, sort, Daily batches and stopped missions sit behind icons (BatchesToolbar).
  */
 
 import { getDb } from "@/lib/db";
 import { NewBatchButton } from "@/components/NewBatchButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LiveBatchListRefresh } from "@/components/LiveBatchListRefresh";
-import { FilterBar } from "@/components/ui/FilterBar";
-import { FilterSelect } from "@/components/ui/FilterSelect";
-import { SearchInput } from "@/components/ui/SearchInput";
 import { parseTableParams, type SortState } from "@/lib/table";
 import { BatchesTable, type BatchRow } from "@/components/BatchesTable";
 import { reapStuckBatches } from "@/lib/pipeline/reap-stuck";
-import { DailyBatches } from "@/components/batches/DailyBatches";
-import { DescribeBox } from "@/components/batches/DescribeBox";
+import { BatchesToolbar } from "@/components/batches/BatchesToolbar";
 import { missionsForBatches, strandedMissions } from "@/lib/brain/batch-missions";
 import { missionStage, STOPPED_NOTE } from "@/lib/brain/merge";
 
@@ -192,7 +189,6 @@ export default async function BatchesPage({ searchParams }: PageProps) {
   return (
     <>
       <PageHeader
-        eyebrow="Pipeline operations"
         title="Batches"
         subtitle={
           <>
@@ -209,49 +205,48 @@ export default async function BatchesPage({ searchParams }: PageProps) {
             )}
           </>
         }
-        actions={<NewBatchButton />}
+        actions={
+          <div className="flex items-center gap-3">
+            {/* Minimal (1 Dec 2026, operator): search / filter / sort, Daily batches and stopped missions sit behind icons;
+                "Describe it" is the ✨ beside Find leads. */}
+            <BatchesToolbar
+              current={{
+                status: filter === "all" ? undefined : filter,
+                scraper: scraper || undefined,
+                mode: mode === "all" ? undefined : mode,
+                q,
+                sort: table.sort?.key,
+                dir: table.sort?.dir,
+                per: searchParams.per ? String(table.per) : undefined,
+              }}
+              status={filter === "all" ? "" : filter}
+              scraper={scraper}
+              mode={mode === "all" ? "" : mode}
+              q={q ?? ""}
+              sortKey={table.sort?.key ?? null}
+              sortDir={table.sort?.dir ?? null}
+              statusOptions={BATCH_STATUS_OPTIONS}
+              scraperOptions={BATCH_SCRAPER_OPTIONS}
+              modeOptions={BATCH_MODE_OPTIONS}
+              stopped={stranded.map((m) => ({
+                id: m.id,
+                command: m.command,
+                stage: missionStage(m.status).label,
+                date: new Date(m.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+                notice: m.notice,
+              }))}
+            />
+            <NewBatchButton />
+          </div>
+        }
       />
 
       {searchParams.note === "stopped" && (
         <p className="mb-4 rounded-lg border border-rule bg-surface-alt px-4 py-2.5 text-[13px] text-ink">{STOPPED_NOTE}</p>
       )}
 
-      <DescribeBox />
 
-      <DailyBatches />
-
-      <BatchFilters
-        status={filter}
-        scraper={scraper}
-        mode={mode}
-        q={q}
-        sort={table.sort}
-        per={searchParams.per ? table.per : undefined}
-      />
-
-      <p className="mb-2 text-[11px] text-ink-subtle">
-        Click a column header to sort · drag it to reorder · the header stays put as you scroll.
-      </p>
       <BatchesTable rows={rows} sort={table.sort} page={table.page} per={table.per} total={total} />
-
-      {stranded.length > 0 && (
-        <details className="mt-6 rounded-lg border border-rule bg-surface px-4 py-3">
-          <summary className="cursor-pointer text-[13px] font-semibold text-ink">
-            Missions that stopped before finding anyone ({stranded.length})
-          </summary>
-          <ul className="mt-3 divide-y divide-rule">
-            {stranded.map((m) => (
-              <li key={m.id} className="py-2 text-[12px]">
-                <span className="font-semibold text-ink">{m.command}</span>{" "}
-                <span className="text-ink-muted">
-                  · {missionStage(m.status).label} · {new Date(m.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                </span>
-                {m.notice && <span className="block text-ink-muted">{m.notice}</span>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </>
   );
 }
@@ -276,59 +271,3 @@ const BATCH_SCRAPER_OPTIONS = [
   { value: "google_places", label: "Google Places" },
   { value: "outscraper", label: "Outscraper" },
 ];
-
-function BatchFilters({
-  status,
-  scraper,
-  mode,
-  q,
-  sort,
-  per,
-}: {
-  status: StatusFilter;
-  scraper: ScraperFilter;
-  mode: ModeFilter;
-  q: string | undefined;
-  sort: SortState | null;
-  per: number | undefined;
-}) {
-  // Filters keep the sort + page size but drop ?page, so a new filter starts on page 1.
-  const current: Record<string, string | undefined> = {
-    status: status === "all" ? undefined : status,
-    scraper: scraper || undefined,
-    mode: mode === "all" ? undefined : mode,
-    q,
-    sort: sort?.key,
-    dir: sort?.dir,
-    per: per ? String(per) : undefined,
-  };
-  return (
-    <FilterBar>
-      <FilterSelect
-        label="Status"
-        param="status"
-        value={status === "all" ? "" : status}
-        options={BATCH_STATUS_OPTIONS}
-        basePath="/batches"
-        current={current}
-      />
-      <FilterSelect
-        label="Scraper"
-        param="scraper"
-        value={scraper}
-        options={BATCH_SCRAPER_OPTIONS}
-        basePath="/batches"
-        current={current}
-      />
-      <FilterSelect
-        label="Mode"
-        param="mode"
-        value={mode === "all" ? "" : mode}
-        options={BATCH_MODE_OPTIONS}
-        basePath="/batches"
-        current={current}
-      />
-      <SearchInput value={q ?? ""} basePath="/batches" current={current} placeholder="Search niche or city…" />
-    </FilterBar>
-  );
-}

@@ -418,3 +418,36 @@
   .ap-row { animation: ap-rise 0.25s ease-out both; }
   .ap-bar { transition: width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
 }
+
+/* Find leads form (1 Dec 2026): four screens that slide in the direction you move, their parts arriving one after
+   another; the window rises in; a click outside nudges it and asks before throwing away what you typed. */
+@keyframes fl-next {
+  from { opacity: 0; transform: translateX(28px); }
+}
+@keyframes fl-back {
+  from { opacity: 0; transform: translateX(-28px); }
+}
+@keyframes fl-window {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+}
+@keyframes fl-nudge {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+/* "backwards", never "both": a finished animation must leave no transform behind, or each row would stay a stacking
+   layer and paint over the city dropdown below it. */
+@media (prefers-reduced-motion: no-preference) {
+  .fl-window { animation: fl-window 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .fl-nudge { animation: fl-nudge 0.38s ease-in-out; }
+  .fl-next { animation: fl-next 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .fl-back { animation: fl-back 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .fl-next > *, .fl-back > * { animation: ap-rise 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+  .fl-next > :nth-child(2), .fl-back > :nth-child(2) { animation-delay: 0.04s; }
+  .fl-next > :nth-child(3), .fl-back > :nth-child(3) { animation-delay: 0.08s; }
+  .fl-next > :nth-child(4), .fl-back > :nth-child(4) { animation-delay: 0.12s; }
+  .fl-next > :nth-child(n + 5), .fl-back > :nth-child(n + 5) { animation-delay: 0.16s; }
+  .fl-steps-bar { transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+}

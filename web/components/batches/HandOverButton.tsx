@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Brain, X } from "lucide-react";
 import { fetchJson } from "@/lib/fetch-json";
+import { pokeRunning } from "@/components/running/useRunning";
 import { costShort, minBudget, NO_CHECKS, setupEstimate, type SetupPrices } from "@/lib/brain/setup";
 import { AutopilotFields } from "./AutopilotFields";
 
@@ -45,6 +46,7 @@ export function HandOverButton({ batchId, leads, refusal, openOnLoad }: { batchI
     setBusy(false);
     if (!r.success) return void setError(r.error);
     setOpen(false);
+    pokeRunning();
     router.replace(`/batches/${batchId}?tab=autopilot`);
     router.refresh();
   }

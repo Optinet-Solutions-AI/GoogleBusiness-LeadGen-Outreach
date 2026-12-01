@@ -5,7 +5,7 @@
  *
  * Inputs:  GET /api/batch-schedules (rows, this month's spend, cap, cost per batch, the next row)
  * Outputs: POST /api/batch-schedules { niche, city, country_code } · PATCH /:id { active } · DELETE /:id
- * Used by: app/(dashboard)/batches/page.tsx
+ * Used by: components/batches/BatchesToolbar.tsx (its side panel, `bare`)
  *
  * Dumb client: the schedule rules live in lib/automation/rules.ts; runs happen on the automation tick (Cloud Run).
  */
@@ -21,9 +21,11 @@ type Overview = { rows: Row[]; missing: boolean; spent: number; cap: number; per
 
 const INPUT = "h-8 px-2 text-[13px] border border-rule-strong rounded-md focus:ring-2 focus:ring-action/20 focus:border-action outline-none bg-white";
 
-export function DailyBatches() {
+/** `bare`: the list only, always open (the Batches side panel, 1 Dec 2026); without it, the old folding card. */
+export function DailyBatches({ bare = false }: { bare?: boolean } = {}) {
   const [data, setData] = useState<Overview | null>(null);
-  const [open, setOpen] = useState(false);
+  const [folded, setOpen] = useState(false);
+  const open = bare || folded;
   const [form, setForm] = useState({ niche: "", city: "", country_code: "us" });
   const [busy, setBusy] = useState(false);
 
@@ -57,7 +59,12 @@ export function DailyBatches() {
 
   const active = data?.rows.filter((r) => r.active).length ?? 0;
   return (
-    <section className="mb-4 rounded-lg border border-rule bg-surface">
+    <section className={bare ? "" : "mb-4 rounded-lg border border-rule bg-surface"}>
+      {bare ? (
+        <p className="mb-3 text-[12px] text-ink-muted">
+          {data?.missing ? "Needs database update 068." : data ? `${active} active · $${data.spent.toFixed(2)} of $${data.cap} this month` : "Loading…"}
+        </p>
+      ) : (
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
         <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
           <CalendarClock className="h-4 w-4 text-ink-muted" /> Daily batches
@@ -71,8 +78,9 @@ export function DailyBatches() {
         </span>
         <span className="text-[12px] text-action">{open ? "Hide" : "Show"}</span>
       </button>
+      )}
       {open && data && (
-        <div className="border-t border-rule px-4 py-3 space-y-3 text-[13px]">
+        <div className={bare ? "space-y-3 text-[13px]" : "border-t border-rule px-4 py-3 space-y-3 text-[13px]"}>
           {data.missing ? (
             <p className="text-ink">Run <span className="font-mono">db/migrations/068_automation.sql</span> in Supabase, then reload.</p>
           ) : (

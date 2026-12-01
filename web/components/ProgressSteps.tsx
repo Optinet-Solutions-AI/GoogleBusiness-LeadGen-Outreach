@@ -5,7 +5,8 @@
  * Inputs:  a Progress record (lib/progress.ts) saved by the worker; optional `since` (when the work started) to show a
  *          running clock beside the current step (30 Nov 2026: the search must never look stuck)
  * Outputs: the steps (done ✓, running spinner, waiting) and, under the running step, the live line with a bar
- * Used by: components/BatchProgressPoller.tsx (batch page), components/brain/JobView.tsx (Autopilot page)
+ * Used by: components/BatchProgressPoller.tsx (batch page), components/brain/JobView.tsx (Autopilot section),
+ *          components/running/RunningPanel.tsx (the sidebar, `compact`)
  *
  * Dumb.
  */
@@ -34,13 +35,24 @@ function Clock({ since }: { since?: string | null }) {
 }
 import type { Progress } from "@/lib/progress";
 
-export function ProgressSteps({ progress, since, clock = false }: { progress: Progress; since?: string | null; clock?: boolean }) {
+export function ProgressSteps({
+  progress,
+  since,
+  clock = false,
+  compact = false,
+}: {
+  progress: Progress;
+  since?: string | null;
+  clock?: boolean;
+  /** The sidebar's "Running now" panel: smaller type, the bar fills the panel's width. */
+  compact?: boolean;
+}) {
   const pct = progress.total ? Math.min(100, Math.round(((progress.done ?? 0) / progress.total) * 100)) : null;
   return (
-    <ol className="space-y-1.5" aria-live="polite">
+    <ol className={compact ? "space-y-1" : "space-y-1.5"} aria-live="polite">
       {progress.steps.map((s) => (
         <li key={s.key}>
-          <div className="flex items-center gap-2 text-[13px]">
+          <div className={`flex items-center gap-2 ${compact ? "text-[12px]" : "text-[13px]"}`}>
             {s.state === "done" ? (
               <Check className="h-4 w-4 flex-none text-positive" strokeWidth={2.5} aria-label="done" />
             ) : s.state === "running" && progress.paused ? (
@@ -55,12 +67,12 @@ export function ProgressSteps({ progress, since, clock = false }: { progress: Pr
           </div>
           {s.state === "running" && progress.line && (
             <div className="ml-6 mt-1 space-y-1">
-              <p className="font-mono text-[12px] text-ink-muted">
+              <p className={`font-mono text-ink-muted ${compact ? "break-words text-[11px]" : "text-[12px]"}`}>
                 › {progress.line}
                 {!progress.paused && <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-ink-subtle align-middle" aria-hidden />}
               </p>
               {pct !== null && (
-                <div className="h-1 w-48 overflow-hidden rounded bg-rule" aria-hidden>
+                <div className={`h-1 overflow-hidden rounded bg-rule ${compact ? "w-full" : "w-48"}`} aria-hidden>
                   <div className="ap-bar h-full bg-action" style={{ width: `${pct}%` }} />
                 </div>
               )}
