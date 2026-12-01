@@ -10,7 +10,7 @@
  * is replaced by the standard rule (the offer Send email would start on, every allowed channel). Workflow:
  * workflows/run_brain_job.md.
  */
-import type { ServiceKey } from "@/lib/email/service-templates";
+import { DEFAULT_FOLLOW_UPS, type ServiceKey } from "@/lib/email/service-templates";
 import { cleanAiChecks, type AiChecks } from "./setup";
 
 export type Channel = "email" | "form" | "call";
@@ -31,12 +31,15 @@ export interface JobSettings {
   aiChecks?: AiChecks;
 }
 
-/** The operator's defaults (26 Nov 2026): $20, every channel, 10 emails / 10 forms / 5 calls a day, no follow-ups, EU/UK out. */
+/**
+ * The operator's defaults (26 Nov 2026): $20, every channel, 10 emails / 10 forms / 5 calls a day, EU/UK out; two
+ * follow-ups since 1 Dec 2026 (DEFAULT_FOLLOW_UPS, was none).
+ */
 export const DEFAULT_SETTINGS: JobSettings = {
   budgetUsd: 20,
   channels: { email: true, form: true, call: true },
   perDay: { emails: 10, forms: 10, calls: 5 },
-  followUps: 0,
+  followUps: DEFAULT_FOLLOW_UPS,
   includeEu: false,
 };
 

@@ -9,8 +9,10 @@
  *
  * Pure (no server imports) so the window fills instantly. Plain text: the server turns blank lines into
  * paragraphs. Short, one question, no links except our own demo site, no words that trip spam filters, and
- * never a claim we haven't checked (we don't say their site is bad or that they rank low).
+ * never a claim we haven't checked (we don't say their site is bad or that they rank low). A first email may open with
+ * one fact we measured (`opening`, lib/email/opening-fact.ts).
  */
+import type { OpeningFact } from "@/lib/email/opening-fact";
 
 export type ServiceKey =
   | "website_build"
@@ -52,6 +54,12 @@ export function followUpSubject(own: string | null | undefined, firstSubject: st
 /** Most follow-ups in one plan (Send email, batch email, saved templates). */
 export const MAX_FOLLOW_UPS = 3;
 
+/**
+ * Follow-ups ticked by default in Send email, batch email and Autopilot (operator decision 1 Dec 2026, from the
+ * competitor review: most replies come after the first email; was 0). They stop on any reply, bounce or unsubscribe.
+ */
+export const DEFAULT_FOLLOW_UPS = 2;
+
 export function isServiceKey(v: unknown): v is ServiceKey {
   return typeof v === "string" && SERVICES.some((s) => s.key === v);
 }
@@ -75,6 +83,12 @@ export interface TemplateLead {
   senderName?: string | null;
   /** How the email opens (Meny, 25 Nov 2026): no name by default; or "Hey {business} team"; or the contact's first name. */
   greeting?: GreetingStyle;
+  /**
+   * The one measured fact the first email opens with (lib/email/opening-fact.ts, 1 Dec 2026). Used by New website
+   * (Google reviews), Website redesign (the first problem found) and AI booking (no online booking); ignored elsewhere.
+   * The follow-ups never repeat it.
+   */
+  opening?: OpeningFact | null;
 }
 
 export type GreetingStyle = "none" | "business" | "contact";
@@ -155,6 +169,9 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
   const hi = greeting(l);
   const bye = signOff(l);
   const demo = (l.demoUrl ?? "").trim();
+  const fact = l.opening ?? null;
+  const reviews = fact?.kind === "google_reviews" ? fact.text : null;
+  const siteFact = fact && fact.kind !== "google_reviews" ? fact.text : null;
 
   switch (key) {
     case "website_build":
@@ -162,7 +179,9 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
         subject: `A website for ${biz}`,
         body: join(
           hi,
-          `I came across ${biz} on Google${inCity(l)} and couldn't find a website for you. Most people look a business up online before they call, so a simple site can bring in work you're missing today.`,
+          reviews
+            ? `I came across ${biz} on Google${inCity(l)}: ${reviews}, but I couldn't find a website for you. Most people look a business up online before they call, so a simple site can bring in work you're missing today.`
+            : `I came across ${biz} on Google${inCity(l)} and couldn't find a website for you. Most people look a business up online before they call, so a simple site can bring in work you're missing today.`,
           demo
             ? `I went ahead and made a sample so you can see what it could look like:\n${demo}\n\nIt's on us, with nothing to sign.`
             : "I build clean, fast websites for local businesses, and I'm happy to make you a sample first, on us, so you can see it before deciding anything.",
@@ -198,7 +217,9 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
         subject: `Your website, ${biz}`,
         body: join(
           hi,
-          `I had a look at the ${biz} website. I think it could be working harder for you: most visitors arrive on a phone, and a faster, cleaner site usually turns more of them into calls.`,
+          siteFact
+            ? `I had a look at the ${biz} website and ${siteFact}. Most visitors arrive on a phone, and a faster, cleaner site usually turns more of them into calls.`
+            : `I had a look at the ${biz} website. I think it could be working harder for you: most visitors arrive on a phone, and a faster, cleaner site usually turns more of them into calls.`,
           demo
             ? `I made a sample of a refreshed version so you can compare:\n${demo}`
             : "I rebuild websites for local businesses so they look modern, load fast and make it easy to call or book. I'm happy to make you a sample of a refreshed version first, on us.",
@@ -262,7 +283,9 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
         subject: `Bookings for ${biz}`,
         body: join(
           hi,
-          `Right now, someone who wants to book with ${biz} probably has to call or message and wait for a reply. Some give up and book somewhere else.`,
+          fact?.kind === "no_booking"
+            ? `I had a look at the ${biz} website and ${fact.text}, so someone who wants to book probably has to call or message and wait for a reply. Some give up and book somewhere else.`
+            : `Right now, someone who wants to book with ${biz} probably has to call or message and wait for a reply. Some give up and book somewhere else.`,
           "We set up an AI booking assistant that answers customers on your website, Facebook or WhatsApp, answers their questions and puts the appointment straight into your calendar, any time of day.",
           `Would it help if I showed you how it would work for ${biz}?`,
           bye,

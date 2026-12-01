@@ -8,7 +8,7 @@
  *          app/api/batches/[id]/auto-email/route.ts (cancel)
  *
  * Only batches whose settings.auto_email is on (the New batch form's "Email this batch automatically", always for
- * scheduled batches). Starting uses the batch email defaults: 10 a day, follow-ups off, EU / UK out, Send email's
+ * scheduled batches). Starting uses the batch email defaults: 10 a day, two follow-ups (1 Dec 2026), EU / UK out, Send email's
  * ready-made email per offer, contact forms on. Missing columns (068 not applied) = nothing happens, logged.
  */
 import "@/lib/server-guard";
@@ -16,6 +16,7 @@ import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
 import { BatchEmailError, DEFAULT_DAILY_LIMIT, startBatchEmail } from "@/lib/campaigns/batch-email-plan";
 import { autoEmailDue, autoEmailStartAt } from "./rules";
+import { DEFAULT_FOLLOW_UPS } from "@/lib/email/service-templates";
 
 const log = getLogger("auto-email");
 
@@ -80,7 +81,7 @@ export async function startDueAutoEmails(now: number = Date.now()): Promise<{ st
     const { data: claimed } = await db.from("batches").update({ auto_email_state: "started" }).eq("id", b.id).eq("auto_email_state", "waiting").select("id");
     if (!claimed?.length) continue;
     try {
-      const r = await startBatchEmail(b.id, { includeEu: false, choices: {}, dailyLimit: DEFAULT_DAILY_LIMIT, followUps: 0, contactForms: true });
+      const r = await startBatchEmail(b.id, { includeEu: false, choices: {}, dailyLimit: DEFAULT_DAILY_LIMIT, followUps: DEFAULT_FOLLOW_UPS, contactForms: true });
       await db.from("batches").update({ auto_email_campaign_id: r.campaignId, auto_email_note: `Started: ${r.enrolled} leads, ${DEFAULT_DAILY_LIMIT} a day.` }).eq("id", b.id);
       started++;
       log.info({ batch_id: b.id, campaign_id: r.campaignId, enrolled: r.enrolled }, "auto_email.started");

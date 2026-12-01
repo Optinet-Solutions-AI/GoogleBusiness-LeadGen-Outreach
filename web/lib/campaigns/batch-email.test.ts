@@ -179,6 +179,25 @@ describe("emailFor: follow-up subjects (25 Nov 2026)", () => {
   });
 });
 
+describe("emailFor: the opening fact (1 Dec 2026)", () => {
+  const checkedAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  const checks = { https: true, mobile_meta: false, load_seconds: 2, copyright_year: 2026, has_booking: true };
+  it("a ready-made redesign email opens with what the website check measured", () => {
+    const l = { ...LEAD, website_review: { checked_at: checkedAt, checks } };
+    const e = emailFor("service:website_redesign", "website_redesign", l, { city: null, senderName: "Grace" }, []);
+    expect(e.body).toContain("I had a look at the Joe's Plumbing website and noticed the page doesn't adjust to a phone screen.");
+  });
+  it("a new-website email quotes the Google reviews", () => {
+    const l = { ...LEAD, rating: 4.7, review_count: 23 };
+    const e = emailFor("service:website_build", "website_build", l, { city: null, senderName: "Grace" }, []);
+    expect(e.body).toContain("23 reviews on Google (4.7★), but I couldn't find a website for you.");
+  });
+  it("a lead row without those columns gets the email as before", () => {
+    const e = emailFor("service:website_redesign", "website_redesign", LEAD, { city: null, senderName: "Grace" }, []);
+    expect(e.body).toContain("I think it could be working harder for you");
+  });
+});
+
 describe("an email edited on the Autopilot plan (30 Nov 2026)", () => {
   const filled = emailFor("service:ai_receptionist", "ai_receptionist", LEAD, { city: null, senderName: "Grace" }, []);
   it("no edit: the email as it was", () => {

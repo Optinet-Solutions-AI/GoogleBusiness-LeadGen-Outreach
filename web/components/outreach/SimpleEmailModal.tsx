@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
 import { cx } from "@/lib/cx";
-import { replySubject, FOLLOW_UP_GAP_DAYS } from "@/lib/email/service-templates";
+import { replySubject, FOLLOW_UP_GAP_DAYS, DEFAULT_FOLLOW_UPS } from "@/lib/email/service-templates";
 import { sendTargets, targetChoices, TARGET_LABEL, type SendTarget } from "@/lib/email/send-targets";
 import { useEmailCompose } from "./useEmailCompose";
 import { ComposeFields, INPUT, LABEL } from "./ComposeFields";
@@ -204,7 +204,7 @@ export function SimpleEmailModal({ leadId, onClose, onDone }: { leadId: string; 
                     type="checkbox"
                     className="mt-0.5"
                     checked={c.followCount > 0}
-                    onChange={(e) => c.setFollowCount(e.target.checked ? 1 : 0)}
+                    onChange={(e) => c.setFollowCount(e.target.checked ? DEFAULT_FOLLOW_UPS : 0)}
                     disabled={sending}
                     aria-label="Send follow-ups if they don't reply"
                   />

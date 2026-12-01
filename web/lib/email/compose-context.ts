@@ -4,7 +4,8 @@
  * Inputs:  lead id; the lead row, its batch's city, its signal details (trade show / closure), sequence state
  * Outputs: ComposeContext — who it goes to (+ the address's check status in words), the details the service
  *          templates fill in, the service that fits the lead, whether follow-ups are already running, and the
- *          running wording tests + past winners (lib/email/email-tests.ts)
+ *          running wording tests + past winners (lib/email/email-tests.ts), and the facts the first email may open
+ *          with (Google reviews, the website check: lib/email/opening-fact.ts)
  * Used by: app/api/leads/[id]/send-email/route.ts (GET) → components/outreach/SimpleEmailModal.tsx
  *
  * Read-only, no paid calls. Tolerates migrations 049 (signals) and 060 (seq_max_step) not being applied.
@@ -22,6 +23,7 @@ import { getRampedDailyCap } from "@/lib/services/email-sender";
 import { listTests, runningWithNext, winnersByOffer } from "@/lib/email/email-tests";
 import type { WindowTest } from "@/lib/email/wording-test";
 import { leadHost, ownContactUrl } from "@/lib/contact-form/rules";
+import { factsFromLead, type LeadFacts } from "@/lib/email/opening-fact";
 
 export interface ComposeContext {
   leadId: string;
@@ -56,6 +58,8 @@ export interface ComposeContext {
   /** Their contact page on their own site (else their website, where the worker finds the form); null = Send to
    *  "Contact page" / "Both" isn't offered (25 Nov 2026). */
   contactPage: string | null;
+  /** Google reviews + the website check's measurements: the ready-made first email's opening fact (1 Dec 2026). */
+  facts: LeadFacts;
 }
 
 type Row = {
@@ -78,6 +82,9 @@ type Row = {
   batch_id: string | null;
   website_url: string | null;
   contact_page_url: string | null;
+  rating: number | string | null;
+  review_count: number | null;
+  website_review: unknown;
 };
 
 export async function loadComposeContext(leadId: string): Promise<ComposeContext | null> {
@@ -86,7 +93,8 @@ export async function loadComposeContext(leadId: string): Promise<ComposeContext
     .from("leads")
     .select(
       "id,business_name,email,verification_status,phone,country_code,lifecycle_stage,call_status,contact_owner_name," +
-        "category,demo_url,call_segment,website_kind,has_website,needs_improvement,seq_status,batch_id,website_url,contact_page_url",
+        "category,demo_url,call_segment,website_kind,has_website,needs_improvement,seq_status,batch_id,website_url,contact_page_url," +
+        "rating,review_count,website_review",
     )
     .eq("id", leadId)
     .maybeSingle();
@@ -137,6 +145,7 @@ export async function loadComposeContext(leadId: string): Promise<ComposeContext
     wordingTests: running.map((t) => ({ id: t.id, serviceKey: t.service_key, next: t.next, aKey: t.a_key, bKey: t.b_key })),
     winners: winnersByOffer(finished),
     contactPage: ownContactUrl(lead) ?? (leadHost(lead) ? lead.website_url ?? lead.contact_page_url : null),
+    facts: factsFromLead(lead),
   };
 }
 

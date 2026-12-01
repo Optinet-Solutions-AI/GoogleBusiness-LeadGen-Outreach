@@ -18,7 +18,8 @@ import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
 import { spamCheck } from "@/lib/email/spam-check";
 import { textToHtml } from "@/lib/email/plain-text";
-import { greetingLine, isServiceKey, serviceEmail, swapGreeting, type GreetingStyle, type ServiceKey } from "@/lib/email/service-templates";
+import { DEFAULT_FOLLOW_UPS, greetingLine, isServiceKey, serviceEmail, swapGreeting, type GreetingStyle, type ServiceKey } from "@/lib/email/service-templates";
+import { openingFact, type LeadFacts, type OpeningFact } from "@/lib/email/opening-fact";
 import { leftoverTokens, renderTemplate, tokenize, usesToken, varsForLead } from "@/lib/email/template-render";
 import { startingEmail, type Variant, type WindowTest } from "@/lib/email/wording-test";
 
@@ -48,6 +49,8 @@ export interface ComposeContext {
   winners?: Record<string, string>;
   /** Their own-site contact page (or website): Send to "Contact page" / "Both" is offered when set (25 Nov 2026). */
   contactPage?: string | null;
+  /** Google reviews + the website check's measurements: the first email's opening fact (1 Dec 2026). */
+  facts?: LeadFacts;
 }
 /** paused = listed greyed out, can't be picked (GET /api/email-accounts?paused=1, 27 Nov 2026). */
 export type Mailbox = { email: string; from_name: string | null; paused?: boolean };
@@ -80,8 +83,14 @@ const templateTexts = (t: SavedTemplate) => [
 /** Offers whose email can carry the demo-site link. */
 const LINK_OFFERS = new Set<string>(["website_build", "website_redesign"]);
 
+/** The opening fact for this offer, when the lead has one (never for a saved template). */
+function factFor(offer: ServiceKey, c: ComposeContext): OpeningFact | null {
+  return c.facts ? openingFact(offer, c.facts) : null;
+}
+
 /**
- * @param showFollowUps whether follow-ups may be chosen at all. Either way they start OFF: the operator switches them on.
+ * @param showFollowUps whether follow-ups may be chosen at all. Where they are, two start ON (DEFAULT_FOLLOW_UPS,
+ *        operator decision 1 Dec 2026; was off); a saved template starts with as many as it has, up to two.
  */
 export function useEmailCompose(leadId: string, showFollowUps: boolean) {
   const [ctx, setCtx] = useState<ComposeContext | null>(null);
@@ -111,11 +120,15 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
   const [test, setTest] = useState<{ id: string; variant: Variant } | null>(null);
   // How the email opens (Meny, 25 Nov 2026): no name by default, or the business's team, or the contact's first name.
   const [greet, setGreet] = useState<GreetingStyle>("none");
+  // The ready-made email opens with one fact we measured (1 Dec 2026); the operator can leave it out.
+  const [useFact, setUseFact] = useState(true);
 
   const senderName = (mailboxes ?? []).find((m) => m.email === from)?.from_name ?? null;
+  const startCount = (n: number) => (showFollowUps ? (Math.min(DEFAULT_FOLLOW_UPS, n) as 0 | 1 | 2) : 0);
 
-  function fill(next: ServiceKey, c: ComposeContext, sender: string | null, link: boolean = includeLink) {
+  function fill(next: ServiceKey, c: ComposeContext, sender: string | null, link: boolean = includeLink, fact: boolean = useFact) {
     const t = serviceEmail(next, {
+      opening: fact ? factFor(next, c) : null,
       businessName: c.businessName,
       ownerName: c.ownerName,
       city: c.city,
@@ -135,8 +148,8 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
     setSubjectRaw(t.subject);
     setBodyRaw(t.body);
     setFollowUps(t.followUps.map((body) => ({ subject: "", body })));
-    // Follow-ups are always off until the operator switches them on (operator decision, 24 Nov 2026).
-    setFollowCount(0);
+    // Two follow-ups start ON (operator decision 1 Dec 2026; off since 24 Nov 2026 before that).
+    setFollowCount(startCount(t.followUps.length));
     setEdited(false);
   }
 
@@ -160,9 +173,9 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
       { subject: renderTemplate(t.follow_up_subject_2 ?? "", v), body: greetIt(renderTemplate(t.follow_up_2, v)) },
       { subject: renderTemplate(t.follow_up_subject_3 ?? "", v), body: greetIt(renderTemplate(t.follow_up_3 ?? "", v)) },
     ]);
-    // The template's follow-ups are ready in the boxes, but stay OFF until the operator switches them on
-    // (operator decision, 24 Nov 2026): never scheduled unseen or by default.
-    setFollowCount(0);
+    // The template's own follow-ups start ON, up to two (operator decision 1 Dec 2026), shown in the boxes; a template
+    // without follow-ups starts with none (an empty one would block Send).
+    setFollowCount(startCount([t.follow_up_1, t.follow_up_2, t.follow_up_3 ?? ""].filter((x) => x.trim()).length));
     setEdited(false);
   }
 
@@ -187,11 +200,11 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
     }
   }
 
-  /** Re-fill whatever is picked (built-in or saved) — after the mailbox or the link switch changes. */
-  function refill(c: ComposeContext, sender: string | null, link: boolean) {
+  /** Re-fill whatever is picked (built-in or saved) — after the mailbox, the link switch or the fact switch changes. */
+  function refill(c: ComposeContext, sender: string | null, link: boolean, fact: boolean = useFact) {
     const t = savedId ? saved.find((x) => x.id === savedId) : undefined;
     if (t) fillSaved(t, c, sender, link);
-    else fill(service, c, sender, link);
+    else fill(service, c, sender, link, fact);
   }
 
   /** AI rewrite (same offer, facts, links). `subjectOnly` = a fresh subject line, the text stays (Meny, 25 Nov 2026). */
@@ -325,6 +338,14 @@ ${preview.slice(0, 900)}`)) return;
     refill(ctx, senderName, next);
   }
 
+  /** Open with the measured fact, or leave it out (refills the ready-made email). */
+  function toggleFact(next: boolean) {
+    if (!ctx) return;
+    if (edited && !window.confirm(next ? "Put the fact back in? This refills the email." : "Leave the fact out? This refills the email.")) return;
+    setUseFact(next);
+    refill(ctx, senderName, includeLink, next);
+  }
+
   /** Switch the greeting: the first line of the email and each follow-up changes when it is the old greeting. */
   function pickGreeting(next: GreetingStyle) {
     if (!ctx || next === greet) return;
@@ -358,6 +379,8 @@ ${preview.slice(0, 900)}`)) return;
     : LINK_OFFERS.has(service);
   /** The offer this text was written for (saved template's offer, or the ready-made one). */
   const offerKey: string | null = savedTpl ? savedTpl.service_key : service === "custom" ? null : service;
+  /** The measured fact this ready-made email can open with (shown with its switch); null = none for this offer / lead. */
+  const opening: OpeningFact | null = !savedTpl && ctx ? factFor(service, ctx) : null;
 
   /** Which email this is, sent with the email for the Templates page's Results (the server adds the name). */
   const used = {
@@ -379,8 +402,8 @@ ${preview.slice(0, 900)}`)) return;
   return {
     ctx, loadError, mailboxes, from, senderName, service, savedId, saved, subject, body, followCount, followUps, test, used, greet, pickGreeting,
     chosenFollowUps, includeLink, regenerating, savingTpl, demoGap, error, setError, linkOffer, offerKey, spam, noMailbox,
-    leftovers, dirty, textReady,
-    setSubject, setBody, setFollowCount: chooseFollowUps, setFollowUp, pickService, pickMailbox, toggleLink, regenerate, saveAsTemplate, deleteSaved,
+    leftovers, dirty, textReady, opening, useFact,
+    setSubject, setBody, setFollowCount: chooseFollowUps, setFollowUp, pickService, pickMailbox, toggleLink, toggleFact, regenerate, saveAsTemplate, deleteSaved,
   };
 }
 

@@ -88,7 +88,9 @@ export interface BatchEmailPlan {
 const LEAD_COLS =
   "id,business_name,email,verification_status,qualified,lifecycle_stage,stage,seq_status,country_code,call_segment," +
   "website_kind,has_website,needs_improvement,signal_type,signal_meta,contact_owner_name,category,demo_url,ai_profile," +
-  "website_url,contact_page_url";
+  "website_url,contact_page_url," +
+  // The first email's opening fact (Google reviews + the website check, 1 Dec 2026).
+  "rating,review_count,website_review";
 
 type Mailbox = { email: string; from_name: string | null };
 

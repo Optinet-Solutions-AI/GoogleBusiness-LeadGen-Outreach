@@ -9,7 +9,7 @@
  *
  * Dumb client: who qualifies and which email each lead gets is decided in lib/campaigns/batch-email.ts. Nothing is
  * sent when it starts: the email scheduler sends at most the daily limit of first emails a day, Mon–Fri 9–17.
- * Defaults (operator decisions 24 Nov 2026): 10 a day, follow-ups off, EU / UK leads left out.
+ * Defaults (operator decisions 24 Nov 2026): 10 a day, EU / UK leads left out; two follow-ups since 1 Dec 2026.
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -18,6 +18,7 @@ import { TEST_CAP_TEXT } from "@/lib/test-mode-rules";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
+import { DEFAULT_FOLLOW_UPS } from "@/lib/email/service-templates";
 
 type Group = {
   offer: string;
@@ -65,7 +66,8 @@ function BatchEmailModal({ batchId, onClose }: { batchId: string; onClose: () =>
   const [includeEu, setIncludeEu] = useState(false);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [dailyLimit, setDailyLimit] = useState(10);
-  const [followUps, setFollowUps] = useState<0 | 1 | 2 | 3>(0);
+  // Two follow-ups ticked by default (operator decision 1 Dec 2026; was none).
+  const [followUps, setFollowUps] = useState<0 | 1 | 2 | 3>(DEFAULT_FOLLOW_UPS);
   // Off by default when started by hand (review fix): the automatic start turns it on.
   const [contactForms, setContactForms] = useState(false);
   const [starting, setStarting] = useState(false);

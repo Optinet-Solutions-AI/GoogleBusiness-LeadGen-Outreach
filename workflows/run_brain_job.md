@@ -85,7 +85,7 @@ those lists is replaced by the standard rule. Sending, timing, limits and money 
    - while it **judges**, Pause stops before the next lead (the ones judged are kept; Resume carries on and never pays
      twice for a judged lead); Cancel stops it.
 4. **Review the plan**: first **How to contact them** at the top: **channels** (email / contact form / AI call),
-   **how many a day** (default 10 emails, 10 forms, 5 calls) and **follow-up emails** (default none). Switching a channel
+   **how many a day** (default 10 emails, 10 forms, 5 calls) and **follow-up emails** (default 2 since 1 Dec 2026, was none). Switching a channel
    off unticks it on every lead; switching it back on restores the Brain's choice. Approve keeps only what's ticked.
    Then: untick leads or channels, change an offer, tick a skipped lead back in when it can be reached,
    view the emails. **Approve ticked** starts it. Nothing is sent before that; a call only goes out for a row whose ☎

@@ -238,6 +238,12 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
   name. It opens **"Hi there,"** (no name) by default; the **Greeting** choice switches it to **"Hey {business} team,"**
   or the contact's first name (when we know it). **New subject line** asks AI for a fresh subject only. Edit anything;
   it is sent exactly as written.
+- **Open with what we measured** (since 1 Dec 2026): for New website, Website redesign and AI booking, the ready-made
+  email's first line names one fact we checked ourselves: "52 reviews on Google (4.8★), but I couldn't find a
+  website", or the first problem the website check found (the page doesn't fit a phone, browsers say "Not secure",
+  it took about 7 seconds to load, the newest year on it is 2017, no online booking on the homepage). The window shows
+  the fact and when it was checked, with a switch to leave it out. Never the AI's opinion, never a check older than
+  90 days; without a fact the email is the usual one. Batch emails and Autopilot use the same text.
 - **Send to: Email / Contact page / Both** (in Send email, when the lead has a contact page or website): Contact page
   sends the same subject and message through their website's contact form (AI fills it with the mailbox's name and
   address and presses Send once, about 10 cents); Both sends the email and the form at the same time. A form with a
@@ -246,8 +252,8 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
 - **Test contact form:** [/test-form](/test-form) is a RateUp "Contact us" page with no CAPTCHA for testing; what it
   receives shows on [Test form: received](/test-form-received). Point a test lead's website at this app and its
   contact page at /test-form, never a real business.
-- **Follow-ups if they don't reply** (back since 24 Nov 2026): a switch in Send email, **off by default**, so Send
-  email sends one email unless you turn it on. On: pick 1, 2 or 3 (day 4, 8 and 12). Each has its **own subject**
+- **Follow-ups if they don't reply**: a switch in Send email, **on with 2 follow-ups by default** since 1 Dec 2026
+  (day 4 and 8; untick it to send just one email). Pick 1, 2 or 3 (day 4, 8 and 12). Each has its **own subject**
   (leave it empty to send it as a reply, "Re: <subject>", in the same thread) and text, pre-written (a saved
   template's own follow-ups fill in) and editable, from the same mailbox. **Save as template** keeps them too.
   They stop by themselves on a reply, a bounce or an unsubscribe. The lead page's follow-up card
@@ -327,8 +333,8 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
 - Open a finished batch (Batches → click it) → **Email this batch**. It shows how many leads will get an email, who
   is skipped and why (no email, emailed before, replied, unsubscribed, bad address, a head-office email, EU / UK),
   and for each offer the email that goes out with a sample. Pick a saved template per offer if you like.
-- Defaults: **10 first emails a day**, Monday to Friday 9:00–17:00 in the batch's country time, **follow-ups off**
-  (choose 1, 2 or 3 if you want them), **EU / UK leads left out** (only switch on if Meny said so).
+- Defaults: **10 first emails a day**, Monday to Friday 9:00–17:00 in the batch's country time, **2 follow-ups**
+  (day 4 and 8; choose none, 1 or 3 instead), **EU / UK leads left out** (only switch on if Meny said so).
 - **Start sending** sets it up; nothing goes out at that moment. Never-checked emails are checked right before their
   first email. A reply, bounce or unsubscribe stops the emails to that lead.
 - It shows on the Campaigns page as "Batch email · …": pause, resume or delete it there. Results on the Templates
@@ -418,7 +424,7 @@ When asked how batches run or email by themselves, give all four parts below: th
 [Batches](/batches) (100 leads each weekday, stops at $40 a month), and how to stop it.
 
 - **New batch → "Email this batch automatically"** (off by default; tick it to use it): 24 hours after the batch finishes its emails
-  start by themselves with the usual settings (10 a day, Mon–Fri 9–17, follow-ups off, EU / UK out). The batch page
+  start by themselves with the usual settings (10 a day, Mon–Fri 9–17, 2 follow-ups, EU / UK out). The batch page
   shows when, with **Cancel**.
 - **Contact forms for leads with no email**: a running batch email also sends its offer through their own-site contact
   form, at most 10 a day in all, about 10 cents each. A form with a CAPTCHA is never solved: open the lead's

@@ -54,7 +54,7 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    "SEND EMAIL" WINDOW (13 Nov 2026; Contact card, Next step banner, Leads-list row) = SimpleEmailModal → GET/POST
    /api/leads/:id/send-email → lib/email/{compose-context,send-simple}.ts. "What are you offering?" list (website,
    redesign, AI voice agent, AI booking, SEO, inventory, exhibition stand, write my own; lib/email/service-templates.ts,
-   pure) fills a ready-made email; optional 1–3 follow-ups (a switch, OFF by default since 24 Nov 2026; day 4/8/12,
+   pure) fills a ready-made email; 1–3 follow-ups (a switch, ON with 2 by default since 1 Dec 2026; day 4/8/12,
    each with its own subject, empty = "Re: subject", same mailbox; need the email-sequence-tick scheduler running) are handed to the
    sequence tick via seq_copy_overrides + seq_max_step (migration 060), any lead type, no screenshot/translation.
    First email sent now; same kill switch / suppression / verification gate; recorded in email_messages +
@@ -118,7 +118,13 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    'offers', daily_limit, follow_ups, include_eu, email_choice) + per lead a written plan (seq_copy_overrides + seq_max_step,
    the Send-email plan format; step 1 carries campaign_id, daily_limit, used). The tick sends step 1 too: checks a
    never-checked address first, holds a campaign's first emails over its daily limit (24 h), labels meta.email_used /
-   campaign_id. Defaults: 10 a day, Mon–Fri 9–17 batch country time, follow-ups off, EU/EEA/UK out, head-office emails out.
+   campaign_id. Defaults: 10 a day, Mon–Fri 9–17 batch country time, 2 follow-ups (1 Dec 2026), EU/EEA/UK out, head-office emails out.
+   OPENING FACT + FOLLOW-UPS ON (1 Dec 2026, from the competitor review in video_demo/): New website / Website redesign /
+   AI booking ready-made first emails open with one MEASURED fact (Google reviews ≥5, or the website check's first
+   problem: no phone layout, not https, >6 s load, newest year 3+ back, no booking on the homepage; never the AI's
+   opinion, never a check >90 days old; lib/email/opening-fact.ts, TemplateLead.opening). Send email shows it with a
+   switch; batch email / Autopilot / auto contact forms use it too (emailFor). DEFAULT_FOLLOW_UPS = 2 everywhere
+   (Send email, batch email, auto-email, Autopilot DEFAULT_SETTINGS).
    lib/campaigns/batch-email{,-plan}.ts, /api/batches/:id/email.
    LEAD SCORE (27 Nov 2026, migration 076, workflow score_leads.md): during scraping, after AI Lookup and the website
    check, OpenAI scores each lead AI Lookup ran on 0–100 (how likely to reply AND buy the offer we'd pitch; Hot 70+ /

@@ -162,3 +162,36 @@ describe("three follow-ups (Meny, 25 Nov 2026)", () => {
     expect(followUpSubject("  Quick idea for Joe's ", "A website for Joe's")).toBe("Quick idea for Joe's");
   });
 });
+
+describe("the opening fact (1 Dec 2026)", () => {
+  const at = "2026-11-28T10:00:00.000Z";
+  it("new website: the Google reviews go into the first sentence", () => {
+    const e = serviceEmail("website_build", { ...LEAD, opening: { kind: "google_reviews", text: "52 reviews on Google (4.8★)", label: "", checkedAt: null } });
+    expect(e.body).toContain("I came across Joe's Plumbing on Google in Austin: 52 reviews on Google (4.8★), but I couldn't find a website for you.");
+  });
+  it("redesign: the measured problem replaces the line that fits any business", () => {
+    const e = serviceEmail("website_redesign", { ...LEAD, opening: { kind: "slow", text: "it took about 7 seconds to load when I opened it", label: "", checkedAt: at } });
+    expect(e.body).toContain("I had a look at the Joe's Plumbing website and it took about 7 seconds to load when I opened it.");
+    expect(e.body).not.toContain("working harder");
+  });
+  it("AI booking: opens with the missing booking", () => {
+    const e = serviceEmail("ai_booking", { ...LEAD, opening: { kind: "no_booking", text: "couldn't see a way to book online on your homepage", label: "", checkedAt: at } });
+    expect(e.body).toContain("I had a look at the Joe's Plumbing website and couldn't see a way to book online on your homepage, so someone who wants to book");
+  });
+  it("without a fact every email is exactly as before", () => {
+    for (const { key } of SERVICES) expect(serviceEmail(key, { ...LEAD, opening: null }), key).toEqual(serviceEmail(key, LEAD));
+  });
+  it("a fact on an offer that doesn't use one changes nothing", () => {
+    const op = { kind: "no_booking" as const, text: "couldn't see a way to book online on your homepage", label: "", checkedAt: at };
+    expect(serviceEmail("seo", { ...LEAD, opening: op })).toEqual(serviceEmail("seo", LEAD));
+  });
+  it("the follow-ups never repeat the fact", () => {
+    const op = { kind: "slow" as const, text: "it took about 7 seconds to load when I opened it", label: "", checkedAt: at };
+    expect(serviceEmail("website_redesign", { ...LEAD, opening: op }).followUps).toEqual(serviceEmail("website_redesign", LEAD).followUps);
+  });
+  it("passes the spam check with a fact in", () => {
+    const op = { kind: "not_secure" as const, text: `noticed browsers mark it as "Not secure"`, label: "", checkedAt: at };
+    const e = serviceEmail("website_redesign", { ...LEAD, opening: op });
+    expect(spamCheck(e.subject, textToHtml(e.body)).level).toBe("low");
+  });
+});

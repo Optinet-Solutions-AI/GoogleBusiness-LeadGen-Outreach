@@ -111,7 +111,7 @@ describe("validateDecision", () => {
 
 describe("settings and money", () => {
   it("starts from the operator's defaults", () => {
-    expect(DEFAULT_SETTINGS).toEqual({ budgetUsd: 20, channels: { email: true, form: true, call: true }, perDay: { emails: 10, forms: 10, calls: 5 }, followUps: 0, includeEu: false });
+    expect(DEFAULT_SETTINGS).toEqual({ budgetUsd: 20, channels: { email: true, form: true, call: true }, perDay: { emails: 10, forms: 10, calls: 5 }, followUps: 2, includeEu: false });
     expect(cleanSettings(undefined)).toEqual(DEFAULT_SETTINGS);
   });
 

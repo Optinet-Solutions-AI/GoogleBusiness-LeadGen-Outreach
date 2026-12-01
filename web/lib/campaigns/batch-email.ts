@@ -11,7 +11,7 @@
  * not replied / closed, not already in a sequence; a never-checked email is checked right before its first send;
  * EU / EEA / UK leads left out unless switched on (project GDPR rule); Send email's ready-made email for the lead's
  * offer, or a saved template chosen per offer (a running wording test takes turns; the last test's winner otherwise);
- * 10 first emails a day; follow-ups OFF unless switched on. The plan is a Send-email-style plan (seq_max_step +
+ * 10 first emails a day; two follow-ups by default since 1 Dec 2026 (was off). The plan is a Send-email-style plan (seq_max_step +
  * seq_copy_overrides): the scheduler sends exactly this text, plain, no screenshot, no translation.
  */
 import { isNoCallCountry } from "@/lib/leads/contact-readiness";
@@ -21,6 +21,7 @@ import { leftoverTokens, renderTemplate, usesToken, varsForLead } from "@/lib/em
 import { armKey, nextVariant, type Variant } from "@/lib/email/wording-test";
 import type { EmailUsed } from "@/lib/email/email-results";
 import { isOwnEmail, type EmailReach } from "@/lib/leads/email-reach";
+import { factsFromLead, openingFact } from "@/lib/email/opening-fact";
 
 export interface BatchLead {
   id: string;
@@ -43,6 +44,10 @@ export interface BatchLead {
   demo_url: string | null;
   /** The last AI Lookup (who each email reaches), when there is one. */
   ai_profile?: EmailReach | null;
+  /** Google rating / review count and the AI website check: the first email's opening fact (opening-fact.ts). */
+  rating?: number | string | null;
+  review_count?: number | null;
+  website_review?: unknown;
 }
 
 export type BatchSkip =
@@ -208,7 +213,8 @@ export function emailFor(
       }
     }
   }
-  const e = serviceEmail(offer, d);
+  // The ready-made email opens with one fact we measured, when there is one (1 Dec 2026). Saved templates don't.
+  const e = serviceEmail(offer, { ...d, opening: openingFact(offer, factsFromLead(l)) });
   return {
     key: `service:${offer}`,
     label: SERVICES.find((s) => s.key === offer)?.label ?? offer,

@@ -830,7 +830,7 @@ export function NewBatchModal({ onClose }: { onClose: () => void }) {
             <span>
               <span className="font-semibold">Email this batch automatically</span>
               <span className="block text-[11px] text-ink-muted">
-                24 hours after the batch finishes its emails start by themselves: 10 a day, Mon–Fri 9–17, follow-ups off, EU / UK left out; leads
+                24 hours after the batch finishes its emails start by themselves: 10 a day, Mon–Fri 9–17, 2 follow-ups, EU / UK left out; leads
                 with no email get the contact form (10 a day in all). Cancel any time on the batch page.
               </span>
             </span>

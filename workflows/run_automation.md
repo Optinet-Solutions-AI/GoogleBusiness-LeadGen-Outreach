@@ -17,7 +17,7 @@ job `automation-tick`. Migration **068**. Operator decisions, 24 Nov 2026.
 
 1. **Auto-start batch emails.** A batch made with "Email this batch automatically" ticked (OFF by default in the New
    batch form while QA tests, operator decision 24 Nov 2026; always on for scheduled batches) starts its batch email **24 hours after it finishes**, with the batch
-   email defaults: 10 first emails a day, follow-ups off, EU / UK left out, head-office emails skipped, contact forms on.
+   email defaults: 10 first emails a day, 2 follow-ups (since 1 Dec 2026), EU / UK left out, head-office emails skipped, contact forms on.
    The batch page shows when it starts, with **Cancel**. If nothing can be emailed it says why ("skipped").
 2. **Automatic contact forms.** For a running batch email with contact forms on: the batch's leads with **no email**
    but a contact form on their own website get the same offer through the form. **At most 10 a day** (all batches

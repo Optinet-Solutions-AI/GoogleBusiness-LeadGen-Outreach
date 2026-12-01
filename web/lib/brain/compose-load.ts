@@ -21,7 +21,9 @@ import { getJob } from "./jobs";
 
 const LEAD_COLS =
   "id,business_name,email,verification_status,qualified,lifecycle_stage,stage,seq_status,country_code,call_segment," +
-  "website_kind,has_website,needs_improvement,signal_type,signal_meta,contact_owner_name,category,demo_url";
+  "website_kind,has_website,needs_improvement,signal_type,signal_meta,contact_owner_name,category,demo_url," +
+  // The first email's opening fact (Google reviews + the website check, 1 Dec 2026).
+  "rating,review_count,website_review";
 
 export async function loadComposeData(batchId: string | null, leadId: string): Promise<ComposeData> {
   const db = getDb();
