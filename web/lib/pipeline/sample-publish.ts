@@ -19,7 +19,7 @@ import { env } from "../config";
 import { getDb } from "../db";
 import { getLogger } from "../logger";
 import * as cloudflare from "../services/cloudflare-pages";
-import { barAllowed, injectSampleBar, pageKind, replyAddress, sampleBarSnippet, stripSampleBar, type BarConfig } from "../sample-site/bar";
+import { appAddressUsable, barAllowed, injectSampleBar, pageKind, replyAddress, sampleBarSnippet, stripSampleBar, type BarConfig } from "../sample-site/bar";
 import { COMPARE_FILE, COMPARE_PATH, compareInput, comparePageHtml, isOurComparePage } from "../sample-site/compare";
 import { beaconSecret } from "../sample-site/secret";
 import { sampleToken } from "../sample-site/token";
@@ -74,7 +74,10 @@ export async function prepareSampleDist(
   const comparePath = path.join(distDir, COMPARE_FILE);
   const theirsAlready = (await exists(comparePath)) && !isOurComparePage(await fs.readFile(comparePath, "utf-8"));
 
-  if (opts.bar === false || !barAllowed(lead)) {
+  // No public https address for the app (PUBLIC_BASE_URL unset on the worker): no bar, rather than one that calls localhost.
+  const reachable = appAddressUsable(env.PUBLIC_BASE_URL);
+  if (!reachable) log.warn({ lead_id: leadId }, "sample_publish.no_public_app_address");
+  if (opts.bar === false || !barAllowed(lead) || !reachable) {
     // A rebuild of a site that is (becoming) theirs: take out a bar / compare page an earlier publish put in.
     for (const f of files) {
       const p = path.join(distDir, f);

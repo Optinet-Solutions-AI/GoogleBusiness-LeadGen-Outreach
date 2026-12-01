@@ -77,3 +77,19 @@ describe("handleSiteCall: claim", () => {
     expect(d.markNeedsReply).not.toHaveBeenCalled();
   });
 });
+
+describe("Test mode on (review fix, 1 Dec 2026): a tester's click never changes the real lead", () => {
+  it("a claim is recorded as a test, the lead's Inbox is untouched, the alert is a test", async () => {
+    const d = deps({ testMode: vi.fn(async () => true) });
+    await handleSiteCall("claim", input({ seconds: undefined, scrolled: undefined }), UA, d);
+    expect(d.record).toHaveBeenCalledWith(LEAD, "sample_claimed_test", expect.objectContaining({ test: true }));
+    expect(d.markNeedsReply).not.toHaveBeenCalled();
+    expect(d.alert).toHaveBeenCalledWith(expect.objectContaining({ reason: "sample_claimed", test: true }));
+  });
+  it("a visit is recorded as a test, and its 10-minute limit is the test one", async () => {
+    const d = deps({ testMode: vi.fn(async () => true) });
+    await handleSiteCall("visit", input(), UA, d);
+    expect(d.record).toHaveBeenCalledWith(LEAD, "sample_viewed_test", expect.objectContaining({ test: true }));
+    expect(d.lastEventAt).toHaveBeenCalledWith(LEAD, "sample_viewed_test");
+  });
+});

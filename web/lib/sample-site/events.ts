@@ -90,7 +90,10 @@ export async function handleSiteCall(
   const lead = await deps.loadLead(input.lead);
   if (!lead) return { status: 404, recorded: false, error: "Not found" };
 
-  const event = EVENT[kind];
+  // Test mode on: testers open real samples from redirected test emails. Their visits / claims are kept under their
+  // own kinds and never touch the real lead's Inbox or use up its alert (review fix, 1 Dec 2026).
+  const test = await deps.testMode();
+  const event = test ? (`${EVENT[kind]}_test` as const) : EVENT[kind];
   const now = deps.now();
   const skip = siteCallDecision(kind, {
     lifecycleStage: lead.lifecycle_stage,
@@ -105,16 +108,15 @@ export async function handleSiteCall(
 
   const agent = shortAgent(userAgent);
   const optedOut = lead.lifecycle_stage === "unsubscribed" || lead.lifecycle_stage === "dnc";
-  const test = await deps.testMode();
   const meta: Record<string, unknown> =
     kind === "visit"
       ? { seconds: input.seconds ?? null, scrolled: input.scrolled ?? false, page: input.page ?? "home", agent, test }
       : { page: input.page ?? "home", agent, opted_out: optedOut, test };
   await deps.record(lead.id, event, meta);
-  if (kind === "claim") await deps.markNeedsReply(lead.id);
+  if (kind === "claim" && !test) await deps.markNeedsReply(lead.id);
 
   await deps.alert({
-    reason: event,
+    reason: EVENT[kind],
     leadId: lead.id,
     business: lead.business_name,
     summary: kind === "visit" ? visitSummary({ seconds: input.seconds, scrolled: input.scrolled, page: input.page, agent }) : claimSummary({ optedOut, agent }),

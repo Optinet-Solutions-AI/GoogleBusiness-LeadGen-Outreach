@@ -93,3 +93,20 @@ describe("classifyReply — only the sender's own words count (16 Nov 2026)", ()
     expect(classifyReply({ headers: {}, subject: "RE: hi", body }).isUnsubscribe).toBe(false);
   });
 });
+
+describe("a bare 'no' is an opt-out (1 Dec 2026: every cold email says 'Reply no and we won't email again')", () => {
+  const no = (body: string) => classifyReply({ headers: {}, subject: "Re: A website for Joe's", body }).isUnsubscribe;
+  it("no / no thanks / nope / not interested, alone or with a name or a phone signature", () => {
+    for (const b of ["No", "no.", "NO!", "No thanks", "no thank you", "Nope", "Not interested", "No\n\nJoe", "No thanks\nJoe Smith\n\nSent from my iPhone"]) {
+      expect(no(b), b).toBe(true);
+    }
+  });
+  it("the quoted email below doesn't matter", () => {
+    expect(no("No\n\nOn Tue, Grace wrote:\n> Hi there, I made a sample…")).toBe(true);
+  });
+  it("a no with more to say is a normal reply", () => {
+    for (const b of ["No, but call me next month", "No problem, send it over", "No idea what this is, who are you?", "Not now\nmaybe in spring", "Yes"]) {
+      expect(no(b), b).toBe(false);
+    }
+  });
+});

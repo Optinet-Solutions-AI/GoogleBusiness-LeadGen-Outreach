@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { SERVICES, serviceEmail, defaultService, replySubject, isServiceKey, greetingLine, swapGreeting, followUpSubject, askFirstKey, readServiceKey, serviceKeyLabel, type ServiceKey } from "./service-templates";
+import { SERVICES, serviceEmail, defaultService, replySubject, isServiceKey, greetingLine, swapGreeting, followUpSubject, askFirstKey, readServiceKey, serviceKeyLabel, startingFollowUps, type ServiceKey } from "./service-templates";
 import { spamCheck } from "./spam-check";
 import { textToHtml } from "./plain-text";
 
@@ -257,5 +257,16 @@ describe("ask first: later follow-ups fit a sample that exists", () => {
   it("never says a sample still has to be made", () => {
     const e = serviceEmail("website_build", { ...LEAD, demoUrl: "https://joes.pages.dev", askFirst: true });
     expect(e.followUps.join("\n")).not.toMatch(/takes me a day or two|happy to make you a sample/);
+  });
+});
+
+describe("startingFollowUps (review fix, 1 Dec 2026)", () => {
+  it("two by default, fewer when the template has fewer", () => {
+    expect(startingFollowUps({ allowed: true, available: 3, running: false })).toBe(2);
+    expect(startingFollowUps({ allowed: true, available: 1, running: false })).toBe(1);
+  });
+  it("none where follow-ups aren't offered, or while the lead already has a plan running (it would replace it)", () => {
+    expect(startingFollowUps({ allowed: false, available: 3, running: false })).toBe(0);
+    expect(startingFollowUps({ allowed: true, available: 3, running: true })).toBe(0);
   });
 });

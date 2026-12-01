@@ -18,7 +18,7 @@ import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
 import { spamCheck } from "@/lib/email/spam-check";
 import { textToHtml } from "@/lib/email/plain-text";
-import { askFirstKey, DEFAULT_FOLLOW_UPS, greetingLine, isServiceKey, serviceEmail, swapGreeting, type GreetingStyle, type ServiceKey } from "@/lib/email/service-templates";
+import { askFirstKey, startingFollowUps, greetingLine, isServiceKey, serviceEmail, swapGreeting, type GreetingStyle, type ServiceKey } from "@/lib/email/service-templates";
 import { openingFact, type LeadFacts, type OpeningFact } from "@/lib/email/opening-fact";
 import { leftoverTokens, renderTemplate, tokenize, usesToken, varsForLead } from "@/lib/email/template-render";
 import { startingEmail, type Variant, type WindowTest } from "@/lib/email/wording-test";
@@ -128,7 +128,8 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
   const [askFirst, setAskFirst] = useState(false);
 
   const senderName = (mailboxes ?? []).find((m) => m.email === from)?.from_name ?? null;
-  const startCount = (n: number) => (showFollowUps ? (Math.min(DEFAULT_FOLLOW_UPS, n) as 0 | 1 | 2) : 0);
+  // Two to start, none while the lead already has follow-ups running (sending with them would replace that plan).
+  const startCount = (n: number, c: ComposeContext) => startingFollowUps({ allowed: showFollowUps, available: n, running: c.followUpsActive });
 
   function fill(next: ServiceKey, c: ComposeContext, sender: string | null, link: boolean = includeLink, fact: boolean = useFact, ask: boolean = false) {
     setAskFirst(ask);
@@ -157,7 +158,7 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
     setBodyRaw(t.body);
     setFollowUps(t.followUps.map((body) => ({ subject: "", body })));
     // Two follow-ups start ON (operator decision 1 Dec 2026; off since 24 Nov 2026 before that).
-    setFollowCount(startCount(t.followUps.length));
+    setFollowCount(startCount(t.followUps.length, c));
     setEdited(false);
   }
 
@@ -183,7 +184,7 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
     ]);
     // The template's own follow-ups start ON, up to two (operator decision 1 Dec 2026), shown in the boxes; a template
     // without follow-ups starts with none (an empty one would block Send).
-    setFollowCount(startCount([t.follow_up_1, t.follow_up_2, t.follow_up_3 ?? ""].filter((x) => x.trim()).length));
+    setFollowCount(startCount([t.follow_up_1, t.follow_up_2, t.follow_up_3 ?? ""].filter((x) => x.trim()).length, c));
     setEdited(false);
   }
 

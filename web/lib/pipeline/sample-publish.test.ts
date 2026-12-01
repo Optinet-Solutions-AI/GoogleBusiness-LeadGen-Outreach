@@ -16,7 +16,17 @@ const state = vi.hoisted(() => ({
   mailbox: "grace@rp.rateupdigital.com" as string | null,
   updates: [] as Record<string, unknown>[],
   deployed: [] as string[],
+  /** The app's public address the bar calls (pinned here, never read from the machine's .env). */
+  base: "https://app.example.com",
 }));
+
+vi.mock("../config", async (orig) => {
+  const m = (await orig()) as { env: Record<string, unknown> };
+  return {
+    ...m,
+    env: new Proxy(m.env, { get: (target, key) => (key === "PUBLIC_BASE_URL" ? state.base : target[key as string]) }),
+  };
+});
 
 vi.mock("../db", () => {
   const chain = (table: string) => {
@@ -70,6 +80,15 @@ afterEach(async () => {
 const read = (f: string) => fs.readFile(path.join(dist, f), "utf-8");
 
 describe("prepareSampleDist", () => {
+  it("no public https address for the app: published without a bar, never one that calls localhost (review fix)", async () => {
+    state.base = "http://localhost:3000";
+    try {
+      expect(await prepareSampleDist(state.lead.id as string, dist, "https://joes-plumbing.pages.dev")).toMatchObject({ bar: false });
+      expect(await read("index.html")).not.toContain("This sample was made for");
+    } finally {
+      state.base = "https://app.example.com";
+    }
+  });
   it("puts the bar in every page and adds the compare page", async () => {
     expect(await prepareSampleDist(state.lead.id as string, dist, "https://joes-plumbing.pages.dev")).toEqual({ bar: true, compare: true });
     for (const f of ["index.html", path.join("about", "index.html"), "compare.html"]) {

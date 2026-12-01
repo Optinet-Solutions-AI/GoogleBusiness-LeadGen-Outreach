@@ -92,14 +92,17 @@ function hostOf(url: string): string | null {
   }
 }
 
-/** What the compare page needs, or null: no demo, no website check with a screenshot, or a check over 90 days old. */
+/** What the compare page needs, or null: no demo, no website check with a screenshot, a check that found no real
+ *  website of theirs, or a check over 90 days old. */
 export function compareInput(
   lead: { business_name: string; demo_url: string | null; screenshot_url: string | null; website_review: unknown },
   now: Date = new Date(),
 ): CompareInput | null {
   if (!lead.demo_url) return null;
-  const r = lead.website_review as { screenshot_url?: unknown; checks?: unknown; checked_at?: unknown } | null;
+  const r = lead.website_review as { screenshot_url?: unknown; checks?: unknown; checked_at?: unknown; verdict?: unknown } | null;
   if (!r || typeof r !== "object" || !https(r.screenshot_url)) return null;
+  // The check found no real website of theirs (parked, a directory, another business): nothing to put "beside" ours.
+  if (r.verdict === "no_website") return null;
   const checks = signalsFrom(r.checks);
   if (!checks || typeof r.checked_at !== "string") return null;
   const at = Date.parse(r.checked_at);

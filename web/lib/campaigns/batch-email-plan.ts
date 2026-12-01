@@ -32,7 +32,7 @@ import { listTemplates } from "@/lib/email/template-library";
 import { listTests, runningWithCounts, winnersByOffer } from "@/lib/email/email-tests";
 import { formLeadOk } from "@/lib/automation/rules";
 import { buildLeadPlan, emailFor, makeEmailPicker, offerFor, poolFor, sendingDays, skipReason, SKIP_TEXT, type BatchLead, type BatchSkip, type SavedTpl, applyOverride } from "./batch-email";
-import { withDemoLink } from "@/lib/brain/samples";
+import { releasedEmailBody } from "@/lib/brain/samples";
 
 const log = getLogger("batch-email");
 
@@ -292,7 +292,8 @@ async function enrollEach(
       const picked = ov?.key ? { key: ov.key, test: null } : picker.pick(offer, o.choices[offer] ?? "auto");
       const filled = emailFor(picked.key, offer, l, { city: ctx.batch.city, senderName: box.from_name }, ctx.saved);
       const applied = applyOverride(filled, ov);
-      const email = o.demoLink ? { ...applied.email, body: withDemoLink(applied.email.body, l.demo_url) } : applied.email;
+      // A released lead gets the P.S. sample link, never on the "ask first" version (it holds the link back on purpose).
+      const email = o.demoLink ? { ...applied.email, body: releasedEmailBody(filled.key, applied.email.body, l.demo_url) } : applied.email;
       const edited = applied.edited;
       const plan = buildLeadPlan({
         email,

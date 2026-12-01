@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import vm from "node:vm";
-import { BAR_TEXT, barAllowed, injectSampleBar, pageKind, replyAddress, sampleBarSnippet, stripSampleBar, type BarConfig } from "./bar";
+import { appAddressUsable, BAR_TEXT, barAllowed, injectSampleBar, pageKind, replyAddress, sampleBarSnippet, stripSampleBar, type BarConfig } from "./bar";
 
 const CFG: BarConfig = {
   leadId: "11111111-2222-3333-4444-555555555555",
@@ -220,5 +220,15 @@ describe("the bar's script", () => {
     expect(p.calls.map((c) => c.url)).toEqual(["https://app.example.com/api/sites/claim"]);
     expect(p.msg.textContent).toBe(BAR_TEXT.thanks);
     expect(p.store[`rateup_claimed_${CFG.leadId}`]).toBe("1");
+  });
+});
+
+describe("appAddressUsable (review fix, 1 Dec 2026)", () => {
+  it("only a public https address: a bar that calls localhost would fail for every visitor", () => {
+    expect(appAddressUsable("https://app.rateupdigital.com")).toBe(true);
+    expect(appAddressUsable("http://localhost:3000")).toBe(false);
+    expect(appAddressUsable("https://localhost:3000")).toBe(false);
+    expect(appAddressUsable("http://app.example.com")).toBe(false);
+    expect(appAddressUsable("")).toBe(false);
   });
 });

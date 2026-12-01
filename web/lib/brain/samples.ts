@@ -15,6 +15,7 @@
  * brain_job_leads.sample_state (migration 084): null = no sample needed · waiting (to build) · building · built ·
  * failed (held: sample_note says why) · skipped (the operator chose "Send without a sample").
  */
+import { readServiceKey } from "@/lib/email/service-templates";
 
 export type SampleState = "waiting" | "building" | "built" | "failed" | "skipped";
 
@@ -75,6 +76,14 @@ export function buildFailText(err: unknown): string {
 
 /** Wording written before the sample existed (an edited email, a saved template without the link): the link is
  *  added as one closing line, never anywhere else in the text. Unchanged when the link is already in it. */
+/**
+ * A released lead's email body: with the P.S. sample link, except the "ask first" version of a wording test
+ * ("service:<offer>:ask"), which holds the link back until they say yes (review fix, 1 Dec 2026).
+ */
+export function releasedEmailBody(key: string, body: string, demoUrl: string | null | undefined): string {
+  return readServiceKey(key)?.askFirst ? body : withDemoLink(body, demoUrl);
+}
+
 export function withDemoLink(body: string, demoUrl: string | null | undefined): string {
   const url = (demoUrl ?? "").trim();
   if (!url || body.includes(url)) return body;

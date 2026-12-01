@@ -29,7 +29,8 @@ export interface SiteChecks {
 export interface LeadFacts {
   googleRating: number | null;
   googleReviews: number | null;
-  site: { checks: SiteChecks; checkedAt: string } | null;
+  /** verdict: the check's own (no_website = the page isn't really their site: never quoted). */
+  site: { checks: SiteChecks; checkedAt: string; verdict?: string | null } | null;
 }
 
 export interface OpeningFact {
@@ -95,7 +96,7 @@ function reviewsFact(f: LeadFacts): OpeningFact | null {
 }
 
 function freshSite(f: LeadFacts, now: Date): LeadFacts["site"] {
-  if (!f.site) return null;
+  if (!f.site || f.site.verdict === "no_website") return null;
   const t = Date.parse(f.site.checkedAt);
   if (!Number.isFinite(t) || now.getTime() - t > MAX_CHECK_AGE_DAYS * 86_400_000) return null;
   return f.site;
@@ -113,11 +114,12 @@ export function factsFromLead(row: { rating?: unknown; review_count?: unknown; w
 
 function siteFrom(raw: unknown): LeadFacts["site"] {
   if (!raw || typeof raw !== "object") return null;
-  const r = raw as { checks?: unknown; checked_at?: unknown };
+  const r = raw as { checks?: unknown; checked_at?: unknown; verdict?: unknown };
   if (typeof r.checked_at !== "string" || !r.checks || typeof r.checks !== "object") return null;
   const c = r.checks as Record<string, unknown>;
   if (typeof c.https !== "boolean" || typeof c.mobile_meta !== "boolean" || typeof c.has_booking !== "boolean") return null;
   return {
+    ...(typeof r.verdict === "string" ? { verdict: r.verdict } : {}),
     checkedAt: r.checked_at,
     checks: {
       https: c.https,

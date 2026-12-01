@@ -40,11 +40,16 @@ export function replyAlertReason(
   return null;
 }
 
-/** The de-duplication key: a second alert with the same key is never sent. */
-export function alertKey(a: Pick<TeamAlert, "reason" | "leadId" | "sourceId">, now: Date = new Date()): string {
-  if (a.reason === "sample_viewed") return `sample_viewed:${a.leadId}:${now.toISOString().slice(0, 10)}`;
-  if (a.reason === "sample_claimed") return `sample_claimed:${a.leadId}`;
-  return `${a.reason}:${a.sourceId ?? a.leadId}`;
+/** The de-duplication key: a second alert with the same key is never sent. A test alert has its own (":test"), so a
+ *  tester's click never uses up the business's real one (review fix, 1 Dec 2026). */
+export function alertKey(a: Pick<TeamAlert, "reason" | "leadId" | "sourceId"> & { test?: boolean }, now: Date = new Date()): string {
+  const base =
+    a.reason === "sample_viewed"
+      ? `sample_viewed:${a.leadId}:${now.toISOString().slice(0, 10)}`
+      : a.reason === "sample_claimed"
+        ? `sample_claimed:${a.leadId}`
+        : `${a.reason}:${a.sourceId ?? a.leadId}`;
+  return a.test ? `${base}:test` : base;
 }
 
 const HEADLINE: Record<AlertReason, (b: string) => string> = {
@@ -104,4 +109,30 @@ export function waitingLine(count: number, oldestAt: string | null, now: Date = 
   const mins = Math.max(0, Math.round((now.getTime() - t) / 60_000));
   const age = mins < 60 ? `${mins} min` : mins < 48 * 60 ? `${Math.round(mins / 60)} h` : `${Math.round(mins / 1440)} days`;
   return `${who} (${count === 1 ? "" : "oldest "}${age})`;
+}
+
+/**
+ * Who still waits for an answer (review fix, 1 Dec 2026): each lead's LATEST alert (never a sample view alone), kept
+ * only while its Inbox thread needs a reply and nothing went out to it after that alert. So an old "yes" that we answered
+ * never comes back as "waiting 26 days" when the lead writes again.
+ */
+export function pickWaiting(
+  alerts: { leadId: string; at: string; reason: string; summary: string | null }[],
+  needsReply: Set<string>,
+  lastOutbound: Record<string, string>,
+): { leadId: string; since: string; reason: string; summary: string | null }[] {
+  const latest = new Map<string, { at: string; reason: string; summary: string | null }>();
+  for (const a of alerts) {
+    if (a.reason === "sample_viewed") continue;
+    const cur = latest.get(a.leadId);
+    if (!cur || a.at > cur.at) latest.set(a.leadId, { at: a.at, reason: a.reason, summary: a.summary });
+  }
+  const out: { leadId: string; since: string; reason: string; summary: string | null }[] = [];
+  for (const [leadId, a] of latest) {
+    if (!needsReply.has(leadId)) continue;
+    const sent = lastOutbound[leadId];
+    if (sent && sent > a.at) continue;
+    out.push({ leadId, since: a.at, reason: a.reason, summary: a.summary });
+  }
+  return out.sort((x, y) => x.since.localeCompare(y.since));
 }

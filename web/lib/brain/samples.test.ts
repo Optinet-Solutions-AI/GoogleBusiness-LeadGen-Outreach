@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { awaitingRelease, buildFailText, buildStale, holdsLead, needsSample, sampleBlocks, withDemoLink } from "./samples";
+import { awaitingRelease, buildFailText, buildStale, holdsLead, needsSample, sampleBlocks, withDemoLink, releasedEmailBody } from "./samples";
 
 describe("needsSample", () => {
   it("a website offer that will get an email or a form, with no demo yet", () => {
@@ -53,5 +53,15 @@ describe("withDemoLink", () => {
     expect(out).toBe("Hi there,\n\nBest regards,\nGrace\n\nP.S. Here's the sample website we made for you: https://joe.pages.dev");
     expect(withDemoLink(out, "https://joe.pages.dev")).toBe(out);
     expect(withDemoLink("Hi", null)).toBe("Hi");
+  });
+});
+
+describe("releasedEmailBody (review fix, 1 Dec 2026)", () => {
+  const url = "https://joes.pages.dev";
+  it("adds the P.S. link to a released lead's email", () => {
+    expect(releasedEmailBody("service:website_build", "Hi\n\nBest regards", url)).toContain(`P.S. Here's the sample website we made for you: ${url}`);
+  });
+  it("never to the ask-first version, which holds the link back on purpose", () => {
+    expect(releasedEmailBody("service:website_build:ask", "Hi\n\nWant me to send it over?", url)).toBe("Hi\n\nWant me to send it over?");
   });
 });

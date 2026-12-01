@@ -146,7 +146,17 @@ async function enrollInJobCampaign(job: BrainJob, leadId: string, offer: Service
     await updateJob(job.id, { email_campaign_id: r.campaignId });
     return r.slots[leadId] ? { slot: r.slots[leadId] } : { slot: null, note: "It can no longer be emailed (it may be getting other emails)." };
   } catch (err) {
-    if (err instanceof BatchEmailError) return { slot: null, note: err.message.slice(0, 200) };
+    if (err instanceof BatchEmailError) {
+      // Two runs released leads at the same moment (the STEP=samples run and the automation tick) and the other one
+      // started the job's campaign first: join that campaign instead of dropping this lead (review fix, 1 Dec 2026).
+      const late = fresh ? null : ((await getJob(job.id).catch(() => null))?.email_campaign_id ?? null);
+      if (late) {
+        job.email_campaign_id = late;
+        const r = await addToBatchEmail(late, job.batch_id, { only: { [leadId]: offer }, overrides, demoLink: true });
+        return r.slots[leadId] ? { slot: r.slots[leadId] } : { slot: null, note: "It can no longer be emailed (it may be getting other emails)." };
+      }
+      return { slot: null, note: err.message.slice(0, 200) };
+    }
     throw err;
   }
 }

@@ -85,3 +85,14 @@ describe("factsFromLead", () => {
     expect(factsFromLead({ rating: "4.5" as unknown as number, review_count: 10 }).googleRating).toBe(4.5);
   });
 });
+
+describe("no real website found (review fix, 1 Dec 2026)", () => {
+  it("never quotes a page the check said isn't their site", () => {
+    const f = { googleRating: null, googleReviews: null, site: { checks: { https: false, mobile_meta: false, load_seconds: 9, copyright_year: 2015, has_booking: false }, checkedAt: "2026-11-28T10:00:00.000Z", verdict: "no_website" } };
+    expect(openingFact("website_redesign", f, NOW)).toBeNull();
+    expect(openingFact("ai_booking", f, NOW)).toBeNull();
+  });
+  it("factsFromLead keeps the verdict", () => {
+    expect(factsFromLead({ website_review: { verdict: "no_website", checked_at: "2026-11-28T10:00:00Z", checks: { https: true, mobile_meta: true, has_booking: false } } }).site?.verdict).toBe("no_website");
+  });
+});

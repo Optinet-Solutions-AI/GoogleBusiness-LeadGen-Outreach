@@ -43,6 +43,21 @@ const DO_NOT_REPLY_RE =
 const UNSUBSCRIBE_RE =
   /\b(unsubscribe|opt[- ]?out|opt out|remove me|stop emailing|stop contacting|take me off|do not contact|please remove)\b/i;
 
+/**
+ * A reply that only says no (1 Dec 2026): every cold email's footer promises "Reply "no" and we won't email again", so
+ * "No" / "No thanks" / "Nope" / "Not interested" on its own is an opt-out. Allowed after it: a name line and a phone
+ * signature. Anything more ("No, but call me next month") is a normal reply for a person / the AI to read.
+ */
+const BARE_NO_RE = /^(no|nope|no,? thanks?|no,? thank you|not interested)[\s.!]*$/i;
+const NAME_LINE_RE = /^[A-Z][\p{L}'.-]*( [A-Z][\p{L}'.-]*){0,2}$/u;
+const SIGNATURE_RE = /^(sent from my .*|get outlook for .*|--+)$/i;
+
+export function isBareNo(own: string): boolean {
+  const lines = own.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!lines.length || !BARE_NO_RE.test(lines[0])) return false;
+  return lines.slice(1).every((l) => NAME_LINE_RE.test(l) || SIGNATURE_RE.test(l));
+}
+
 // Non-delivery report (bounce) signals.
 const BOUNCE_FROM_RE = /(mailer-daemon|postmaster|mail delivery (system|subsystem))/i;
 const BOUNCE_SUBJECT_RE =
@@ -125,7 +140,8 @@ export function classifyReply(input: {
     signals.push("do-not-reply");
   }
 
-  const isUnsubscribe = UNSUBSCRIBE_RE.test(subject) || UNSUBSCRIBE_RE.test(own);
+  // A bare "no" is read in its own case: a name line after it is told apart by its capital letters.
+  const isUnsubscribe = UNSUBSCRIBE_RE.test(subject) || UNSUBSCRIBE_RE.test(own) || isBareNo(ownWords(input.body ?? ""));
   if (isUnsubscribe) signals.push("unsubscribe");
 
   // Bounce / NDR detection. A delivery report is "auto" by nature, but we flag

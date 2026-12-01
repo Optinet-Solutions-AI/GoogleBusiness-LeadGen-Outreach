@@ -286,7 +286,9 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
   their questions and three ways to open the call back (also in Call logs). No brief yet? Press "Write the brief"
   (about 1 cent).
 - Every cold email ends with a small grey line: our postal address (once it is set) and "Not interested? Reply "no"
-  and we won't email again." (US law). It isn't added to answers to their reply. A "no" stops the emails.
+  and we won't email again." (US law). It isn't added to answers to their reply. A reply that only says "No" (or
+  "No thanks", "Nope", "Not interested") unsubscribes the lead at once. If the lead already has follow-ups running,
+  Send email starts with follow-ups off (ticking them replaces the running ones).
 - The first email goes right away. A never-checked address is checked first (under 1 cent); unsubscribed or bad
   addresses are never emailed. Replies land in the Inbox.
 

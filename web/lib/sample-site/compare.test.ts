@@ -87,3 +87,10 @@ describe("compareUrlFrom", () => {
     expect(compareUrlFrom(null)).toBeNull();
   });
 });
+
+describe("compareInput: never for a page that isn't really their site (review fix, 1 Dec 2026)", () => {
+  it("a check that found no real website (parked, directory, another business) gets no compare page", () => {
+    expect(compareInput({ ...LEAD, website_review: { ...REVIEW, verdict: "no_website" } }, NOW)).toBeNull();
+    expect(compareInput({ ...LEAD, website_review: { ...REVIEW, verdict: "old_website" } }, NOW)).not.toBeNull();
+  });
+});

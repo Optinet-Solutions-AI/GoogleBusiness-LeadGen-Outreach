@@ -60,6 +60,16 @@ export const MAX_FOLLOW_UPS = 3;
  */
 export const DEFAULT_FOLLOW_UPS = 2;
 
+/**
+ * How many follow-ups Send email starts with: DEFAULT_FOLLOW_UPS (fewer when the template has fewer), none where they
+ * aren't offered, and none while the lead already has follow-ups / a campaign running, because sending with
+ * follow-ups replaces that plan (review fix, 1 Dec 2026: the operator ticks them on purpose then).
+ */
+export function startingFollowUps(o: { allowed: boolean; available: number; running: boolean }): 0 | 1 | 2 {
+  if (!o.allowed || o.running) return 0;
+  return Math.max(0, Math.min(DEFAULT_FOLLOW_UPS, o.available)) as 0 | 1 | 2;
+}
+
 export function isServiceKey(v: unknown): v is ServiceKey {
   return typeof v === "string" && SERVICES.some((s) => s.key === v);
 }

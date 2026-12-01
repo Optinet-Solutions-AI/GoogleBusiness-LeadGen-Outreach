@@ -69,6 +69,19 @@ export function replyAddress(seqSender: string | null | undefined, firstActive: 
 const THEIRS = new Set(["improved", "handed_over", "closed_won"]);
 
 /** No bar once the sample is becoming their real site (Improve, handover, won) or has their domain attached. */
+/**
+ * Can a sample's bar reach our app at this address? Only a public https one (review fix, 1 Dec 2026): with the
+ * localhost default every "Yes" would fail and every visit be lost, so the sample is published without a bar instead.
+ */
+export function appAddressUsable(base: string): boolean {
+  try {
+    const u = new URL(base);
+    return u.protocol === "https:" && u.hostname !== "localhost" && u.hostname !== "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
+
 export function barAllowed(lead: { custom_domain?: string | null; stage?: string | null }): boolean {
   return !(lead.custom_domain ?? "").trim() && !THEIRS.has(lead.stage ?? "");
 }

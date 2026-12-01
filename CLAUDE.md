@@ -136,7 +136,13 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    (key service:<offer>:ask, New website / Website redesign with a built sample; readServiceKey / serviceKeyLabel).
    EMAIL FOOTER (1 Dec 2026, CAN-SPAM): sendFromAccount appends lib/email/footer.ts withFooter: MAIL_POSTAL_ADDRESS
    (empty until the operator gives it) + 'Not interested? Reply "no"…' (no unsubscribe link), once; skipped on Inbox
-   answers (inReplyTo) and when the email already has a reply-"no" line.
+   answers (inReplyTo) and when the email already has a reply-"no" line. A reply that only says no ("No", "No thanks",
+   "Nope", "Not interested", + a name / phone signature) is an opt-out (auto-reply-detector isBareNo).
+   REVIEW FIXES (1 Dec 2026): Test mode sample clicks are kept as sample_viewed_test / sample_claimed_test (never touch
+   the lead; alert key ":test"); the banner uses each lead's latest alert and drops it once we emailed after it
+   (pickWaiting); no compare page / opening fact from a check whose verdict is no_website; no bar unless
+   PUBLIC_BASE_URL is public https; ask-first emails never get the released P.S. link (releasedEmailBody); Send email
+   starts with 0 follow-ups while the lead already has some running (startingFollowUps).
    MESSAGE ON FACEBOOK / INSTAGRAM (1 Dec 2026, workflow message_on_social.md): a lead with no usable email and no own
    website / contact page but a known FB/IG page (web address, contact page, AI Lookup socials, sources) gets the
    copy-and-open helper under the Contact card + a Reach out button on the Leads list: the offer's ready-made email as

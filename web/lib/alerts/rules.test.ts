@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { alertEmail, alertKey, alertTelegram, replyAlertReason, waitingLine, type TeamAlert } from "./rules";
+import { alertEmail, alertKey, alertTelegram, pickWaiting, replyAlertReason, waitingLine, type TeamAlert } from "./rules";
 
 const A: TeamAlert = {
   reason: "reply_interested",
@@ -75,5 +75,28 @@ describe("waitingLine", () => {
     expect(waitingLine(3, "2026-12-01T07:00:00Z", now)).toBe("3 businesses said yes and are waiting for an answer (oldest 5 h)");
     expect(waitingLine(2, "2026-11-29T12:00:00Z", now)).toBe("2 businesses said yes and are waiting for an answer (oldest 2 days)");
     expect(waitingLine(0, null, now)).toBeNull();
+  });
+});
+
+describe("alertKey in Test mode (review fix, 1 Dec 2026)", () => {
+  it("a test alert never uses up the real one", () => {
+    expect(alertKey({ ...A, reason: "sample_claimed", sourceId: null, test: true })).toBe("sample_claimed:L1:test");
+    expect(alertKey({ ...A, reason: "sample_claimed", sourceId: null, test: false })).toBe("sample_claimed:L1");
+  });
+});
+
+describe("pickWaiting (review fix, 1 Dec 2026)", () => {
+  const al = (leadId: string, at: string, reason = "reply_interested", summary: string | null = null) => ({ leadId, at, reason, summary });
+  it("the latest alert per lead, still waiting in the Inbox", () => {
+    const w = pickWaiting([al("A", "2026-11-05T10:00:00Z", "reply_question", "old"), al("A", "2026-12-01T09:00:00Z", "reply_interested", "new")], new Set(["A"]), {});
+    expect(w).toEqual([{ leadId: "A", since: "2026-12-01T09:00:00Z", reason: "reply_interested", summary: "new" }]);
+  });
+  it("answered after the alert (our email went out later) = not waiting, even if the Inbox reopened", () => {
+    expect(pickWaiting([al("A", "2026-11-05T10:00:00Z")], new Set(["A"]), { A: "2026-11-05T12:00:00Z" })).toEqual([]);
+    expect(pickWaiting([al("A", "2026-12-01T10:00:00Z")], new Set(["A"]), { A: "2026-11-30T12:00:00Z" })).toHaveLength(1);
+  });
+  it("not in Needs reply, or only a sample view = not waiting", () => {
+    expect(pickWaiting([al("A", "2026-12-01T10:00:00Z")], new Set(), {})).toEqual([]);
+    expect(pickWaiting([al("B", "2026-12-01T10:00:00Z", "sample_viewed")], new Set(["B"]), {})).toEqual([]);
   });
 });
