@@ -10,6 +10,7 @@
  * server-only / the DB client.
  */
 
+import { realEvents, realEventsOnly, realOnly, testLabelReady } from "@/lib/test-data";
 import "@/lib/server-guard";
 import { safeDb } from "./safe-db";
 import {
@@ -30,20 +31,20 @@ export async function loadKpis(params: {
   const empty = computeKpis([], [], resolved);
 
   return safeDb<Kpis>(async (db) => {
+    // Test leads, and everything that happened to them, are left out (migration 085).
+    const real = await testLabelReady();
     const [leadRes, eventRes, stageRes] = await Promise.all([
-      db
-        .from("leads")
-        .select("qualified,email,phone,stage,created_at,updated_at")
+      realOnly(db.from("leads").select("qualified,email,phone,stage,created_at,updated_at"), real)
         .neq("qualified", false)
         .limit(20000),
-      db.from("outreach_events").select("kind,created_at").limit(50000),
-      db.from("lead_stage_events").select("to_stage,created_at").limit(50000),
+      realEventsOnly(db.from("outreach_events").select(realEvents("kind,created_at", real)), real).limit(50000),
+      realEventsOnly(db.from("lead_stage_events").select(realEvents("to_stage,created_at", real)), real).limit(50000),
     ]);
     return computeKpis(
       (leadRes.data ?? []) as KpiLead[],
-      (eventRes.data ?? []) as KpiEvent[],
+      (eventRes.data ?? []) as unknown as KpiEvent[],
       resolved,
-      (stageRes.data ?? []) as KpiStageEvent[],
+      (stageRes.data ?? []) as unknown as KpiStageEvent[],
     );
   }, empty);
 }

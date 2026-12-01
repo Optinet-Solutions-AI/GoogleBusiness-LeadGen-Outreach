@@ -8,6 +8,7 @@
  * Reads batches, their leads, the leads' outreach events (sends, forms, calls, replies, interested calls),
  * contact_form_runs.usd and Test mode's on / off history. Paged and chunked; volumes are small on the free tier.
  */
+import { realOnly, testLabelReady } from "@/lib/test-data";
 import "@/lib/server-guard";
 import { getDb } from "@/lib/db";
 import { getLogger } from "@/lib/logger";
@@ -42,8 +43,10 @@ export async function loadCostPerReply(groupBy: GroupBy, days: 30 | 90 | null): 
   const db = getDb();
   const since = days ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
   try {
+    // Test batches (and so their leads) are left out (migration 085).
+    const real = await testLabelReady();
     const batches = await paged<CprBatch>((from, to) => {
-      let q = db.from("batches").select("id,niche,city,created_at,estimated_cost_usd").order("created_at", { ascending: true });
+      let q = realOnly(db.from("batches").select("id,niche,city,created_at,estimated_cost_usd"), real).order("created_at", { ascending: true });
       if (since) q = q.gte("created_at", since);
       return q.range(from, to);
     });

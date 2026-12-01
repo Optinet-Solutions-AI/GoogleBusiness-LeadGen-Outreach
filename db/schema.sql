@@ -1108,3 +1108,63 @@ create table if not exists app_settings (
     value       jsonb not null default '{}'::jsonb,
     updated_at  timestamptz not null default now()
 );
+
+-- ── Test label (085, 1 Dec 2026) ─────────────────────────────────────────────────────────────────────────────────
+-- batches.is_test / leads.is_test: test batches and their leads stay in the lists with a "Test" label and are left
+-- out of every number (Today, Analytics, Revenue, Status, CRM). A new batch takes Test mode's state, a new lead its
+-- batch's label, and switching a batch switches its leads (triggers below). See db/migrations/085_test_data.sql.
+alter table batches add column if not exists is_test boolean not null default false;
+alter table leads add column if not exists is_test boolean not null default false;
+
+create index if not exists leads_is_test_idx on leads (is_test) where is_test;
+create index if not exists batches_is_test_idx on batches (is_test) where is_test;
+
+-- Is Test mode on right now? (the same fail-closed reading as every send point)
+create or replace function test_mode_is_on() returns boolean
+language sql stable as $$
+  select coalesce((select (value->>'on')::boolean from app_settings where key = 'test_mode'), true);
+$$;
+
+create or replace function batches_label_test() returns trigger
+language plpgsql as $$
+begin
+  new.is_test := test_mode_is_on();
+  return new;
+end $$;
+
+drop trigger if exists batches_label_test on batches;
+create trigger batches_label_test before insert on batches
+  for each row execute function batches_label_test();
+
+create or replace function leads_label_test() returns trigger
+language plpgsql as $$
+begin
+  if new.batch_id is not null then
+    new.is_test := coalesce((select b.is_test from batches b where b.id = new.batch_id), false);
+  else
+    new.is_test := test_mode_is_on();
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists leads_label_test on leads;
+create trigger leads_label_test before insert on leads
+  for each row execute function leads_label_test();
+
+create or replace function batches_spread_test() returns trigger
+language plpgsql as $$
+begin
+  if new.is_test is distinct from old.is_test then
+    update leads set is_test = new.is_test where batch_id = new.id;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists batches_spread_test on batches;
+create trigger batches_spread_test after update of is_test on batches
+  for each row execute function batches_spread_test();
+
+-- A lead's stage history follows the lead (deleting a lead used to be refused).
+alter table lead_stage_events drop constraint if exists lead_stage_events_lead_id_fkey;
+alter table lead_stage_events add constraint lead_stage_events_lead_id_fkey
+  foreign key (lead_id) references leads(id) on delete cascade;

@@ -9,6 +9,7 @@
  * Used by: route "/status"
  */
 
+import { realEvents, realEventsOnly, realOnly, testLabelReady } from "@/lib/test-data";
 import Link from "next/link";
 import { safeDb, isDbConfigured } from "@/lib/safe-db";
 import { StatCard } from "@/components/StatCard";
@@ -34,13 +35,16 @@ async function getNumbers(start: string, end: string): Promise<PeriodNumbers> {
   return safeDb<PeriodNumbers>(async (db) => {
     // Scope every count to the [start, end) window (closed-open).
     const range = <T,>(qb: T): T => (qb as any).gte("created_at", start).lt("created_at", end);
+    // Test batches and leads are left out of these counts (migration 085).
+    const real = await testLabelReady();
+    const events = () => realEventsOnly(db.from("outreach_events").select(realEvents("id", real), { count: "exact", head: true }), real);
     const [batches, leadsScraped, sitesDeployed, emails, sms, replies] = await Promise.all([
-      range(db.from("batches").select("id", { count: "exact", head: true })),
-      range(db.from("leads").select("id", { count: "exact", head: true })),
-      range(db.from("leads").select("id", { count: "exact", head: true })).not("demo_url", "is", null),
-      range(db.from("outreach_events").select("id", { count: "exact", head: true })).eq("kind", "email_sent"),
-      range(db.from("outreach_events").select("id", { count: "exact", head: true })).eq("kind", "sms_sent"),
-      range(db.from("outreach_events").select("id", { count: "exact", head: true })).eq("kind", "replied"),
+      range(realOnly(db.from("batches").select("id", { count: "exact", head: true }), real)),
+      range(realOnly(db.from("leads").select("id", { count: "exact", head: true }), real)),
+      range(realOnly(db.from("leads").select("id", { count: "exact", head: true }), real)).not("demo_url", "is", null),
+      range(events()).eq("kind", "email_sent"),
+      range(events()).eq("kind", "sms_sent"),
+      range(events()).eq("kind", "replied"),
     ]);
     return {
       batches: batches.count ?? 0,

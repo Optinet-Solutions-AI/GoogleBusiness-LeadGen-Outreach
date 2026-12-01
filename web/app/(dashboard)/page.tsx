@@ -16,6 +16,7 @@
  * compete for attention.
  */
 
+import { realOnly, testLabelReady } from "@/lib/test-data";
 import { safeDb, isDbConfigured } from "@/lib/safe-db";
 import { loadAnalytics } from "@/lib/analytics";
 import { NewBatchButton } from "@/components/NewBatchButton";
@@ -71,29 +72,27 @@ async function fetchHomeData() {
 
   // Three independent reads — fire them in ONE Promise.all so the page does a
   // single parallel round-trip instead of three serial ones (cuts home TTFB ~3×).
+  // Test batches and leads are left out of every number here (migration 085).
+  const real = await testLabelReady().catch(() => false);
   const [allLeads, allBatches, recentEvents] = await Promise.all([
     safeDb<LeadRow[]>(async (db) => {
-      const { data } = await db
-        .from("leads")
-        .select("stage,updated_at,business_name")
+      const { data } = await realOnly(db.from("leads").select("stage,updated_at,business_name"), real)
         .neq("qualified", false)
         .limit(10000);
       return (data ?? []) as LeadRow[];
     }, []),
     safeDb<BatchRow[]>(async (db) => {
-      const { data } = await db
-        .from("batches")
-        .select("status,estimated_cost_usd,created_at")
+      const { data } = await realOnly(db.from("batches").select("status,estimated_cost_usd,created_at"), real)
         .order("created_at", { ascending: false })
         .limit(500);
       return (data ?? []) as BatchRow[];
     }, []),
     safeDb<(OutreachRow & { business_name: string | null })[]>(async (db) => {
-      const { data } = await db
+      let q = db
         .from("outreach_events")
-        .select("id,kind,lead_id,created_at,meta,leads(business_name)")
-        .order("created_at", { ascending: false })
-        .limit(12);
+        .select(real ? "id,kind,lead_id,created_at,meta,leads!inner(business_name,is_test)" : "id,kind,lead_id,created_at,meta,leads(business_name)");
+      if (real) q = q.eq("leads.is_test", false);
+      const { data } = await q.order("created_at", { ascending: false }).limit(12);
       return ((data ?? []) as unknown) as (OutreachRow & {
         business_name: string | null;
         leads?: { business_name: string | null };

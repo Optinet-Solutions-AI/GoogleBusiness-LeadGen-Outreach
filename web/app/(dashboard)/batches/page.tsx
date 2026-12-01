@@ -33,6 +33,7 @@ interface Batch {
   scraped_count: number | null;
   rejected_count: number | null;
   created_at: string;
+  is_test?: boolean | null;
 }
 
 type StatusFilter = "all" | "queued" | "running" | "done" | "failed";
@@ -183,6 +184,7 @@ export default async function BatchesPage({ searchParams }: PageProps) {
       estimated_cost_usd: b.estimated_cost_usd,
       created_at: b.created_at,
       mission: missions.get(b.id) ? { status: missions.get(b.id)!.latest.status } : null,
+      is_test: b.is_test === true,
     };
   });
 

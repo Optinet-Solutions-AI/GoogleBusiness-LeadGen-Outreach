@@ -11,6 +11,7 @@
  * Used by: app/(dashboard)/batches/page.tsx
  */
 
+import { TestTag } from "@/components/batches/TestBatchToggle";
 import { useRouter } from "next/navigation";
 import { Download } from "lucide-react";
 import { DataTable, type DataColumn } from "@/components/ui/DataTable";
@@ -46,6 +47,8 @@ export interface BatchRow {
   created_at: string;
   /** The batch's newest Autopilot mission (1 Dec 2026), or null for a manual batch. */
   mission?: { status: JobStatus } | null;
+  /** A test batch (migration 085): labelled, left out of the dashboard numbers. */
+  is_test?: boolean;
 }
 
 const COLUMNS: DataColumn<BatchRow>[] = [
@@ -56,7 +59,10 @@ const COLUMNS: DataColumn<BatchRow>[] = [
     width: "min-w-[180px]",
     render: (b) => (
       <div>
-        <div className="text-[14px] text-ink font-semibold capitalize">{b.niche}</div>
+        <div className="text-[14px] text-ink font-semibold capitalize">
+          {b.niche}
+          {b.is_test && <TestTag className="ml-1.5" />}
+        </div>
         <div className="text-[12px] text-ink-subtle">{b.city}</div>
       </div>
     ),

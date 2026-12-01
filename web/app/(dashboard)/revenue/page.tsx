@@ -10,6 +10,7 @@
  * toward MRR; "invoiced" = setup sent, awaiting payment.
  */
 
+import { realOnly, testLabelReady } from "@/lib/test-data";
 import { Wallet } from "lucide-react";
 import { isDbConfigured, safeDb } from "@/lib/safe-db";
 import { StatCard } from "@/components/StatCard";
@@ -25,9 +26,8 @@ export const dynamic = "force-dynamic";
 async function getBilledLeads(): Promise<BilledLead[]> {
   if (!isDbConfigured()) return [];
   return safeDb(async (db) => {
-    const { data } = await db
-      .from("leads")
-      .select("id,business_name,custom_domain,setup_fee,monthly_amount,billing_status,billing_updated_at")
+    // Test leads never count as revenue (migration 085).
+    const { data } = await realOnly(db.from("leads").select("id,business_name,custom_domain,setup_fee,monthly_amount,billing_status,billing_updated_at"), await testLabelReady())
       .not("billing_status", "is", null)
       .order("billing_updated_at", { ascending: false })
       .limit(2000);

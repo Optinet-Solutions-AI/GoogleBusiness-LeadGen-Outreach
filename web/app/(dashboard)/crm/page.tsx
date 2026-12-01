@@ -9,6 +9,7 @@
  * If migration 054 is not applied yet, the page still renders (tags / follow-up / owner
  * come back empty) and shows a one-line hint.
  */
+import { realOnly, testLabelReady } from "@/lib/test-data";
 import { KanbanSquare } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -29,11 +30,13 @@ const NOT_CONTACTED_IN = `(${NOT_CONTACTED_STAGES.join(",")})`;
 async function loadCards(showAll: boolean): Promise<{ cards: CrmCard[]; crmReady: boolean; notContacted: number }> {
   return safeDb(
     async (db) => {
+      // The deal board shows real leads only; test leads stay in the Leads list with their label (migration 085).
+      const real = await testLabelReady();
       const q = (cols: string) => {
-        const base = db.from("leads").select(cols).order("updated_at", { ascending: false }).limit(LIMIT);
+        const base = realOnly(db.from("leads").select(cols), real).order("updated_at", { ascending: false }).limit(LIMIT);
         return showAll ? base : base.not("stage", "in", NOT_CONTACTED_IN);
       };
-      const { count } = await db.from("leads").select("id", { count: "exact", head: true }).in("stage", [...NOT_CONTACTED_STAGES]);
+      const { count } = await realOnly(db.from("leads").select("id", { count: "exact", head: true }), real).in("stage", [...NOT_CONTACTED_STAGES]);
       let crmReady = true;
       let { data, error } = await q(BASE_COLS + CRM_COLS);
       if (error && /tags|next_follow_up_at|assigned_to/.test(error.message)) {

@@ -160,6 +160,13 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    token SITE_BEACON_SECRET). Leads with a website check under 90 days get <slug>.pages.dev/compare (their site beside
    ours + measured problems only; website_review.compare_url), linked by the redesign follow-up. Existing samples:
    scripts/republish-samples.ts or MODE=republish-samples (copy the live site + redeploy, no Gemini).
+   TEST LABEL + CLEAN START (1 Dec 2026, migration 085, workflow use_test_mode.md): before going live every old batch,
+   lead, campaign and mission (all test data) was deleted after a full backup (operator: "clean everything");
+   clients, templates, mailboxes and settings were kept. batches.is_test / leads.is_test: the database labels a new
+   batch with Test mode's state, a lead with its batch's label, and switching a batch (the Test switch on its page,
+   POST /api/batches/:id/test, lib/test-data.ts setBatchTest) switches its leads. Test rows stay in Batches / Leads
+   with a "Test" tag and are left out of every number: Today, Analytics (kpis-load, cost per reply), Revenue, Status,
+   CRM (realOnly / realEvents). Without 085 nothing is labelled and numbers count everything.
    EMERGENCY STOP + WATCHDOG + BELL (1 Dec 2026, workflow stop_outreach.md, no migration): the red Stop in the top bar
    (components/EmergencyStop{,Status}.tsx, POST /api/outreach-stop) sets app_settings 'outreach_stop'; every send point
    reads it (lib/outreach-stop.ts: sendFromAccount, sendOutreachEmail [held], voizo placeCall, call tick + quick-call,
@@ -635,7 +642,8 @@ Authoritative SQL: `db/schema.sql`. Summary:
 | `lifecycle_stage` / `inbox_status` | text | suppression (`unsubscribed`/`dnc`) + inbox triage |
 | `created_at` / `updated_at` | timestamptz | |
 
-> Authoritative + complete column list: `db/schema.sql` (migrations through **084**; 083 unused).
+> Authoritative + complete column list: `db/schema.sql` (migrations through **085**; 083 unused).
+> TEST LABEL (085, 1 Dec 2026): `batches.is_test`, `leads.is_test` (kept in step by triggers: new batch = Test mode's state, new lead = its batch, switching a batch switches its leads); `lead_stage_events` now follows its lead on delete. Code tolerates it missing.
 > AUTOPILOT SAMPLES (084, 1 Dec 2026): `brain_job_leads.sample_state` ('waiting'|'building'|'built'|'failed'|'skipped'), `.sample_note`, `.sample_at`. Code tolerates them missing.
 > AUTOPILOT ROW EMAIL (082, 30 Nov 2026): `brain_job_leads.email` (jsonb `{key, subject, body}`: the lead's own saved template / edited wording from the plan, so its contact form says the same). Code tolerates it missing.
 > BRAIN FILES (081, 27 Nov 2026): `brain_jobs.brief` (text), `.attachments` (jsonb, what each file gave), `.import_rows` (jsonb, an attached list until Start / Cancel); batches scraper adds `import`. Only sending files needs it.
@@ -751,6 +759,7 @@ The classifier already segments these correctly (`deriveSegment` in `lib/segment
 | `/api/health/openai` | GET | Is AI research available? `{state: ok\|missing\|key_invalid\|no_credit\|unreachable, reason, message}` (free key check + last real outcome) |
 | `/api/brain/jobs` · `/:id` · `/:id/approve` · `/:id/control` | GET/POST · GET/PATCH · POST · POST | The Brain: list / give a job `{command}` as JSON or multipart (command + `files`: a list and/or briefs, ≤5, 4 MB; 400 + plain reason for files it can't take, 503 without 081) (a reply, or a job in "asking" with its questions); read a job + its plan rows / `{action: refine, missing?\|batchId?}` or `{action: start, settings}` (the search or the planning starts); approve `{rows: [{leadId, approved, channels, offer}]}` (emails set up, forms + calls scheduled); `{action: pause\|resume\|cancel\|raise_budget}`. 409 + plain reason when refused, 503 when 074 / OpenAI is missing |
 | `/api/brain/jobs/:id/email?leadId=&offer=&key=` | GET | Autopilot plan's Email window: that lead's exact email for the offer / saved template (free, nothing sent; 404 when the lead isn't in the plan) |
+| `/api/batches/:id/test` | POST | `{is_test}` → switch a batch's Test label (its leads follow; 503 + reason until migration 085) |
 | `/api/outreach-stop` | GET · POST | The emergency stop: read it · `{action: stop, reason?}` / `{action: resume}` (409 + reason when it can't be saved / read) |
 | `/api/notifications` | GET | The bell: `{notices}` (who said yes, stops, watchdog findings, paused mailboxes, set-up missing) |
 | `/api/test-mode` | GET · POST | The test list `{action: add\|remove, kind, value}` · the chip's switch `{action: set, on}` (409 + reason when the setting can't be read) |
@@ -874,7 +883,7 @@ This project is tracked in an external Project Management System (PMS). **Keep i
 | Cloud Run job (any mode) | `npm run run:job` with `MODE=batch\|build\|regenerate\|screenshot\|sequence\|call\|brand-brain\|creative\|content-plan\|reel\|ad-pull\|contact-form` (+ LEAD_ID/BATCH_ID/CLIENT_ID/CREATIVE_ID/PLAN_ID/REEL_ID/PULL_ID) |
 | Deploy the Cloud Run job | `bash scripts/deploy-cloud-run-job.sh` (builds image from local source) |
 | Run tests | `npm test` (vitest) |
-| Apply DB migration | run the SQL in Supabase SQL editor (or `psql`); latest = `084` |
+| Apply DB migration | run the SQL in Supabase SQL editor (or `psql`); latest = `085` |
 | Production deploy | push `main` → Vercel auto-deploys (build first) |
 
 ---

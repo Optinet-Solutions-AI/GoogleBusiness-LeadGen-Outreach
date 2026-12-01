@@ -5,6 +5,7 @@
  * lead tables (qualified + rejected) for this batch.
  */
 
+import { TestBatchToggle } from "@/components/batches/TestBatchToggle";
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -187,6 +188,10 @@ export default async function BatchDetailPage({
           )}
           {(batch.status === "done" || batch.status === "cancelled") && <ScoreBatchButton batchId={batch.id} />}
           <BatchControls id={batch.id} status={batch.status} stopRequested={batch.stop_requested ?? null} />
+          {/* The Test label (migration 085): shown once the column exists. */}
+          {typeof (batch as { is_test?: unknown }).is_test === "boolean" && (
+            <TestBatchToggle batchId={batch.id} isTest={(batch as { is_test?: boolean }).is_test === true} />
+          )}
           {batch.status !== "paused" && <RerunButton id={batch.id} />}
         </div>
       </header>

@@ -87,3 +87,17 @@ Campaigns page and the Brain first and pause anything started during testing tha
 - The batch email preview says "Emails go to: a@ (N), b@ (M)". (The Autopilot plan's per-lead "Test → address" mark was removed on 30 Nov 2026.)
 - **Send now** (Brain job / batch email) skips business hours; in Test mode it also rings the test phone right away.
 - To test 5–10 leads in a day: each test email gets 5 a day (`TEST_INBOX_DAILY_CAP`) — add more test emails or raise it.
+
+## The Test label (1 Dec 2026, migration 085)
+
+Test data is kept apart from real data, so testing never bends the numbers.
+
+- **What gets labelled:** a batch made while Test mode is on is a test batch, and every lead in it is a test lead. The database sets this by itself.
+- **Where you see it:** a small "Test" tag next to the batch in Batches and next to the lead in Leads.
+- **What it is left out of:** every number. Today, Analytics, Cost per reply, Revenue, Status and the CRM board count real data only.
+- **Changing it:** the **Test** switch on the batch's page turns the label on or off. All the batch's leads follow.
+- **Before migration 085 is run:** nothing is labelled and the numbers count everything.
+
+Before going live on 1 Dec 2026, all the old test batches, leads, campaigns and missions were deleted, after a full
+backup kept on the operator's computer (`C:\Users\Chris-Optinet\gblg-backups\2026-12-01-before-cleanup`). Clients,
+email templates, mailboxes and settings were kept.

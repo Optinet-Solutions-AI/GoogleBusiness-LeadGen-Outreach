@@ -7,6 +7,7 @@
  * live in the client <LeadsTable>.
  */
 
+import { testLabelReady } from "@/lib/test-data";
 import { unstable_cache } from "next/cache";
 import { UserSearch } from "lucide-react";
 import { LeadsTable, type LeadRow } from "@/components/LeadsTable";
@@ -97,6 +98,7 @@ async function getLeads(
 ): Promise<{ rows: LeadRow[]; total: number }> {
   return safeDb(
     async (db) => {
+      const labelled = await testLabelReady();
       const build = (sortCol: string | undefined) => {
         let query = db
           .from("leads")
@@ -104,7 +106,9 @@ async function getLeads(
             "id,business_name,address,country_code,category,email,stage,demo_url,custom_domain,updated_at,place_id," +
               "website_url,website_kind,business_status,is_service_area_only,is_franchise_flagged,language_code," +
               "category_off_niche,primary_offer,needs_improvement,website_score,verification_status,call_segment," +
-              "seq_status,seq_step,screenshot_url,phone,contact_owner_name,contact_owner_role,lifecycle_stage,call_status",
+              "seq_status,seq_step,screenshot_url,phone,contact_owner_name,contact_owner_role,lifecycle_stage,call_status" +
+              // The Test label (migration 085), once the column exists.
+              (labelled ? ",is_test" : ""),
             { count: "exact" },
           );
         query = sortCol

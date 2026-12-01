@@ -9,6 +9,7 @@
  * Used by: app/(dashboard)/leads/page.tsx
  */
 
+import { TestTag } from "@/components/batches/TestBatchToggle";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -48,6 +49,8 @@ const SHOW_BULK_CALL = false;
 
 export interface LeadRow extends SignalFields {
   id: string;
+  /** A test lead (its batch is a test batch, migration 085): labelled, left out of the dashboard numbers. */
+  is_test?: boolean;
   business_name: string;
   city: string | null;
   country_code: string | null;
@@ -262,6 +265,7 @@ export function LeadsTable({
             >
               {lead.business_name}
             </Link>
+            {lead.is_test && <TestTag />}
             {googleProfileUrl(lead) && (
               <a
                 href={googleProfileUrl(lead)!}

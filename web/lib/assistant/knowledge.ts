@@ -32,6 +32,9 @@ The sidebar (since 1 Dec 2026): one section open at a time. The section of the p
 section name (Overview, Pipeline, Clients, Outreach) to open it and close the rest; click the open one to close it.
 Inbox's unread count shows on a closed Outreach. The **Test mode** switch is in the top bar, beside the bell. The
 gear next to your name (bottom of the sidebar) opens User manual, API docs, Support and Take the tour.
+**Test label** (since 1 Dec 2026): a batch made while Test mode is on is a test batch. It and its leads show a small
+"Test" tag in Batches and Leads, and are left out of every number (Today, Analytics, Cost per reply, Revenue, Status,
+the CRM board). The **Test** switch on a batch's page turns the label on or off for the batch and all its leads.
 **Stop** (red, top bar) is the emergency stop: after a confirm (with an optional reason) no email, contact form or AI
 call goes out anywhere until someone presses **Resume** (same button, or on the red strip every page then shows).
 What is waiting is kept, not lost; emails already sent and calls already ringing can't be taken back. A **watchdog**
