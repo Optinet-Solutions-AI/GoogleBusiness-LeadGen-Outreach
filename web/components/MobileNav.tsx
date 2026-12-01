@@ -3,7 +3,7 @@
 /**
  * MobileNav.tsx — hamburger button + slide-in nav drawer for small screens.
  *
- * Inputs:  NAV_GROUPS (lib/nav) + current route (usePathname); `testMode` = the Test mode switch (from the layout).
+ * Inputs:  NAV_GROUPS (lib/nav) + current route (usePathname). (The Test mode switch is in the top bar.)
  * Outputs: a Menu button (md:hidden) in the TopBar that opens a left drawer
  *          mirroring the desktop SideNav — nav groups, Resources, and the
  *          "Take the tour" replay. Closes on navigate, backdrop tap, or Esc.
@@ -24,7 +24,7 @@ import { foldedGroups, type GroupPick } from "@/lib/running/running";
 const GROUP_HREFS = NAV_GROUPS.map((g) => ({ label: g.label, hrefs: g.items.map((i) => i.href) }));
 import { startTour } from "@/components/onboarding/tour-store";
 
-export function MobileNav({ testMode }: { testMode?: React.ReactNode }) {
+export function MobileNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState<GroupPick | null>(null);
@@ -149,8 +149,6 @@ export function MobileNav({ testMode }: { testMode?: React.ReactNode }) {
               </div>
             ))}
           </nav>
-
-          {testMode && <div className="border-t border-rule px-3 py-2.5 flex-shrink-0">{testMode}</div>}
 
           <div className="border-t border-rule px-3 py-3 flex-shrink-0">
             <Link

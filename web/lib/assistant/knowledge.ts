@@ -30,8 +30,8 @@ one, reaches out (email sequence, AI phone calls), and tracks every deal to "won
 
 The sidebar (since 1 Dec 2026): one section open at a time. The section of the page you're on is open; click another
 section name (Overview, Pipeline, Clients, Outreach) to open it and close the rest; click the open one to close it.
-Inbox's unread count shows on a closed Outreach. The **Test mode** switch is at the bottom of the sidebar (and of the
-phone menu). While a batch or an Autopilot mission is working, **Running now** sits at the top of the sidebar on
+Inbox's unread count shows on a closed Outreach. The **Test mode** switch is in the top bar, beside the bell. The
+gear next to your name (bottom of the sidebar) opens User manual, API docs, Support and Take the tour. While a batch or an Autopilot mission is working, **Running now** sits at the top of the sidebar on
 every page: its steps with ticks, the live line ("checking websites… 12 of 42") and a clock. It also lists a batch
 that is paused or a plan ready to approve (for a day), and for 10 minutes one that just finished or stopped. Click one
 to open it. The arrow on "Running now" folds the card.
@@ -83,7 +83,7 @@ Outreach
 - [Email](/email-accounts) — the sending mailboxes (connect, **Send test**, warm-up caps).
 - [Social](/social) — manual Facebook / Instagram DM worklist.
 
-Resources (bottom of the sidebar): [User manual](/manual).
+Help (the gear next to your name, bottom of the sidebar): [User manual](/manual), API docs, Support, Take the tour.
 
 ## The main path: batch → leads → client → website / outreach
 
@@ -393,7 +393,7 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
 
 ## Test mode (nothing reaches a real business)
 
-When the **Test mode** switch (bottom of the sidebar) is on, the app sends nothing to a real business: everything
+When the **Test mode** switch (top bar, beside the bell) is on, the app sends nothing to a real business: everything
 is **sent to the test list instead**. Emails go to a test address with the subject "[TEST → the business's address] …",
 contact forms are filled on the RateUp test form (see Test form received), AI calls ring a test phone. The same rules
 as live decide who gets contacted; only the recipient changes, so real batches and Brain jobs can be tested end to end.
@@ -401,7 +401,7 @@ How to test: (1) open [Test list](/test-list) (sidebar, or the (i) on the Test m
 (with the country code); (2) test as normal with real batches; (3) reply from the test inbox to test replies: the reply
 lands on the right lead. A tester's "remove me" is labelled Asked to stop but never unsubscribes the real business.
 "Test mode is on and the Test list has no test …" means a test email or phone is missing from the list: nothing was
-sent. Leads used in testing count as contacted. The Test mode switch sits at the bottom of the sidebar (and of the phone menu): flipping it asks you to confirm first (going live means real businesses get everything from then on).
+sent. Leads used in testing count as contacted. The Test mode switch sits in the top bar beside the bell (on a phone: just the flask icon and the switch): flipping it asks you to confirm first (going live means real businesses get everything from then on).
 
 ## Autopilot (give it a mission in plain words; it was called "Brain")
 

@@ -168,8 +168,10 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    outside / Esc asks "Close Find leads?" once anything was picked, typed or read (wouldLoseWork); X / Cancel close.
    RUNNING NOW SIDEBAR (1 Dec 2026, workflow watch_running_work.md): sidebar sections are an accordion, ONE open at a
    time (the current page's; a pick lasts until you move; tour = all open; lib/running/running.ts foldedGroups, the
-   phone menu too); the Test mode switch sits at the bottom of the sidebar / phone menu (TestModeBanner placement
-   "nav", passed in by the layout); the top-bar weekly cost chip is gone (operator: "not SaaS for now"). On every
+   phone menu too); the Test mode switch sits in the TOP BAR beside the bell (TestModeBanner placement "top", passed
+   in by the layout; icon + switch only on phones); User manual / API docs / Support / Take the tour are in the gear
+   menu by the user's name (components/SettingsMenu.tsx, carries data-tour="resources"); the top-bar weekly cost
+   chip is gone (operator: "not SaaS for now"). On every
    page "Running now" (components/running/RunningPanel.tsx) lists batches / Autopilot missions at work (steps, live
    line, clock), paused or plan ready (≤1 day), or finished in the last 10 min. GET /api/running (read only) →
    lib/running/running{,-load}.ts (pure: runningItems, foldedGroups); 4 s / 20 s polls, pokeRunning on start.

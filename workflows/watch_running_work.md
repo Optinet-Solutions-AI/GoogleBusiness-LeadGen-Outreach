@@ -21,7 +21,8 @@
 - **Guided tour:** every section is open during it.
 - **Unread replies:** a closed Outreach still shows the Inbox unread count.
 - **Phone menu:** works the same way.
-- **Test mode switch:** at the bottom of the sidebar and of the phone menu.
+- **Test mode switch:** in the top bar, beside the bell.
+- **Help links:** the gear next to your name opens User manual, API docs, Support and Take the tour.
 
 ## How it works
 

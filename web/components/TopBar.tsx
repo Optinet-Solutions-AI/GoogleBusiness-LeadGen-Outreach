@@ -5,7 +5,8 @@
  * left; notifications on the right. (The weekly spend chip "2026·W49 $0.18 / $50" was removed on 1 Dec 2026,
  * operator: "useless, we are not SaaS for now".)
  *
- * Inputs:  route (usePathname); `testMode` = the Test mode switch, handed on to the phone menu
+ * Inputs:  route (usePathname); `testMode` = the Test mode switch (server-read, passed in by the layout), shown
+ *          beside the bell on every screen size (1 Dec 2026)
  * Outputs: white top strip. The breadcrumb (LeadGen Ops / <page>) orients the
  *          operator — especially on mobile, where the sidebar is hidden.
  * Used by: (dashboard)/layout.tsx
@@ -27,7 +28,7 @@ export function TopBar({ testMode }: { testMode?: React.ReactNode }) {
   return (
     <header className="bg-surface border-b border-rule fixed top-0 inset-x-0 z-50 flex items-center justify-between h-14 px-6">
       <div className="flex items-center gap-3 min-w-0">
-        <MobileNav testMode={testMode} />
+        <MobileNav />
         <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
           <span className="relative inline-flex items-center justify-center h-6 w-6 rounded bg-ink">
             <span className="font-display font-bold text-canvas text-[14px] leading-none">L</span>
@@ -48,7 +49,8 @@ export function TopBar({ testMode }: { testMode?: React.ReactNode }) {
         )}
       </div>
 
-      <div className="flex items-center gap-4 flex-shrink-0">
+      <div className="flex items-center gap-3 flex-shrink-0">
+        {testMode}
         <button
           type="button"
           aria-label="Notifications"

@@ -1,8 +1,8 @@
 /**
  * (dashboard)/layout.tsx — operator dashboard shell.
  *
- * Wraps every dashboard route with the same TopBar + SideNav (the Test mode switch lives in the side menu and the
- * phone menu since 1 Dec 2026; the top-bar weekly cost chip was removed the same day),
+ * Wraps every dashboard route with the same TopBar + SideNav (the Test mode switch sits in the top bar beside the
+ * bell since 1 Dec 2026; the top-bar weekly cost chip was removed the same day),
  * and surfaces a ConnectSupabaseBanner when env vars aren't configured. The "Ask how" assistant
  * (components/assistant) sits on every page.
  */
@@ -22,9 +22,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <TopProgressBar />
-      <TopBar testMode={<TestModeBanner placement="nav" />} />
+      <TopBar testMode={<TestModeBanner placement="top" />} />
       <div className="flex pt-14">
-        <SideNav testMode={<TestModeBanner placement="nav" />} />
+        <SideNav />
         <div className="flex-1 min-w-0 md:ml-56">
           {/* Setup warnings sit under the fixed top bar, beside the sidebar. */}
           <ConnectSupabaseBanner />

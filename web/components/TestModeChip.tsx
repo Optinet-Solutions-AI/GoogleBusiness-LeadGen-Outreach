@@ -3,7 +3,7 @@
  *
  * Inputs:  the setting as the server read it ({ on, contacts }); POST /api/test-mode { action: "set", on }
  * Outputs: the chip, an (i) with what Test mode does, and a warning window (Proceed / Cancel) before either switch
- * Used by: components/TestModeBanner.tsx (the server wrapper; the layout hands it to SideNav and the phone menu)
+ * Used by: components/TestModeBanner.tsx (the server wrapper; the layout puts it in the top bar beside the bell)
  *
  * Operator decision (30 Nov 2026): a switch in the app with a simple confirm. Dumb: the server saves and reports.
  */
@@ -20,8 +20,8 @@ import { toast } from "@/components/ui/toast-store";
 import { InfoTip } from "@/components/ui/InfoTip";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
-/** `nav` (1 Dec 2026): a full-width row in the side menu (and the phone menu) instead of a chip above every page. */
-export function TestModeChip({ on: serverOn, contacts, placement = "page" }: { on: boolean; contacts: number; placement?: "page" | "nav" }) {
+/** `top` (1 Dec 2026): the chip in the top bar beside the bell; `nav`: a full-width row (a menu); `page`: above a page. */
+export function TestModeChip({ on: serverOn, contacts, placement = "page" }: { on: boolean; contacts: number; placement?: "page" | "nav" | "top" }) {
   const router = useRouter();
   // What the switch just saved shows at once; the server's (fresh) read takes over whenever the page loads again.
   const [on, setOn] = useState(serverOn);
@@ -51,7 +51,7 @@ export function TestModeChip({ on: serverOn, contacts, placement = "page" }: { o
 
   const Icon = on ? FlaskConical : Radio;
   return (
-    <div className={placement === "nav" ? "" : "flex justify-end px-6 pt-3 lg:px-10"}>
+    <div className={placement === "page" ? "flex justify-end px-6 pt-3 lg:px-10" : ""}>
       <div
         role="status"
         className={cx(
@@ -61,7 +61,8 @@ export function TestModeChip({ on: serverOn, contacts, placement = "page" }: { o
         )}
       >
         <Icon className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
-        <span className={placement === "nav" ? "flex-1" : ""}>{on ? "Test mode" : "Live"}</span>
+        {/* In the top bar on a phone: icon + switch only, so the page title keeps its room. */}
+        <span className={placement === "nav" ? "flex-1" : placement === "top" ? "hidden sm:inline" : ""}>{on ? "Test mode" : "Live"}</span>
         <button
           type="button"
           role="switch"
@@ -72,7 +73,7 @@ export function TestModeChip({ on: serverOn, contacts, placement = "page" }: { o
         >
           <span className={cx("absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all", on ? "left-3.5" : "left-0.5")} />
         </button>
-        <InfoTip side="right" label="About Test mode">
+        <InfoTip side={placement === "top" ? "left" : "right"} label="About Test mode">
           {testModeInfo(on, contacts)}{" "}
           <Link href="/test-list" className="font-semibold text-action hover:underline">
             Open the test list
