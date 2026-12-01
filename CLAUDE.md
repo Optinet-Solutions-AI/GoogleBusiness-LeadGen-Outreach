@@ -202,7 +202,14 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    gap buttons under "Ready-made missions"). Find leads (NewBatchModal) = four screens, Source → Search → AI & next
    step → Start (lib/find-leads/steps.ts, pure), sliding animations (globals.css fl-*, `backwards` fill only); a click
    outside / Esc asks "Close Find leads?" once anything was picked, typed or read (wouldLoseWork); X / Cancel close.
-   RUNNING NOW SIDEBAR (1 Dec 2026, workflow watch_running_work.md): sidebar sections are an accordion, ONE open at a
+   TOP MENU (1 Dec 2026, operator: "put the sidebar navigation to top nav so the progress can take the sidebar"): the
+   main menu is in the top bar (components/TopNav.tsx: Overview / Pipeline / Outreach dropdowns with one line per page,
+   Clients a plain link), then the bell, the settings gear (SettingsMenu: Test mode switch, Test list, help) and the
+   profile icon (ProfileMenu: John · RateUp · Test mode/Live; Profile / Sign in / Sign up "soon": there is no login
+   yet). The left side shows only "Running now" (components/running/RunningShell.tsx) while something works, else the
+   page is full width. SideNav.tsx is gone; the phone menu (MobileNav) still lists the pages. The tour points at
+   data-tour "nav-pipeline" / "nav-outreach".
+   RUNNING NOW (was SIDEBAR; 1 Dec 2026, workflow watch_running_work.md): sidebar sections were an accordion, ONE open at a
    time (the current page's; a pick lasts until you move; tour = all open; lib/running/running.ts foldedGroups, the
    phone menu too); the gear by the user's name is Settings (components/SettingsMenu.tsx, carries
    data-tour="resources"): the Test mode switch (TestModeBanner placement "nav"), Test list (out of the sidebar, page

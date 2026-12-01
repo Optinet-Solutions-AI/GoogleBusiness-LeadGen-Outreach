@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * SettingsMenu.tsx — the gear at the bottom of the sidebar opens a small menu: the Test mode switch, Test list, User
+ * SettingsMenu.tsx — the gear in the top bar (beside the bell since 1 Dec 2026) opens a small menu: the Test mode switch, Test list, User
  * manual, API docs, Support, Take the tour (1 Dec 2026, operator: "put the test mode toggle and test list in settings").
  *
  * Inputs:  `testMode` = the Test mode switch (server-read, from the layout); startTour from the tour store
- * Outputs: a menu that opens upward from the gear; closes on a pick, a click elsewhere, Esc or a page change
- * Used by: components/SideNav.tsx
+ * Outputs: a menu that opens below the gear; closes on a pick, a click elsewhere, Esc or a page change
+ * Used by: components/TopBar.tsx
  *
  * Dumb.
  */
@@ -59,7 +59,7 @@ export function SettingsMenu({ testMode }: { testMode?: React.ReactNode }) {
         <Settings className="h-4 w-4" strokeWidth={1.75} />
       </button>
       {open && (
-        <div role="menu" className="ap-pop absolute bottom-10 right-0 z-40 w-[220px] rounded-lg border border-rule bg-surface p-1 shadow-xl">
+        <div role="menu" className="ap-pop absolute right-0 top-10 z-50 w-[240px] rounded-lg border border-rule bg-surface p-1 shadow-xl">
           {/* Test mode: the switch (it asks before either direction) and the list QA sends to. */}
           {testMode && <div className="p-1.5">{testMode}</div>}
           <Link role="menuitem" href="/test-list" className={ITEM}>

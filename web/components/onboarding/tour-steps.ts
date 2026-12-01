@@ -44,17 +44,17 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     key: "batches",
-    target: '[data-tour="nav-batches"]',
+    target: '[data-tour="nav-pipeline"]',
     title: "Lead Finder — your searches",
-    body: "Every scrape you run shows up here, grouped by search, with its status and cost. Open a search to see the businesses it found.",
-    placement: "right",
+    body: "Pipeline (top menu) → Lead Finder: every search you run shows up there, with its status and cost. Open a search to see the businesses it found.",
+    placement: "bottom",
   },
   {
     key: "leads",
-    target: '[data-tour="nav-leads"]',
+    target: '[data-tour="nav-pipeline"]',
     title: "Leads — review everything",
-    body: "Every business lands in Leads with its contact details — email (and whether it’s ready to send), phone, owner. Each row has three buttons: Send email, Call with AI, AI Lookup. Send email and Call with AI show you a preview first, so you see the exact email (and can edit it) or what the AI caller will know, before anything goes out. Each lead is also auto-classified into a segment that tells you the right offer (next slide).",
-    placement: "right",
+    body: "Pipeline (top menu) → Leads: every business lands there with its contact details — email (and whether it’s ready to send), phone, owner. Each row has three buttons: Send email, Call with AI, AI Lookup. Send email and Call with AI show you a preview first, so you see the exact email (and can edit it) or what the AI caller will know, before anything goes out. Each lead is also auto-classified into a segment that tells you the right offer (next slide).",
+    placement: "bottom",
   },
   {
     key: "segments",
@@ -70,17 +70,17 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     key: "outreach",
-    target: '[data-tour="nav-campaigns"]',
+    target: '[data-tour="nav-outreach"]',
     title: "Step 3 — Submit outreach",
     body: "On a lead, click Send email: pick what you're offering (website, redesign, AI voice agent, AI booking, SEO…) and a ready-made email fills in. Edit it, add 1–2 follow-ups if you like, and send. Or Call with AI. Replies, bounces and unsubscribes stop follow-ups automatically. For many leads at once, use Campaigns. Watch the Inbox for responses to triage.",
-    placement: "right",
+    placement: "bottom",
   },
   {
     key: "resources",
     target: '[data-tour="resources"]',
     title: "Help is always here",
     body: "The gear opens the user manual, API docs and support. You can replay this tour any time with “Take the tour” there.",
-    placement: "right",
+    placement: "bottom",
   },
   // The "Ask how" step is out while the assistant is switched off (operator, 1 Dec 2026).
   {

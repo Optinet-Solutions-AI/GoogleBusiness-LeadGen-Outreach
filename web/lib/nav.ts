@@ -4,8 +4,8 @@
  * Inputs:  none (static config)
  * Outputs: grouped nav structure (NAV_GROUPS), a flat list (NAV_ITEMS), and a
  *          pageTitle(pathname) lookup for the top-bar breadcrumb.
- * Used by: components/SideNav.tsx (renders the groups) + components/TopBar.tsx
- *          (current page title). Keeping it here means the sidebar, the top-bar
+ * Used by: components/TopNav.tsx (the top menu's dropdowns), components/MobileNav.tsx (the phone menu) and
+ *          components/TopBar.tsx (current page title). Keeping it here means the sidebar, the top-bar
  *          title, and any future command palette never drift out of sync.
  */
 
@@ -31,6 +31,8 @@ export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** One short line under the label in the top menu's dropdown (1 Dec 2026). */
+  hint?: string;
 }
 
 export interface NavGroup {
@@ -42,26 +44,26 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Overview",
     items: [
-      { href: "/", label: "Today", icon: LayoutDashboard },
+      { href: "/", label: "Today", icon: LayoutDashboard, hint: "Your day at a glance" },
       // Needs you (1 Dec 2026): everything waiting for a person on one page (said yes, sample opens, forms, follow-ups).
-      { href: "/today", label: "Needs you", icon: BellRing },
-      { href: "/analytics", label: "Analytics", icon: LineChart },
-      { href: "/revenue", label: "Revenue", icon: Wallet },
-      { href: "/status", label: "Status", icon: BarChart3 },
+      { href: "/today", label: "Needs you", icon: BellRing, hint: "Replies, call-backs and follow-ups waiting" },
+      { href: "/analytics", label: "Analytics", icon: LineChart, hint: "Funnel, reply rate, cost per reply" },
+      { href: "/revenue", label: "Revenue", icon: Wallet, hint: "Setup fees and monthly hosting" },
+      { href: "/status", label: "Status", icon: BarChart3, hint: "What happened this week or month" },
     ],
   },
   {
     label: "Pipeline",
     items: [
-      { href: "/batches", label: "Lead Finder", icon: Layers },
-      { href: "/leads", label: "Leads", icon: UserSearch },
-      { href: "/crm", label: "CRM", icon: KanbanSquare },
+      { href: "/batches", label: "Lead Finder", icon: Layers, hint: "Find businesses: your searches" },
+      { href: "/leads", label: "Leads", icon: UserSearch, hint: "Every business found, with labels" },
+      { href: "/crm", label: "CRM", icon: KanbanSquare, hint: "Deals by sales stage" },
     ],
   },
   {
     label: "Clients",
     items: [
-      { href: "/clients", label: "Clients", icon: Briefcase },
+      { href: "/clients", label: "Clients", icon: Briefcase, hint: "Businesses you work for" },
       // Ad Library hidden for now (operator, 1 Dec 2026): the page stays at /ads; put this line back to show it.
       // { href: "/ads", label: "Ad Library", icon: Clapperboard },
     ],
@@ -71,12 +73,12 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       // Autopilot moved into Batches (1 Dec 2026): Find leads → "Autopilot works them"; /brain redirects there.
       // Test list moved into the gear menu with the Test mode switch (operator, 1 Dec 2026); the page stays at /test-list.
-      { href: "/campaigns", label: "Campaigns", icon: Megaphone },
-      { href: "/inbox", label: "Inbox", icon: MessageSquareText },
-      { href: "/email-accounts", label: "Email", icon: Mail },
-      { href: "/email-templates", label: "Templates", icon: FileText },
+      { href: "/campaigns", label: "Campaigns", icon: Megaphone, hint: "Bulk emails and AI calls going out" },
+      { href: "/inbox", label: "Inbox", icon: MessageSquareText, hint: "Replies, with AI labels and drafts" },
+      { href: "/email-accounts", label: "Email", icon: Mail, hint: "Sending mailboxes and their health" },
+      { href: "/email-templates", label: "Templates", icon: FileText, hint: "Saved emails and wording tests" },
       // Voice agents page hidden (20 Nov 2026): one allowed script, "Lead Gen API (shadow)"; the page stays at /voice-agents.
-      { href: "/call-logs", label: "Call logs", icon: AudioLines },
+      { href: "/call-logs", label: "Call logs", icon: AudioLines, hint: "AI calls: recordings and transcripts" },
       // Social hidden for now (operator, 1 Dec 2026): the page stays at /social; put this line back to show it.
       // { href: "/social", label: "Social", icon: Share2 },
     ],

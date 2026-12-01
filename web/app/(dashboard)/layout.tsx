@@ -1,15 +1,16 @@
 /**
  * (dashboard)/layout.tsx — operator dashboard shell.
  *
- * Wraps every dashboard route with the same TopBar + SideNav (the Test mode switch sits in the top bar beside the
- * bell since 1 Dec 2026; the top-bar weekly cost chip was removed the same day),
+ * Wraps every dashboard route with the same TopBar (the main menu, bell, settings and profile are all in it since
+ * 1 Dec 2026) and RunningShell (the left side shows "Running now" while something works, else the page is full
+ * width),
  * and surfaces a ConnectSupabaseBanner when env vars aren't configured. The "Ask how" assistant
  * (components/assistant/AssistantWidget) is switched off for now (operator, 1 Dec 2026); its code and
  * /api/assistant stay, so putting <AssistantWidget /> back after <OnboardingTour /> brings it back.
  */
 
 import { TopBar } from "@/components/TopBar";
-import { SideNav } from "@/components/SideNav";
+import { RunningShell } from "@/components/running/RunningShell";
 import { ConnectSupabaseBanner } from "@/components/ConnectSupabaseBanner";
 import { OpenAiBanner } from "@/components/OpenAiBanner";
 import { TestModeBanner } from "@/components/TestModeBanner";
@@ -23,10 +24,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <TopProgressBar />
-      <TopBar testMode={<TestModeBanner placement="nav" />} />
-      <div className="flex pt-14">
-        <SideNav testMode={<TestModeBanner placement="nav" />} testWord={<TestModeBanner placement="word" />} />
-        <div className="flex-1 min-w-0 md:ml-56">
+      <TopBar testMode={<TestModeBanner placement="nav" />} testWord={<TestModeBanner placement="word" />} />
+      <div className="pt-14">
+        {/* The left side is for progress only: "Running now" while something works (1 Dec 2026). */}
+        <RunningShell>
           {/* Setup warnings sit under the fixed top bar, beside the sidebar. */}
           <ConnectSupabaseBanner />
           {/* The emergency stop is on: said on every page until someone presses Resume (1 Dec 2026). */}
@@ -36,7 +37,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <MailboxPausedBanner />
           <OpenAiBanner />
           <main className="min-w-0 px-6 lg:px-10 py-8 overflow-x-clip">{children}</main>
-        </div>
+        </RunningShell>
       </div>
       <Toaster />
       <OnboardingTour />

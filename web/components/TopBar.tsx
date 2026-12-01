@@ -1,18 +1,14 @@
 "use client";
 
 /**
- * TopBar.tsx — fixed 56px top bar: brand mark + current-page breadcrumb on the
- * left; the notifications bell on the right. (The emergency Stop is an icon in Lead Finder's toolbar since 1 Dec 2026.) (The weekly spend chip "2026·W49 $0.18 / $50" was removed on 1 Dec 2026,
- * operator: "useless, we are not SaaS for now".)
+ * TopBar.tsx — the fixed 56px top bar (1 Dec 2026, operator: the menu moves here so the left side is free for
+ * progress): logo, the main menu (components/TopNav.tsx: Overview / Pipeline / Clients / Outreach dropdowns), then the
+ * bell, the settings gear (Test mode switch, Test list, help) and the profile icon.
  *
- * Inputs:  route (usePathname); `testMode` = the Test mode switch (server-read, passed in by the layout), shown
- *          beside the bell on every screen size (1 Dec 2026)
- * Outputs: white top strip. The breadcrumb (LeadGen Ops / <page>) orients the
- *          operator — especially on mobile, where the sidebar is hidden.
+ * Inputs:  route (usePathname); `testMode` = the Test mode switch, `testWord` = "Test mode" / "Live" (both
+ *          server-read, passed in by the layout)
+ * Outputs: the bar; on phones the hamburger menu (components/MobileNav.tsx) and the page name instead of the menu
  * Used by: (dashboard)/layout.tsx
- *
- * Settings + the user avatar now live in the SideNav footer, so they're dropped
- * here to avoid duplication.
  */
 
 import Link from "next/link";
@@ -20,38 +16,37 @@ import { usePathname } from "next/navigation";
 import { pageTitle } from "@/lib/nav";
 import { MobileNav } from "@/components/MobileNav";
 import { NotificationsBell } from "@/components/NotificationsBell";
+import { TopNav } from "@/components/TopNav";
+import { SettingsMenu } from "@/components/SettingsMenu";
+import { ProfileMenu } from "@/components/ProfileMenu";
 
-export function TopBar({ testMode }: { testMode?: React.ReactNode }) {
-  // `testMode` goes to the phone menu only: on a computer the switch is in the sidebar's gear menu (1 Dec 2026).
+export function TopBar({ testMode, testWord }: { testMode?: React.ReactNode; testWord?: React.ReactNode }) {
   const pathname = usePathname();
   const title = pageTitle(pathname);
 
   return (
-    <header className="bg-surface border-b border-rule fixed top-0 inset-x-0 z-50 flex items-center justify-between h-14 px-6">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="bg-surface border-b border-rule fixed top-0 inset-x-0 z-50 flex items-center justify-between gap-4 h-14 px-4 md:px-6">
+      <div className="flex items-center gap-5 min-w-0">
         <MobileNav testMode={testMode} />
         <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
           <span className="relative inline-flex items-center justify-center h-6 w-6 rounded bg-ink">
             <span className="font-display font-bold text-canvas text-[14px] leading-none">L</span>
           </span>
-          <span className="hidden sm:inline font-display font-semibold text-ink text-[15px] tracking-tight">
+          <span className="hidden lg:inline font-display font-semibold text-ink text-[15px] tracking-tight">
             LeadGen Ops
           </span>
         </Link>
-        {title && (
-          <>
-            <span className="text-ink-subtle text-[15px] leading-none flex-shrink-0" aria-hidden>
-              /
-            </span>
-            <span className="font-display font-semibold text-ink text-[15px] truncate">
-              {title}
-            </span>
-          </>
-        )}
+        <TopNav />
+        {/* Phones: the page name (the menu is behind the hamburger). */}
+        {title && <span className="md:hidden font-display font-semibold text-ink text-[15px] truncate">{title}</span>}
       </div>
 
-      <div className="flex items-center gap-3 flex-shrink-0">
+      <div className="flex items-center gap-1.5 flex-shrink-0">
         <NotificationsBell />
+        <SettingsMenu testMode={testMode} />
+        <span className="ml-1.5">
+          <ProfileMenu testWord={testWord} />
+        </span>
       </div>
     </header>
   );

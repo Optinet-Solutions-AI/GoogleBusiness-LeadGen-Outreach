@@ -28,7 +28,9 @@ one, reaches out (email sequence, AI phone calls), and tracks every deal to "won
 
 ## The pages (left sidebar)
 
-The sidebar (since 1 Dec 2026): one section open at a time. The section of the page you're on is open; click another
+The menu is across the top (since 1 Dec 2026): Overview, Pipeline, Clients, Outreach; each opens a list of its
+pages. On the right: the bell, the gear (Test mode switch, Test list, help) and your profile icon. The left side only
+shows **Running now** while a search or mission is working. (Before: the sidebar had one section open at a time.) The section of the page you're on is open; click another
 section name (Overview, Pipeline, Clients, Outreach) to open it and close the rest; click the open one to close it.
 Inbox's unread count shows on a closed Outreach. The gear next to your name (bottom of the sidebar) is Settings: the
 **Test mode** switch, **Test list**, User manual, API docs, Support and Take the tour. Under your name it says
