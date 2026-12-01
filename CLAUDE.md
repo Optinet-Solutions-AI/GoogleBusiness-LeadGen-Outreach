@@ -156,7 +156,7 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    (lib/pipeline/sample-publish.ts, lib/sample-site/bar.ts): "Yes, I want it" → POST /api/sites/claim (outreach_events
    sample_claimed, inbox needs_reply, notifyTeam) + "Reply by email" (seq_sender_email / first mailbox), no price, only
    on *.pages.dev, never after Improve / handover. Real visits → POST /api/sites/visit (sample_viewed + notifyTeam; 10 s
-   or scroll after input; never webdriver / frames / #rateup-preview browsers / opted-out; 1 per lead per 10 min; HMAC
+   or scroll after input; never webdriver / frames / #rateup-preview browsers / opted-out / before the lead was sent anything (only we have the link then); 1 per lead per 10 min; HMAC
    token SITE_BEACON_SECRET). Leads with a website check under 90 days get <slug>.pages.dev/compare (their site beside
    ours + measured problems only; website_review.compare_url), linked by the redesign follow-up. Existing samples:
    scripts/republish-samples.ts or MODE=republish-samples (copy the live site + redeploy, no Gemini).

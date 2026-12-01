@@ -12,6 +12,7 @@ function deps(over: Partial<SiteEventDeps> = {}, lead: Record<string, unknown> =
     secret: () => SECRET,
     loadLead: vi.fn(async (id: string) => (id === LEAD ? { id, business_name: "Joe's Plumbing", lifecycle_stage: null, ...lead } : null)),
     lastEventAt: vi.fn(async () => null),
+    sentToLead: vi.fn(async () => true),
     record: vi.fn(async () => undefined),
     markNeedsReply: vi.fn(async () => undefined),
     testMode: vi.fn(async () => false),
@@ -50,6 +51,14 @@ describe("handleSiteCall: visit", () => {
     const d = deps({}, { lifecycle_stage: "unsubscribed" });
     expect(await handleSiteCall("visit", input(), UA, d)).toEqual({ status: 200, recorded: false, reason: "opted_out" });
     expect(d.alert).not.toHaveBeenCalled();
+  });
+  it("before we've sent them anything it's one of us (they can't have the link): nothing recorded, no alert", async () => {
+    const d = deps({ sentToLead: vi.fn(async () => false) });
+    expect(await handleSiteCall("visit", input(), UA, d)).toEqual({ status: 200, recorded: false, reason: "not_sent_yet" });
+    expect(await handleSiteCall("claim", input(), UA, d)).toEqual({ status: 200, recorded: false, reason: "not_sent_yet" });
+    expect(d.record).not.toHaveBeenCalled();
+    expect(d.alert).not.toHaveBeenCalled();
+    expect(d.markNeedsReply).not.toHaveBeenCalled();
   });
   it("Test mode on: the alert is marked as a test", async () => {
     const d = deps({ testMode: vi.fn(async () => true) });

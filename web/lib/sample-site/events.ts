@@ -9,6 +9,7 @@
  *          lead for views, one ever per lead for claims). Returns { status, recorded, reason? }.
  * Used by: app/api/sites/visit/route.ts, app/api/sites/claim/route.ts
  *
+ * A visit / claim before the business was sent anything is one of us (only we have the link): not recorded.
  * Nothing is ever sent to the business. A wrong token = 403, an unknown lead = 404; every other skip answers 200 so a
  * sample never shows an error for a visit we simply don't record.
  */
@@ -26,6 +27,8 @@ const log = getLogger("sample-site");
 
 type Kind = "visit" | "claim";
 const EVENT: Record<Kind, "sample_viewed" | "sample_claimed"> = { visit: "sample_viewed", claim: "sample_claimed" };
+/** What counts as having sent the business something (and with it, the sample's link). */
+const SENT_KINDS = ["email_sent", "contact_form_sent", "sms_sent", "dm_sent"];
 
 export interface SiteLead {
   id: string;
@@ -37,6 +40,8 @@ export interface SiteEventDeps {
   secret(): string;
   loadLead(id: string): Promise<SiteLead | null>;
   lastEventAt(leadId: string, kind: string): Promise<string | null>;
+  /** Has the business been sent anything (email, contact form, text)? Before that, only we have the link. */
+  sentToLead(leadId: string): Promise<boolean>;
   record(leadId: string, kind: string, meta: Record<string, unknown>): Promise<void>;
   markNeedsReply(leadId: string): Promise<void>;
   testMode(): Promise<boolean>;
@@ -60,6 +65,17 @@ const realDeps: SiteEventDeps = {
       .order("created_at", { ascending: false })
       .limit(1);
     return ((data ?? []) as { created_at: string }[])[0]?.created_at ?? null;
+  },
+  sentToLead: async (leadId) => {
+    const { data, error } = await getDb()
+      .from("outreach_events")
+      .select("id")
+      .eq("lead_id", leadId)
+      .in("kind", SENT_KINDS)
+      .limit(1);
+    // Unreadable: count it as sent, so a real visitor is never missed.
+    if (error) return true;
+    return (data ?? []).length > 0;
   },
   record: async (leadId, kind, meta) => {
     const { error } = await getDb().from("outreach_events").insert({ lead_id: leadId, kind, meta });
@@ -100,6 +116,7 @@ export async function handleSiteCall(
     lastAt: await deps.lastEventAt(lead.id, event),
     userAgent,
     now,
+    sent: await deps.sentToLead(lead.id),
   });
   if (skip) {
     log.info({ lead_id: lead.id, kind, skip }, "sample_site.skipped");

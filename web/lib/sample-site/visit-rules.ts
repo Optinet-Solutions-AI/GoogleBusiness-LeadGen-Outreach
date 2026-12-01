@@ -103,14 +103,17 @@ export function shortAgent(ua: string | null | undefined): string {
   return browser ?? os ?? (s.slice(0, 60) || "unknown");
 }
 
-export type SiteCallSkip = "opted_out" | "too_soon" | "robot";
+export type SiteCallSkip = "opted_out" | "too_soon" | "robot" | "not_sent_yet";
 
 /** Whether to record this call: null = record it, else why not. */
 export function siteCallDecision(
   kind: "visit" | "claim",
-  o: { lifecycleStage: string | null; lastAt: string | null; userAgent: string | null; now: Date },
+  o: { lifecycleStage: string | null; lastAt: string | null; userAgent: string | null; now: Date; sent?: boolean },
 ): SiteCallSkip | null {
   if (kind === "visit" && isBotAgent(o.userAgent)) return "robot";
+  // Nothing sent to the business yet (no email / contact form / text): they can't have the link, so it's one of us
+  // opening it (1 Dec 2026: two "looking at their sample" alerts came from our own phone right after Autopilot built them).
+  if (o.sent === false) return "not_sent_yet";
   if (kind === "visit" && (o.lifecycleStage === "unsubscribed" || o.lifecycleStage === "dnc")) return "opted_out";
   const last = o.lastAt ? Date.parse(o.lastAt) : NaN;
   if (Number.isFinite(last) && o.now.getTime() - last < RECORD_EVERY_MINUTES * 60_000) return "too_soon";

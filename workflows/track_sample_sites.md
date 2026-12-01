@@ -82,3 +82,7 @@ Never the AI's opinion.
 | Bar shows, but visits never arrive | `PUBLIC_BASE_URL` on Cloud Run points somewhere else than the app, or `SITE_BEACON_SECRET` differs between Vercel and Cloud Run (republish after fixing) |
 | Your own visits counted | Open samples from the app (the links carry the preview mark) once per browser |
 | Republish says "the sample has more than 400 files" | That sample is unusually big: rebuild it instead (Build, costs a Gemini call) |
+
+## Views before we contact them
+
+A view or "Yes, I want it" on a sample whose business has not been sent anything yet (no email, contact form, text or social message) is not recorded and sends no alert: only our team has the link at that point (1 Dec 2026, two false "looking at their sample" alerts came from our own phone right after Autopilot built the samples).

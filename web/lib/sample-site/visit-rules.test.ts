@@ -74,6 +74,10 @@ describe("siteCallDecision", () => {
   });
   it("robots are never a visit", () => {
     expect(siteCallDecision("visit", { ...base, userAgent: "curl/8.0" })).toBe("robot");
+    // Nothing sent to the business yet: they can't have the link, so it's us (1 Dec 2026).
+    expect(siteCallDecision("visit", { ...base, sent: false })).toBe("not_sent_yet");
+    expect(siteCallDecision("claim", { ...base, sent: false })).toBe("not_sent_yet");
+    expect(siteCallDecision("visit", { ...base, sent: true })).toBeNull();
   });
 });
 
