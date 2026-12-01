@@ -89,7 +89,7 @@ Pipeline
   contacted (N)** to add the "Not contacted" column (every scraped lead), **Hide not contacted** to remove it.
 
 Clients
-- [Clients](/clients) — businesses you work with. Each client has a Brand Brain (a sourced profile of the business),
+- [Clients](/clients) (hidden from the menu since 1 Dec 2026; the page still opens at /clients) — businesses you work with. Each client has a Brand Brain (a sourced profile of the business),
   products, images, and a Posts tab (Creative Studio) for social posts and Reels.
 - [Ad Library](/ads) (hidden from the sidebar since 1 Dec 2026; the page still opens at /ads) — competitors' image and video ads pulled from the Meta Ad Library. Save the good ones, then
   "Make our version" turns one into a draft post + video script for a client. It never copies their media or words.

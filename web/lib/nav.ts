@@ -63,7 +63,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Clients",
     items: [
-      { href: "/clients", label: "Clients", icon: Briefcase, hint: "Businesses you work for" },
+      // Clients (Brand Brain) hidden for now (operator, 1 Dec 2026): the pages stay at /clients; put this back to show it.
+      // { href: "/clients", label: "Clients", icon: Briefcase, hint: "Businesses you work for" },
       // Ad Library hidden for now (operator, 1 Dec 2026): the page stays at /ads; put this line back to show it.
       // { href: "/ads", label: "Ad Library", icon: Clapperboard },
     ],
@@ -85,6 +86,9 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+// Groups whose pages are all hidden for now drop out of the menus.
+export const VISIBLE_GROUPS: NavGroup[] = NAV_GROUPS.filter((g) => g.items.length > 0);
+
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 /** Pages that are not in the sidebar but still need a title in the top bar. */
@@ -93,6 +97,7 @@ const EXTRA_TITLES: Record<string, string> = {
   "/manual": "User manual",
   "/ads": "Ad Library",
   "/social": "Social",
+  "/clients": "Clients",
 };
 
 /** Best-match page title for a pathname (longest matching href wins). */

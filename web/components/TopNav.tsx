@@ -17,7 +17,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { cx } from "@/lib/cx";
-import { NAV_GROUPS } from "@/lib/nav";
+import { VISIBLE_GROUPS as NAV_GROUPS } from "@/lib/nav";
 import { InboxUnreadBadge } from "@/components/inbox/InboxUnreadBadge";
 
 const TOUR: Record<string, string> = { Pipeline: "nav-pipeline", Outreach: "nav-outreach" };

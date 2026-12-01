@@ -27,7 +27,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { contactReadiness, type ContactFields } from "@/lib/leads/contact-readiness";
 import { cx } from "@/lib/cx";
 import { SimpleEmailModal } from "@/components/outreach/SimpleEmailModal";
-import { VoiceTestModal } from "@/components/outreach/VoiceTestModal";
+import { CallPreviewModal } from "@/components/outreach/CallPreviewModal";
 import { ContactFormModal } from "@/components/outreach/ContactFormModal";
 import { ContactFormStatus } from "@/components/leads/ContactFormStatus";
 import { leadHost } from "@/lib/contact-form/rules";
@@ -78,7 +78,7 @@ export function ContactCard({ lead }: { lead: ContactCardLead }) {
   const [editing, setEditing] = useState<EditField | null>(null);
   const [draft, setDraft] = useState("");
   const [showSources, setShowSources] = useState(false);
-  const [preview, setPreview] = useState<null | "email" | "voice" | "form">(null);
+  const [preview, setPreview] = useState<null | "email" | "call" | "form">(null);
   const [showMore, setShowMore] = useState<null | "email" | "phone">(null);
 
   // Open-to-edit when another card asks for it (the Next step banner's "Add an email").
@@ -344,14 +344,15 @@ export function ContactCard({ lead }: { lead: ContactCardLead }) {
           <Button onClick={() => setPreview("email")} disabled={!r.canEmail || !!busy} title={r.canEmail ? "Pick a service, check the email, send" : r.email.hint}>
             <Mail strokeWidth={2} /> Send email
           </Button>
-          {/* Talk to the voice agent from the browser with this lead's details. Nothing is dialled, so any lead works. */}
+          {/* A real AI phone call (1 Dec 2026, operator: replaces "Test voice agent"). The window shows the number and the
+              agent first; nothing is dialled until Queue is pressed. */}
           <Button
             variant="soft-action"
-            onClick={() => setPreview("voice")}
-            disabled={!!busy}
-            title="Talk to the voice agent from your browser with this lead's details (no phone call)"
+            onClick={() => setPreview("call")}
+            disabled={!!busy || !!r.callBlock}
+            title={r.callBlock ?? "Call this business with the AI voice agent (you check the number first)"}
           >
-            <PhoneCall strokeWidth={2} /> Test voice agent
+            <PhoneCall strokeWidth={2} /> Call with AI
           </Button>
           <Button variant="soft" onClick={research} loading={busy === "find"} disabled={!!busy} title="OpenAI web search + their own website: owner, emails, phones, contact page, services and more. About 2–5 cents, up to a minute.">
             <Search strokeWidth={2} /> AI Lookup
@@ -386,7 +387,7 @@ export function ContactCard({ lead }: { lead: ContactCardLead }) {
       {preview === "email" && lead.email && (
         <SimpleEmailModal leadId={lead.id} onClose={() => setPreview(null)} onDone={() => router.refresh()} />
       )}
-      {preview === "voice" && <VoiceTestModal leadId={lead.id} onClose={() => setPreview(null)} />}
+      {preview === "call" && <CallPreviewModal leadIds={[lead.id]} onClose={() => setPreview(null)} onDone={() => router.refresh()} />}
       {preview === "form" && (
         <ContactFormModal leadId={lead.id} contactPageUrl={lead.contact_page_url} onClose={() => setPreview(null)} onDone={() => router.refresh()} />
       )}

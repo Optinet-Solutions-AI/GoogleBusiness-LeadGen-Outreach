@@ -202,6 +202,9 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    gap buttons under "Ready-made missions"). Find leads (NewBatchModal) = four screens, Source → Search → AI & next
    step → Start (lib/find-leads/steps.ts, pure), sliding animations (globals.css fl-*, `backwards` fill only); a click
    outside / Esc asks "Close Find leads?" once anything was picked, typed or read (wouldLoseWork); X / Cancel close.
+   LEAD PAGE CALL (1 Dec 2026, operator): the Contact card's "Test voice agent" (browser test) is replaced by a real
+   "Call with AI" (CallPreviewModal: number + agent first, nothing dialled before Queue; greyed with the reason when
+   callBlock says no, e.g. EU / GDPR). The browser test stays on Call logs' code paths only.
    EMAILS CHECKED BY THEMSELVES (1 Dec 2026, operator: "check the emails, no need to do it manually"): at the end of
    every search (and of a resumed one) lib/verify/free-check.ts checks each new email with the FREE steps only
    (syntax, junk / typo / no-reply filters, domain takes mail) → "likely" (sendable) or "invalid"; never Hunter /
@@ -381,7 +384,8 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
             → improve   (rebuild w/ customer's real photos + copy)
             → handover  (attach their custom domain to our Pages project)
             → closed_won  / closed_lost / dead
-7. Clients / Brand Brain (separate from the lead pipeline; workflow `workflows/build_brand_brain.md`):
+7. Clients / Brand Brain (HIDDEN since 1 Dec 2026 by the operator: Clients is out of the menu and the lead page's
+   "Make client" box is off (SHOW_BRAND_BRAIN); pages + APIs stay; separate from the lead pipeline; workflow `workflows/build_brand_brain.md`):
      "Make client" on a lead (or New client) → attach sources (website, demo site, FB/IG,
      Google Maps, operator intake) → "Build Brand Brain" on the Cloud Run job (MODE=brand-brain,
      <=3 Gemini calls) → a sourced, versioned profile. First build = current; later builds are

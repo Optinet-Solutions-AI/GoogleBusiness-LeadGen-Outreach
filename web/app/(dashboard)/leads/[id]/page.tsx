@@ -45,6 +45,8 @@ import { CallBriefBox } from "@/components/calls/CallBriefBox";
 import { previewHref } from "@/lib/sample-site/preview-link";
 import { compareUrlFrom } from "@/lib/sample-site/compare";
 
+/** Brand Brain (clients) hidden for now (operator, 1 Dec 2026). */
+const SHOW_BRAND_BRAIN = false;
 export const dynamic = "force-dynamic";
 
 /**
@@ -230,7 +232,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
   return (
     <div className="max-w-6xl mx-auto">
       <Link href={`/batches/${lead.batch_id}`} className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink mb-4">
-        <ArrowLeft className="h-3.5 w-3.5" /> Back to batch
+        <ArrowLeft className="h-3.5 w-3.5" /> Back to search
       </Link>
 
       {/* Top-of-page next step + journey indicator (hidden for now) */}
@@ -331,6 +333,8 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
           {/* Website verdict sits above Brand Brain; closure / exhibitor leads have no website to judge. */}
           {!isSignal && <WebsiteVerdictCard lead={lead as LeadWithSignal} review={websiteReview} />}
           <LeadScoreBox leadId={lead.id} score={leadScore} waiting={(() => { const r = scoreReady({ signal_type: (lead as { signal_type?: string | null }).signal_type ?? null, website_kind: lead.website_kind, website_url: lead.website_url, website_review: websiteReview as { verdict?: string | null; error?: string | null } | null }); return r.ready ? null : r.why; })()} />
+          {/* Brand Brain hidden for now (operator, 1 Dec 2026): set SHOW_BRAND_BRAIN to show "Make client" again. */}
+          {SHOW_BRAND_BRAIN && (
           <section className="bg-surface border border-rule rounded-lg p-4">
             <p className="eyebrow mb-2">Brand Brain</p>
             <p className="text-[12px] text-ink-muted mb-3">
@@ -338,6 +342,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
             </p>
             <MakeClientButton leadId={lead.id} clientId={clientId} />
           </section>
+          )}
           {/* Follow-ups start in the Send email window; this card shows them once there are any. */}
           {SHOW_LEGACY_PANELS && lead.seq_status && (
           <SequenceCard
@@ -415,14 +420,23 @@ function IdentityCard({ lead, countryCode, isSignal, buildable }: { lead: LeadWi
               {signalSummary(lead, "effective")}
               {" · "}
               <span className="text-ink-muted">Source: </span>
-              {lead.signal_source_url ? (
-                <a href={lead.signal_source_url} target="_blank" rel="noreferrer" className="text-action hover:underline">
-                  WARN Feed ↗
-                </a>
-              ) : (
-                <span>WARN Feed</span>
-              )}
-              <span className="text-ink-subtle text-[11px]"> (CC BY 4.0)</span>
+              {/* The right source per kind (1 Dec 2026: an exhibitor said "WARN Feed"). */}
+              {(() => {
+                const name = lead.signal_type === "exhibitor" ? "Exhibitor list" : lead.signal_type === "bankruptcy" ? "SEC EDGAR" : "WARN Feed";
+                const credit = lead.signal_type === "exhibitor" || lead.signal_type === "bankruptcy" ? "" : " (CC BY 4.0)";
+                return (
+                  <>
+                    {lead.signal_source_url ? (
+                      <a href={lead.signal_source_url} target="_blank" rel="noreferrer" className="text-action hover:underline">
+                        {name} ↗
+                      </a>
+                    ) : (
+                      <span>{name}</span>
+                    )}
+                    {credit && <span className="text-ink-subtle text-[11px]">{credit}</span>}
+                  </>
+                );
+              })()}
             </p>
           )}
           {country && (

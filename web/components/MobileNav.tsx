@@ -18,7 +18,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X, BookOpen, Code2, HelpCircle, Compass, ChevronDown, FlaskConical } from "lucide-react";
-import { NAV_GROUPS } from "@/lib/nav";
+import { VISIBLE_GROUPS as NAV_GROUPS } from "@/lib/nav";
 import { foldedGroups, type GroupPick } from "@/lib/running/running";
 
 const GROUP_HREFS = NAV_GROUPS.map((g) => ({ label: g.label, hrefs: g.items.map((i) => i.href) }));
