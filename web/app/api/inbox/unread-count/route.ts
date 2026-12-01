@@ -2,7 +2,7 @@
  * api/inbox/unread-count/route.ts — count of unread, active inbox threads.
  *
  * Inputs:  none
- * Outputs: { count } — leads in the inbox (replied / open / needs_reply) that are
+ * Outputs: { count } — leads that wrote to us (replied / needs_reply; not threads we only sent) that are
  *          unread (inbox_read_at is null) and not archived / DNC.
  * Used by: the SideNav inbox badge (polled client-side).
  */
@@ -20,7 +20,8 @@ export const GET = withApi(async () => {
     .from("leads")
     .select("id", { count: "exact", head: true })
     .is("inbox_read_at", null)
-    .or("stage.eq.replied,inbox_status.in.(open,needs_reply)")
+    // Only threads where they wrote to us (lib/inbox/folders.ts): what we sent is never "unread" (1 Dec 2026).
+    .or("stage.eq.replied,inbox_status.eq.needs_reply")
     .not("lifecycle_stage", "in", "(dnc,unsubscribed)");
   if (error) return fail(error.message, 502);
   return ok({ count: count ?? 0 });

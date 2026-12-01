@@ -379,6 +379,9 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    outside the set are refused (an offer's own closing line is NOT one of them: it can be reworded). 40 asks per offer
    per day; a suggestion lasts 30 minutes.
    ↓
+   INBOX VS SENT (1 Dec 2026, operator): a thread is in Inbox only once the business wrote to us (an inbound email,
+   needs_reply or stage replied; lib/inbox/folders.ts); what we only sent (emails, contact forms) is in the Sent folder
+   and is never unread; the unread badge counts replies only.
 5. Replies pulled via IMAP (POST /api/email/sync): a human reply, an unsubscribe,
    or a BOUNCE all STOP the sequence — we never follow up a bad/blocked address.
    ↓

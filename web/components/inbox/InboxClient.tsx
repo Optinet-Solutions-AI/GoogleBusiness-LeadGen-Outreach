@@ -34,6 +34,8 @@ export interface InboxThread {
   campaign: { id: string; name: string } | null;
   last: { direction: "inbound" | "outbound"; subject: string | null; snippet: string; at: string } | null;
   unread: boolean;
+  /** They wrote to us at least once → Inbox; false → Sent (only our emails / forms so far). lib/inbox/folders.ts */
+  received: boolean;
   isFavorite: boolean;
   inboxStatus: string | null;
   lifecycleStage: string | null;
@@ -62,13 +64,14 @@ export type ThreadMutation = Partial<
   Pick<InboxThread, "unread" | "isFavorite" | "inboxStatus" | "lifecycleStage" | "snoozeUntil" | "labels">
 >;
 
-type Filter = "all" | "unread" | "starred" | "needs_reply" | "snoozed" | "done" | "dnc";
+type Filter = "all" | "unread" | "starred" | "needs_reply" | "sent" | "snoozed" | "done" | "dnc";
 
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "All" },
+  { key: "all", label: "Inbox" },
   { key: "unread", label: "Unread" },
   { key: "starred", label: "Starred" },
   { key: "needs_reply", label: "Needs reply" },
+  { key: "sent", label: "Sent" },
   { key: "snoozed", label: "Snoozed" },
   { key: "done", label: "Done" },
   { key: "dnc", label: "Do not contact" },
@@ -86,10 +89,13 @@ function isSnoozedActive(t: InboxThread): boolean {
 }
 function matchesFilter(t: InboxThread, f: Filter): boolean {
   switch (f) {
+    // Inbox = threads where they wrote to us; what we only sent lives in Sent and is never unread (1 Dec 2026).
     case "all":
-      return !isArchived(t) && !isDnc(t) && !isSnoozedActive(t);
+      return t.received && !isArchived(t) && !isDnc(t) && !isSnoozedActive(t);
     case "unread":
-      return t.unread && !isArchived(t) && !isDnc(t) && !isSnoozedActive(t);
+      return t.received && t.unread && !isArchived(t) && !isDnc(t) && !isSnoozedActive(t);
+    case "sent":
+      return !t.received && !isArchived(t) && !isDnc(t) && !isSnoozedActive(t);
     case "starred":
       return t.isFavorite && !isDnc(t);
     case "needs_reply":
@@ -174,7 +180,7 @@ export function InboxClient({ initialThreads }: { initialThreads: InboxThread[] 
   }, [threads, filter, campaignId, labelFilter, categoryFilter, search]);
 
   const unreadCount = useMemo(
-    () => threads.filter((t) => t.unread && !isArchived(t) && !isDnc(t)).length,
+    () => threads.filter((t) => t.received && t.unread && !isArchived(t) && !isDnc(t)).length,
     [threads],
   );
 

@@ -9,6 +9,7 @@
  * Used by: SideNav → /inbox
  */
 
+import { threadReceived, threadUnread } from "@/lib/inbox/folders";
 import { isDbConfigured, safeDb } from "@/lib/safe-db";
 import { InboxClient, type InboxThread } from "@/components/inbox/InboxClient";
 import { countryLabel } from "@/lib/data/cities";
@@ -94,6 +95,10 @@ async function getThreads(): Promise<InboxThread[]> {
     const category = new Map<string, string | null>();
     if (!catRes.error) for (const r of (catRes.data ?? []) as { id: string; reply_category: string | null }[]) category.set(r.id, r.reply_category);
 
+    // Did they ever write to us? Only those threads are in Inbox (and can be unread); the rest are Sent (1 Dec 2026).
+    const inbound = new Set<string>();
+    for (const r of (msgRes.data ?? []) as { lead_id: string; direction: string }[]) if (r.direction === "inbound") inbound.add(r.lead_id);
+
     const lastMsg = new Map<
       string,
       { direction: "inbound" | "outbound"; subject: string | null; snippet: string; at: string }
@@ -127,6 +132,7 @@ async function getThreads(): Promise<InboxThread[]> {
 
     return leads.map((l): InboxThread => {
       const last = lastMsg.get(l.id) ?? null;
+      const received = threadReceived({ hasInbound: inbound.has(l.id), inboxStatus: l.inbox_status, stage: l.stage });
       const place =
         [cityFromAddress(l.address), countryLabel(l.country_code)].filter(Boolean).join(" · ") ||
         l.category ||
@@ -138,7 +144,8 @@ async function getThreads(): Promise<InboxThread[]> {
         place,
         campaign: camp.get(l.id) ?? null,
         last,
-        unread: !l.inbox_read_at,
+        received,
+        unread: threadUnread({ readAt: l.inbox_read_at, received }),
         isFavorite: !!l.is_favorite,
         inboxStatus: l.inbox_status,
         lifecycleStage: l.lifecycle_stage,
