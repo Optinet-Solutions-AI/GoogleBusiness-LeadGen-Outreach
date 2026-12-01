@@ -266,6 +266,9 @@ const Schema = z.object({
   //   BOOKING_URL — a calendar booking page (Calendly or similar). Empty (the operator's choice on 1 Dec 2026: no link
   //                 yet) = AI reply drafts ask for a time in words instead.
   BOOKING_URL: z.string().default(""),
+  //   MAIL_POSTAL_ADDRESS — our physical postal address, printed small at the end of every cold email with the
+  //                         reply-"no" opt-out line (US CAN-SPAM). Empty = the opt-out line only, until it is set.
+  MAIL_POSTAL_ADDRESS: z.string().default(""),
 });
 
 export const env = Schema.parse(process.env);

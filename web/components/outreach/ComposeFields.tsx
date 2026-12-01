@@ -29,7 +29,7 @@ export function ComposeFields({
   c,
   busy,
   bodyLabel = "Email",
-  hint = "Plain text, sent exactly as written. A blank line starts a new paragraph.",
+  hint = "Plain text, sent exactly as written. A blank line starts a new paragraph. A small line with our address and \"Not interested? Reply no\" is added at the end.",
   showSpam = true,
   fromNote,
 }: {

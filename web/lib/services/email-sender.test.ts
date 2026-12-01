@@ -110,7 +110,13 @@ describe("Test mode redirects (28 Nov 2026): a real business is never emailed, t
   it("a real address goes to the test address, the subject saying who it was for", async () => {
     const r = await sendFromAccount(account, "owner@realplumber.com", "Hi", "<p>x</p>", {});
     expect(r).toEqual({ success: true, messageId: "m1", to: "qa@test.example", subject: "[TEST → owner@realplumber.com] Hi" });
-    expect(mocks.sendEmailOngage).toHaveBeenCalledWith("qa@test.example", "[TEST → owner@realplumber.com] Hi", "<p>x</p>", expect.anything(), expect.anything());
+    // The body ends with the opt-out footer (1 Dec 2026).
+    expect(mocks.sendEmailOngage).toHaveBeenCalledWith("qa@test.example", "[TEST → owner@realplumber.com] Hi", expect.stringMatching(/^<p>x<\/p>\n<p data-rateup-footer[^>]*>Not interested\? Reply/), expect.anything(), expect.anything());
+  });
+
+  it("an answer to their reply goes without the footer (1 Dec 2026)", async () => {
+    await sendFromAccount(account, "QA@test.example", "Re: Hi", "<p>y</p>", { inReplyTo: "<abc@x>" });
+    expect(mocks.sendEmailOngage).toHaveBeenLastCalledWith("QA@test.example", "Re: Hi", "<p>y</p>", expect.anything(), expect.anything());
   });
 
   it("a test address is sent as it is", async () => {

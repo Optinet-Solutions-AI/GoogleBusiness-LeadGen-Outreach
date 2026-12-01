@@ -134,6 +134,9 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    calls, Autopilot holds, CAPTCHA forms, follow-ups due, paused mailboxes. Reply drafts ask for a day/time
    (BOOKING_URL empty; set = offer that link). Wording test version B may be the ready-made "ask first" email
    (key service:<offer>:ask, New website / Website redesign with a built sample; readServiceKey / serviceKeyLabel).
+   EMAIL FOOTER (1 Dec 2026, CAN-SPAM): sendFromAccount appends lib/email/footer.ts withFooter: MAIL_POSTAL_ADDRESS
+   (empty until the operator gives it) + 'Not interested? Reply "no"…' (no unsubscribe link), once; skipped on Inbox
+   answers (inReplyTo) and when the email already has a reply-"no" line.
    lib/campaigns/batch-email{,-plan}.ts, /api/batches/:id/email.
    LEAD SCORE (27 Nov 2026, migration 076, workflow score_leads.md): during scraping, after AI Lookup and the website
    check, OpenAI scores each lead AI Lookup ran on 0–100 (how likely to reply AND buy the offer we'd pitch; Hot 70+ /

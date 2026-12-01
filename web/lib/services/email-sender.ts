@@ -21,6 +21,7 @@ import { getDb } from "../db";
 import { env } from "../config";
 import { getLogger } from "../logger";
 import { isOngageConfigured, sendEmailOngage } from "./ongage";
+import { withFooter } from "@/lib/email/footer";
 import { TEST_INBOX_FULL_TEXT, TEST_MODE_TEXT, getTestMode, testInbox, testRecipient, testSubject } from "@/lib/test-mode";
 
 const log = getLogger("email-sender");
@@ -167,7 +168,9 @@ export async function sendFromAccount(
   }
   const sendSubject = r.redirected ? testSubject(subject, to) : subject;
   if (r.redirected) log.info({ to, test_to: r.to }, "email_sender.test_mode_redirected");
-  const res = await sendEmailOngage(r.to, sendSubject, html, { screenshotUrl: options.screenshotPath }, account);
+  // Our postal address + how to opt out, once, on every cold email (CAN-SPAM; 1 Dec 2026). Not on answers to a reply.
+  const body = withFooter(html, { address: env.MAIL_POSTAL_ADDRESS, reply: !!options.inReplyTo });
+  const res = await sendEmailOngage(r.to, sendSubject, body, { screenshotUrl: options.screenshotPath }, account);
   return res.success ? { success: true, messageId: res.messageId, to: r.to, subject: sendSubject } : res;
 }
 

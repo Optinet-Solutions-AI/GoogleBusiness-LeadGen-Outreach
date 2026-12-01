@@ -268,6 +268,8 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
   template's own follow-ups fill in) and editable, from the same mailbox. **Save as template** keeps them too.
   They stop by themselves on a reply, a bounce or an unsubscribe. The lead page's follow-up card
   and **Email selected** stay hidden for now.
+- Every cold email ends with a small grey line: our postal address (once it is set) and "Not interested? Reply "no"
+  and we won't email again." (US law). It isn't added to answers to their reply. A "no" stops the emails.
 - The first email goes right away. A never-checked address is checked first (under 1 cent); unsubscribed or bad
   addresses are never emailed. Replies land in the Inbox.
 
