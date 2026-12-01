@@ -6,8 +6,8 @@
  * Used by: lib/pipeline/stage-1-scrape.ts before persisting a lead
  *
  * Rules (all must pass):
- *   - rating >= MIN_RATING (3.0 — real businesses, not necessarily perfect)
- *   - review_count >= MIN_REVIEWS (3 — has SOME customer signal)
+ *   - rating >= MIN_RATING (3.0) when the business HAS a rating; no reviews = no rating yet = kept
+ *   - no minimum number of reviews (removed 1 Dec 2026, operator: 0–2 reviews are customers too; was 3 since 29 Apr)
  *   - phone present (so the operator can follow up)
  *   - niche relevance check: at least ONE niche keyword (≥3 chars, after
  *     stripping filler words like "company"/"service"/"mobile" and light
@@ -27,6 +27,7 @@
  */
 
 export const MIN_RATING = 3.0;
+/** No longer a filter (1 Dec 2026); kept only for the label of batches rejected for it before. */
 export const MIN_REVIEWS = 3;
 
 /**
@@ -302,15 +303,16 @@ export function qualifies(
     return { passes: false, reason: "closed_permanently" };
   }
 
-  const rating = lead.rating ?? 0;
-  if (rating < MIN_RATING) {
-    return { passes: false, reason: "low_rating", detail: `${rating.toFixed(1)}★` };
+  // A business with no reviews has no rating yet: that is not a low rating (1 Dec 2026). Only a real rating under
+  // MIN_RATING is left out.
+  const hasRating = (lead.review_count ?? 0) > 0 && lead.rating != null && lead.rating > 0;
+  if (hasRating && (lead.rating as number) < MIN_RATING) {
+    return { passes: false, reason: "low_rating", detail: `${(lead.rating as number).toFixed(1)}★` };
   }
 
-  const reviews = lead.review_count ?? 0;
-  if (reviews < MIN_REVIEWS) {
-    return { passes: false, reason: "few_reviews", detail: `${reviews} reviews` };
-  }
+  // No minimum number of reviews any more (operator, 1 Dec 2026: "we don't care if it's fewer than 3 reviews, we are
+  // looking for customers"). A new business with 0–2 reviews is often the one that needs a website most. The
+  // "few_reviews" reason stays in the labels below for batches rejected before this change.
 
   if (!lead.phone) return { passes: false, reason: "no_phone" };
 

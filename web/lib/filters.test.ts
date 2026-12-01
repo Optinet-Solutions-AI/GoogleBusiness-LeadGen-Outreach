@@ -102,6 +102,20 @@ describe("qualifies — closure-signal leads (source-aware)", () => {
   });
 });
 
+describe("qualifies — few or no reviews (operator, 1 Dec 2026: we want customers, not proof of popularity)", () => {
+  it("1 or 2 reviews is kept (a new business needs a website most)", () => {
+    expect(qualifies({ rating: 5, review_count: 1, phone: "555" }, "tile setter")).toMatchObject({ passes: true, reason: null });
+    expect(qualifies({ rating: 4.0, review_count: 2, phone: "555" }, "tile setter")).toMatchObject({ passes: true, reason: null });
+  });
+  it("no reviews and no rating yet is kept (not read as a 0★ rating)", () => {
+    expect(qualifies({ rating: null, review_count: 0, phone: "555" }, "tile setter")).toMatchObject({ passes: true, reason: null });
+    expect(qualifies({ phone: "555" }, "tile setter")).toMatchObject({ passes: true, reason: null });
+  });
+  it("a business that does have a rating under 3★ is still left out", () => {
+    expect(qualifies({ rating: 2.4, review_count: 12, phone: "555" }, "tile setter")).toMatchObject({ passes: false, reason: "low_rating" });
+  });
+});
+
 describe("qualifies — review-site leads", () => {
   it("pass with any way to reach them and skip the Google rating rules", () => {
     expect(qualifies({ signal_type: "review_site", rating: 1.8, review_count: 2, phone: "800-1", has_website: false }).passes).toBe(true);
