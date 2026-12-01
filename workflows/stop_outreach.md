@@ -6,6 +6,7 @@ if there is an anomaly or mistake in our outreach and can stop the campaign anyt
 ## The Stop button
 
 - **Where:** the red **Stop** button in the top bar, on every page. It asks you to confirm and takes an optional reason.
+- **When you see it:** only when Test mode is off, or while outreach is stopped. In Test mode nothing reaches a real business, so there is nothing to stop.
 - **What it stops, at once:** every email (sequences, batch emails, Autopilot, Send email, Inbox answers), every contact form (also one being filled: it is checked again right before the Send click), every AI call not yet dialled, and SMS.
 - **What it can't recall:** an email already handed to Ongage, a form already submitted, a call already ringing.
 - **What keeps working:** searches, AI checks, sample sites, reading replies, and alerts to us.
