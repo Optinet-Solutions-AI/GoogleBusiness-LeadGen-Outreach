@@ -36,6 +36,8 @@ export interface ComposeContext {
   city: string | null;
   category: string | null;
   demoUrl: string | null;
+  /** Their site beside our sample, once published (the redesign follow-up links it). */
+  compareUrl?: string | null;
   eventName: string | null;
   booth: string | null;
   platform: string | null;
@@ -138,6 +140,8 @@ export function useEmailCompose(leadId: string, showFollowUps: boolean) {
       city: c.city,
       category: c.category,
       demoUrl: link ? c.demoUrl : null,
+      // The compare page is on the sample's address: it goes with the demo-link switch.
+      compareUrl: link ? (c.compareUrl ?? null) : null,
       eventName: c.eventName,
       booth: c.booth,
       platform: c.platform,

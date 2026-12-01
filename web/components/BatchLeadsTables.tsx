@@ -22,6 +22,7 @@ import { StageChip, stageLabel, stageOrder } from "@/components/StageChip";
 import { googleProfileUrl } from "@/lib/google";
 import { REJECTION_REASON_LABEL } from "@/lib/filters";
 import { SIGNAL_FILTER_OPTIONS, signalSummary, type SignalFields } from "@/lib/lead-signal";
+import { previewHref } from "@/lib/sample-site/preview-link";
 
 export interface BatchLead extends SignalFields {
   id: string;
@@ -147,7 +148,7 @@ export function BatchLeadsTable({ leads }: { leads: BatchLead[] }) {
       render: (lead) =>
         lead.demo_url ? (
           <a
-            href={lead.demo_url}
+            href={previewHref(lead.demo_url)}
             target="_blank"
             rel="noreferrer"
             onClick={stop}

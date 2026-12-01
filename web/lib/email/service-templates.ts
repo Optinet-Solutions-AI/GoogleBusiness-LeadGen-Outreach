@@ -72,6 +72,11 @@ export interface TemplateLead {
   /** Google category or niche, e.g. "Plumber". */
   category?: string | null;
   demoUrl?: string | null;
+  /**
+   * Their site beside our sample, on the sample's own address (lib/sample-site/compare.ts, 1 Dec 2026). When set
+   * (and the demo link is in), the Website redesign follow-up links it instead of asking whether they'd like to see it.
+   */
+  compareUrl?: string | null;
   /** Exhibitor leads: the show and stand. */
   eventName?: string | null;
   booth?: string | null;
@@ -201,6 +206,8 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
   const hi = greeting(l);
   const bye = signOff(l);
   const demo = (l.demoUrl ?? "").trim();
+  // The compare page lives on the sample's address: only with the demo link (the link switch covers both).
+  const compare = demo ? (l.compareUrl ?? "").trim() : "";
   const fact = l.opening ?? null;
   const reviews = fact?.kind === "google_reviews" ? fact.text : null;
   const siteFact = fact && fact.kind !== "google_reviews" ? fact.text : null;
@@ -289,7 +296,9 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
             demo
               ? `Following up on the refreshed site I made for ${biz}:\n${demo}`
               : `Following up on my note about refreshing the ${biz} website. I'm still happy to make you a sample first, on us.`,
-            "Would it be useful to see it side by side with your current site?",
+            compare
+              ? `I also put it side by side with your current site, so you can compare:\n${compare}`
+              : "Would it be useful to see it side by side with your current site?",
             bye,
           ),
           join(

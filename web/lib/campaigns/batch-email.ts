@@ -22,6 +22,7 @@ import { armKey, nextVariant, type Variant } from "@/lib/email/wording-test";
 import type { EmailUsed } from "@/lib/email/email-results";
 import { isOwnEmail, type EmailReach } from "@/lib/leads/email-reach";
 import { factsFromLead, openingFact } from "@/lib/email/opening-fact";
+import { compareUrlFrom } from "@/lib/sample-site/compare";
 
 export interface BatchLead {
   id: string;
@@ -168,6 +169,8 @@ function leadDetails(l: BatchLead, ctx: { city: string | null; senderName: strin
     city: ctx.city,
     category: l.category,
     demoUrl: l.demo_url,
+    // Their site beside our sample, once published with it (the Website redesign follow-up links it).
+    compareUrl: l.demo_url ? compareUrlFrom(l.website_review) : null,
     eventName: str(m.event_name),
     booth: str(m.booth),
     platform: platform ? (PLATFORM_NAME[platform] ?? platform) : null,

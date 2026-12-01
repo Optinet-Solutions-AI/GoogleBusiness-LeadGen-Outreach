@@ -163,6 +163,29 @@ describe("three follow-ups (Meny, 25 Nov 2026)", () => {
   });
 });
 
+describe("the compare page link (1 Dec 2026)", () => {
+  const demoUrl = "https://joes.pages.dev";
+  const compareUrl = "https://joes.pages.dev/compare";
+  it("the redesign follow-up links their site beside our sample instead of asking", () => {
+    const e = serviceEmail("website_redesign", { ...LEAD, demoUrl, compareUrl });
+    expect(e.followUps[0]).toContain(`I also put it side by side with your current site, so you can compare:\n${compareUrl}`);
+    expect(e.followUps[0]).not.toContain("Would it be useful");
+    expect(spamCheck(replySubject(e.subject), textToHtml(e.followUps[0])).level).toBe("low");
+  });
+  it("without a compare page the email is exactly as before", () => {
+    expect(serviceEmail("website_redesign", { ...LEAD, demoUrl, compareUrl: null })).toEqual(serviceEmail("website_redesign", { ...LEAD, demoUrl }));
+    expect(serviceEmail("website_redesign", { ...LEAD, demoUrl }).followUps[0]).toContain("Would it be useful to see it side by side with your current site?");
+  });
+  it("never without the demo link (the link switch is off, or no demo)", () => {
+    expect(serviceEmail("website_redesign", { ...LEAD, demoUrl: null, compareUrl })).toEqual(serviceEmail("website_redesign", LEAD));
+  });
+  it("only the redesign email uses it", () => {
+    for (const { key } of SERVICES.filter((s) => s.key !== "website_redesign")) {
+      expect(serviceEmail(key, { ...LEAD, demoUrl, compareUrl }), key).toEqual(serviceEmail(key, { ...LEAD, demoUrl }));
+    }
+  });
+});
+
 describe("the opening fact (1 Dec 2026)", () => {
   const at = "2026-11-28T10:00:00.000Z";
   it("new website: the Google reviews go into the first sentence", () => {

@@ -23,6 +23,7 @@ import { cx } from "@/lib/cx";
 import { CRM_COLUMNS, normaliseTags, type CrmCard } from "@/lib/crm/board";
 import type { TimelineItem, TimelineKind } from "@/lib/crm/timeline-merge";
 import { CallViewer } from "@/components/calls/CallViewer";
+import { previewHref } from "@/lib/sample-site/preview-link";
 
 const INPUT = "h-9 w-full rounded-lg border border-rule-strong bg-surface px-2.5 text-[13px] text-ink outline-none focus:border-action focus:ring-2 focus:ring-action/20";
 const LABEL = "block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1";
@@ -166,7 +167,7 @@ export function CrmLeadPanel({
               <Link href={`/leads/${card.id}`} className="inline-flex items-center gap-1 text-action hover:underline">Open lead <ArrowUpRight className="h-3 w-3" /></Link>
               <Link href={`/inbox/${card.id}`} className="inline-flex items-center gap-1 text-action hover:underline">Inbox thread <MessageSquareText className="h-3 w-3" /></Link>
               {card.demo_url && (
-                <a href={card.demo_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-action hover:underline">Demo site <Globe className="h-3 w-3" /><ExternalLink className="h-3 w-3 opacity-60" /></a>
+                <a href={previewHref(card.demo_url)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-action hover:underline">Demo site <Globe className="h-3 w-3" /><ExternalLink className="h-3 w-3 opacity-60" /></a>
               )}
             </div>
           </section>

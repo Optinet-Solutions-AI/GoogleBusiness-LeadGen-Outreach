@@ -38,6 +38,7 @@ import { VoiceTestModal } from "@/components/outreach/VoiceTestModal";
 import { SocialDmModal } from "@/components/leads/SocialDmModal";
 import { OutreachMarks } from "@/components/leads/OutreachMarks";
 import { formMarkLabel, type OutreachMark } from "@/lib/leads/outreach-marks";
+import { previewHref } from "@/lib/sample-site/preview-link";
 
 /** "Email selected" starts the automatic sequence: hidden while its sender (email-sequence-tick) is paused for
  *  testing (15 Nov 2026). Flip to true when it's resumed. */
@@ -398,7 +399,7 @@ export function LeadsTable({
             {lead.custom_domain}
           </a>
         ) : lead.demo_url ? (
-          <a href={lead.demo_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="mono-num text-[13px] text-action hover:underline truncate block max-w-[220px]">
+          <a href={previewHref(lead.demo_url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="mono-num text-[13px] text-action hover:underline truncate block max-w-[220px]">
             {lead.demo_url.replace(/^https?:\/\//, "")}
           </a>
         ) : (

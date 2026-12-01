@@ -5,7 +5,7 @@
  * Outputs: ComposeContext — who it goes to (+ the address's check status in words), the details the service
  *          templates fill in, the service that fits the lead, whether follow-ups are already running, and the
  *          running wording tests + past winners (lib/email/email-tests.ts), and the facts the first email may open
- *          with (Google reviews, the website check: lib/email/opening-fact.ts)
+ *          with (Google reviews, the website check: lib/email/opening-fact.ts), the compare page's link once published
  * Used by: app/api/leads/[id]/send-email/route.ts (GET) → components/outreach/SimpleEmailModal.tsx
  *
  * Read-only, no paid calls. Tolerates migrations 049 (signals) and 060 (seq_max_step) not being applied.
@@ -24,6 +24,7 @@ import { listTests, runningWithNext, winnersByOffer } from "@/lib/email/email-te
 import type { WindowTest } from "@/lib/email/wording-test";
 import { leadHost, ownContactUrl } from "@/lib/contact-form/rules";
 import { factsFromLead, type LeadFacts } from "@/lib/email/opening-fact";
+import { compareUrlFrom } from "@/lib/sample-site/compare";
 
 export interface ComposeContext {
   leadId: string;
@@ -39,6 +40,8 @@ export interface ComposeContext {
   city: string | null;
   category: string | null;
   demoUrl: string | null;
+  /** Their site beside our sample (website_review.compare_url, lib/sample-site/compare.ts): the redesign follow-up links it. */
+  compareUrl: string | null;
   eventName: string | null;
   booth: string | null;
   /** Review-site leads: "Trustpilot" / "TripAdvisor", their rating and review count there. */
@@ -133,6 +136,7 @@ export async function loadComposeContext(leadId: string): Promise<ComposeContext
     city: batch?.city ?? null,
     category: lead.category,
     demoUrl: lead.demo_url,
+    compareUrl: lead.demo_url ? compareUrlFrom(lead.website_review) : null,
     eventName: str(meta.event_name),
     booth: str(meta.booth),
     platform: platform ? PLATFORM_NAME[platform] ?? platform : null,

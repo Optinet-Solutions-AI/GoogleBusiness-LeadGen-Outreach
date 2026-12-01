@@ -17,6 +17,7 @@
  *   contact_form_filled / contact_form_blocked — contact-form dry run, NOT sent
  *   contact_form_sent / contact_form_failed — "Contact form" on the lead page: AI filled their form and sent it / it errored
  *   call_placed / call_qualified / call_declined / … — Voizo AI calls (call-scheduler)
+ *   sample_viewed / sample_claimed — a real person opened their sample site / clicked "Yes, I want it" on it
  *
  * The renderer is forgiving — unknown kinds get a neutral dot + the kind string.
  */
@@ -76,6 +77,8 @@ const KIND_META: Record<string, {
   call_completed:  { glyph: Phone,        verb: "talked to the AI caller",    tone: "neutral"  },
   call_bad_number: { glyph: AlertTriangle, verb: "wrong / invalid number",    tone: "warning"  },
   call_dnc:        { glyph: PhoneOff,     verb: "on the do-not-call list",    tone: "warning"  },
+  sample_viewed:   { glyph: Globe,        verb: "opened their sample site",   tone: "positive" },
+  sample_claimed:  { glyph: CheckCircle2, verb: "said yes on their sample site", tone: "ember" },
 };
 
 const TONE_CLASS: Record<string, string> = {

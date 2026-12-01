@@ -37,7 +37,22 @@ const EVENT_TITLE: Record<string, string> = {
   contact_form_sent: "Contact form sent", contact_form_failed: "Contact form failed",
   call_placed: "AI call placed", call_qualified: "AI call: interested", call_declined: "AI call: not interested",
   call_unreached: "AI call: no answer", call_completed: "AI call done", call_bad_number: "AI call: wrong number", call_dnc: "AI call: do not call", call_agent_refused: "AI call: voice agent refused by Voizo",
+  // Their sample site's bar (lib/sample-site/events.ts, 1 Dec 2026).
+  sample_viewed: "Opened their sample site", sample_claimed: "Said yes on their sample site", team_alert: "Team alerted",
 };
+
+/** "34 s on the page, scrolled, Safari on iPhone" for a sample-site visit / claim. */
+function sampleDetail(m: Record<string, unknown> | null): string | null {
+  if (!m) return null;
+  const bits = [
+    m.page === "compare" ? "compare page" : null,
+    typeof m.seconds === "number" && m.seconds > 0 ? `${m.seconds} s on the page` : null,
+    m.scrolled === true ? "scrolled" : null,
+    typeof m.agent === "string" ? m.agent : null,
+    m.test === true ? "Test mode" : null,
+  ].filter(Boolean);
+  return bits.length ? bits.join(", ") : null;
+}
 
 function stageLabel(s: string | null): string {
   return s ? (STAGE_LABEL[s] ?? s.replace(/_/g, " ")) : "";
@@ -76,7 +91,8 @@ export function mergeTimeline(input: {
     if (e.kind.startsWith("call_")) continue; // call_attempts is the system of record
     const step = typeof e.meta?.step === "number" ? ` (step ${e.meta.step})` : "";
     const kind: TimelineKind = e.kind === "email_reply" ? "email_in" : e.kind === "email_sent" ? "email_out" : /bounce|failed|unsubscribe/.test(e.kind) ? "email_issue" : "event";
-    out.push({ id: `ev:${e.id}`, ts: e.created_at, kind, title: (EVENT_TITLE[e.kind] ?? e.kind.replace(/_/g, " ")) + step, detail: clip(typeof e.meta?.subject === "string" ? e.meta.subject : null) });
+    const detail = typeof e.meta?.subject === "string" ? e.meta.subject : e.kind.startsWith("sample_") ? sampleDetail(e.meta) : null;
+    out.push({ id: `ev:${e.id}`, ts: e.created_at, kind, title: (EVENT_TITLE[e.kind] ?? e.kind.replace(/_/g, " ")) + step, detail: clip(detail) });
   }
   for (const c of input.calls ?? []) {
     const bits = [c.outcome?.replace(/_/g, " ") ?? c.status.replace(/_/g, " "), c.duration_sec ? `${Math.round(c.duration_sec / 60)} min` : null].filter(Boolean);

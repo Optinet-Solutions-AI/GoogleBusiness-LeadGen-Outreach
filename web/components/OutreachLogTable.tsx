@@ -32,6 +32,9 @@ const KIND_LABEL: Record<string, string> = {
   call_completed: "AI call · talked, no decision",
   call_bad_number: "AI call · bad number",
   call_dnc: "AI call · do-not-call",
+  sample_viewed: "Opened their sample site",
+  sample_claimed: "Said yes on their sample site",
+  team_alert: "Team alerted",
 };
 
 /** Human label for an event kind (filter options). */
