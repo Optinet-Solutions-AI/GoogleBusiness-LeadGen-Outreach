@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * SettingsMenu.tsx — the gear at the bottom of the sidebar opens a small menu: User manual, API docs, Support, Take
- * the tour (1 Dec 2026, operator: the Resources list "is taking space in the sidebar").
+ * SettingsMenu.tsx — the gear at the bottom of the sidebar opens a small menu: the Test mode switch, Test list, User
+ * manual, API docs, Support, Take the tour (1 Dec 2026, operator: "put the test mode toggle and test list in settings").
  *
- * Inputs:  none (the links are fixed); startTour from the tour store
+ * Inputs:  `testMode` = the Test mode switch (server-read, from the layout); startTour from the tour store
  * Outputs: a menu that opens upward from the gear; closes on a pick, a click elsewhere, Esc or a page change
  * Used by: components/SideNav.tsx
  *
@@ -13,14 +13,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Code2, Compass, HelpCircle, Settings } from "lucide-react";
+import { BookOpen, Code2, Compass, FlaskConical, HelpCircle, Settings } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { startTour } from "@/components/onboarding/tour-store";
 
 const ITEM = "flex w-full items-center gap-2.5 rounded px-2.5 py-1.5 text-left text-[13px] font-medium text-ink-muted hover:bg-surface-alt hover:text-ink";
 const ICON = "h-[15px] w-[15px] text-ink-subtle";
 
-export function SettingsMenu() {
+export function SettingsMenu({ testMode }: { testMode?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -29,9 +29,13 @@ export function SettingsMenu() {
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
+      // A click in the Test mode switch's confirm window (drawn at the top of the page) is not a click elsewhere.
+      if ((e.target as Element | null)?.closest?.("[data-confirm-modal]")) return;
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    // Esc belongs to that window first while it is open.
+    const confirmOpen = () => !!document.querySelector("[data-confirm-modal]");
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !confirmOpen() && setOpen(false);
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -55,7 +59,13 @@ export function SettingsMenu() {
         <Settings className="h-4 w-4" strokeWidth={1.75} />
       </button>
       {open && (
-        <div role="menu" className="ap-pop absolute bottom-10 right-0 z-40 w-[200px] rounded-lg border border-rule bg-surface p-1 shadow-xl">
+        <div role="menu" className="ap-pop absolute bottom-10 right-0 z-40 w-[220px] rounded-lg border border-rule bg-surface p-1 shadow-xl">
+          {/* Test mode: the switch (it asks before either direction) and the list QA sends to. */}
+          {testMode && <div className="p-1.5">{testMode}</div>}
+          <Link role="menuitem" href="/test-list" className={ITEM}>
+            <FlaskConical className={ICON} strokeWidth={1.75} /> Test list
+          </Link>
+          <div className="my-1 border-t border-rule" />
           <Link role="menuitem" href="/manual" className={ITEM}>
             <BookOpen className={ICON} strokeWidth={1.75} /> User manual
           </Link>

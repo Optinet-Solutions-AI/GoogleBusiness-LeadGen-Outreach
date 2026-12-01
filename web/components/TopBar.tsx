@@ -22,13 +22,14 @@ import { MobileNav } from "@/components/MobileNav";
 import { NotificationsBell } from "@/components/NotificationsBell";
 
 export function TopBar({ testMode, stop }: { testMode?: React.ReactNode; stop?: React.ReactNode }) {
+  // `testMode` goes to the phone menu only: on a computer the switch is in the sidebar's gear menu (1 Dec 2026).
   const pathname = usePathname();
   const title = pageTitle(pathname);
 
   return (
     <header className="bg-surface border-b border-rule fixed top-0 inset-x-0 z-50 flex items-center justify-between h-14 px-6">
       <div className="flex items-center gap-3 min-w-0">
-        <MobileNav />
+        <MobileNav testMode={testMode} />
         <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
           <span className="relative inline-flex items-center justify-center h-6 w-6 rounded bg-ink">
             <span className="font-display font-bold text-canvas text-[14px] leading-none">L</span>
@@ -50,7 +51,6 @@ export function TopBar({ testMode, stop }: { testMode?: React.ReactNode; stop?: 
       </div>
 
       <div className="flex items-center gap-3 flex-shrink-0">
-        {testMode}
         {stop}
         <NotificationsBell />
       </div>

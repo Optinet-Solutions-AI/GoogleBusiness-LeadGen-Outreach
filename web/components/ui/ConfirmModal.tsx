@@ -8,7 +8,8 @@
  */
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/Button";
 
 export function ConfirmModal({
@@ -44,9 +45,15 @@ export function ConfirmModal({
     return () => document.removeEventListener("keydown", esc);
   }, [open, busy, onCancel]);
 
-  if (!open) return null;
-  return (
-    <div className="ap-fade fixed inset-0 z-[70] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[2px]" onClick={() => !busy && onCancel()}>
+  // Drawn at the top of the page, not inside whatever opened it: inside a small menu (the gear menu's Test mode
+  // switch, 1 Dec 2026) it was squeezed into the menu's box. `data-confirm-modal` lets that menu tell a click in this
+  // window from a click elsewhere.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  if (!open || !mounted) return null;
+  return createPortal(
+    <div data-confirm-modal className="ap-fade fixed inset-0 z-[70] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[2px]" onClick={() => !busy && onCancel()}>
       <section
         role="dialog"
         aria-modal="true"
@@ -66,6 +73,7 @@ export function ConfirmModal({
           </Button>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -11,7 +11,6 @@
 
 import {
   BellRing,
-  FlaskConical,
   LayoutDashboard,
   Layers,
   UserSearch,
@@ -72,8 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Outreach",
     items: [
       // Autopilot moved into Batches (1 Dec 2026): Find leads → "Autopilot works them"; /brain redirects there.
-      // Test mode (075): QA adds their own email / phone here so test sends reach them.
-      { href: "/test-list", label: "Test list", icon: FlaskConical },
+      // Test list moved into the gear menu with the Test mode switch (operator, 1 Dec 2026); the page stays at /test-list.
       { href: "/campaigns", label: "Campaigns", icon: Megaphone },
       { href: "/inbox", label: "Inbox", icon: MessageSquareText },
       { href: "/email-accounts", label: "Email", icon: Mail },
@@ -87,6 +85,13 @@ export const NAV_GROUPS: NavGroup[] = [
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
+/** Pages that are not in the sidebar but still need a title in the top bar. */
+const EXTRA_TITLES: Record<string, string> = {
+  "/test-list": "Test list",
+  "/manual": "User manual",
+  "/ads": "Ad Library",
+};
+
 /** Best-match page title for a pathname (longest matching href wins). */
 export function pageTitle(pathname: string | null): string {
   if (!pathname || pathname === "/") return "Today";
@@ -97,5 +102,7 @@ export function pageTitle(pathname: string | null): string {
       if (!best || item.href.length > best.href.length) best = item;
     }
   }
-  return best?.label ?? "";
+  if (best) return best.label;
+  const extra = Object.keys(EXTRA_TITLES).find((href) => pathname === href || pathname.startsWith(`${href}/`));
+  return extra ? EXTRA_TITLES[extra] : "";
 }

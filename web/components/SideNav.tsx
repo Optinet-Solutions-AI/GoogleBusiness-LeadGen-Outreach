@@ -4,7 +4,8 @@
  * SideNav.tsx — fixed 224px left rail.
  *
  * Inputs:  NAV_GROUPS (from lib/nav) + current route (usePathname); what's running (useRunning → GET /api/running);
- *          the guided tour's state
+ *          the guided tour's state; `testMode` = the Test mode switch for the gear menu, `testWord` = its state as a
+ *          word under the user's name (both server-read, passed in by the layout)
  * Outputs: white sidebar, 1px right rule. On top, "Running now" (components/running/RunningPanel) while a batch /
  *          Autopilot mission works, waits for you or just finished. Nav is split into labelled SECTIONS (Overview /
  *          Pipeline / Clients / Outreach), ONE open at a time (1 Dec 2026, operator): the section of the page you're
@@ -59,7 +60,7 @@ const TOUR_TARGETS: Record<string, string> = {
   "/campaigns": "nav-campaigns",
 };
 
-export function SideNav() {
+export function SideNav({ testMode, testWord }: { testMode?: React.ReactNode; testWord?: React.ReactNode }) {
   const pathname = usePathname();
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname?.startsWith(href);
@@ -156,9 +157,11 @@ export function SideNav() {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[12.5px] font-semibold text-ink truncate leading-tight">John</p>
-          <p className="text-[11px] text-ink-subtle truncate leading-tight">RateUp</p>
+          <p className="text-[11px] text-ink-subtle truncate leading-tight">
+            RateUp{testWord && <> · {testWord}</>}
+          </p>
         </div>
-        <SettingsMenu />
+        <SettingsMenu testMode={testMode} />
       </div>
     </aside>
   );

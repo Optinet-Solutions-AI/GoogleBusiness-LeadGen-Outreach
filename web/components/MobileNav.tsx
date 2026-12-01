@@ -17,14 +17,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, BookOpen, Code2, HelpCircle, Compass, ChevronDown } from "lucide-react";
+import { Menu, X, BookOpen, Code2, HelpCircle, Compass, ChevronDown, FlaskConical } from "lucide-react";
 import { NAV_GROUPS } from "@/lib/nav";
 import { foldedGroups, type GroupPick } from "@/lib/running/running";
 
 const GROUP_HREFS = NAV_GROUPS.map((g) => ({ label: g.label, hrefs: g.items.map((i) => i.href) }));
 import { startTour } from "@/components/onboarding/tour-store";
 
-export function MobileNav() {
+export function MobileNav({ testMode }: { testMode?: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState<GroupPick | null>(null);
@@ -151,6 +151,14 @@ export function MobileNav() {
           </nav>
 
           <div className="border-t border-rule px-3 py-3 flex-shrink-0">
+            {testMode && <div className="mb-2">{testMode}</div>}
+            <Link
+              href="/test-list"
+              className="group flex items-center gap-3 px-3 py-2 rounded text-ink-muted hover:text-ink hover:bg-surface-alt transition-colors"
+            >
+              <FlaskConical className="h-[17px] w-[17px] text-ink-subtle group-hover:text-ink" strokeWidth={1.75} />
+              <span className="text-[14px] font-medium">Test list</span>
+            </Link>
             <Link
               href="/manual"
               className="group flex items-center gap-3 px-3 py-2 rounded text-ink-muted hover:text-ink hover:bg-surface-alt transition-colors"

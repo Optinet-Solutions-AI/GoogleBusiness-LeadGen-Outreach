@@ -30,8 +30,9 @@ one, reaches out (email sequence, AI phone calls), and tracks every deal to "won
 
 The sidebar (since 1 Dec 2026): one section open at a time. The section of the page you're on is open; click another
 section name (Overview, Pipeline, Clients, Outreach) to open it and close the rest; click the open one to close it.
-Inbox's unread count shows on a closed Outreach. The **Test mode** switch is in the top bar, beside the bell. The
-gear next to your name (bottom of the sidebar) opens User manual, API docs, Support and Take the tour.
+Inbox's unread count shows on a closed Outreach. The gear next to your name (bottom of the sidebar) is Settings: the
+**Test mode** switch, **Test list**, User manual, API docs, Support and Take the tour. Under your name it says
+"Test mode" or "Live", so the state is always visible. On a phone the same things are at the bottom of the menu.
 **Test label** (since 1 Dec 2026): a batch made while Test mode is on is a test batch. It and its leads show a small
 "Test" tag in Batches and Leads, and are left out of every number (Today, Analytics, Cost per reply, Revenue, Status,
 the CRM board). The **Test** switch on a batch's page turns the label on or off for the batch and all its leads.
@@ -404,15 +405,15 @@ Opened by **Send email** on the lead's Contact card, or the envelope button on a
 
 ## Test mode (nothing reaches a real business)
 
-When the **Test mode** switch (top bar, beside the bell) is on, the app sends nothing to a real business: everything
+When the **Test mode** switch (the gear next to your name → Settings) is on, the app sends nothing to a real business: everything
 is **sent to the test list instead**. Emails go to a test address with the subject "[TEST → the business's address] …",
 contact forms are filled on the RateUp test form (see Test form received), AI calls ring a test phone. The same rules
 as live decide who gets contacted; only the recipient changes, so real batches and Brain jobs can be tested end to end.
-How to test: (1) open [Test list](/test-list) (sidebar, or the (i) on the Test mode switch) and add YOUR OWN email and phone
+How to test: (1) open [Test list](/test-list) (the gear next to your name, or the (i) on the Test mode switch) and add YOUR OWN email and phone
 (with the country code); (2) test as normal with real batches; (3) reply from the test inbox to test replies: the reply
 lands on the right lead. A tester's "remove me" is labelled Asked to stop but never unsubscribes the real business.
 "Test mode is on and the Test list has no test …" means a test email or phone is missing from the list: nothing was
-sent. Leads used in testing count as contacted. The Test mode switch sits in the top bar beside the bell (on a phone: just the flask icon and the switch): flipping it asks you to confirm first (going live means real businesses get everything from then on).
+sent. Leads used in testing count as contacted. The Test mode switch sits in the gear menu next to your name (on a phone: at the bottom of the menu): flipping it asks you to confirm first (going live means real businesses get everything from then on).
 
 ## Autopilot (give it a mission in plain words; it was called "Brain")
 
