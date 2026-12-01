@@ -20,6 +20,7 @@ export type ServiceKey =
   | "ai_receptionist"
   | "ai_booking"
   | "seo"
+  | "google_maps"
   | "buy_inventory"
   | "booth_build"
   | "reputation_mgmt"
@@ -31,6 +32,7 @@ export const SERVICES: { key: ServiceKey; label: string }[] = [
   { key: "ai_receptionist", label: "AI voice agent (answers their calls)" },
   { key: "ai_booking", label: "AI booking / calendar agent" },
   { key: "seo", label: "SEO (show up higher on Google)" },
+  { key: "google_maps", label: "Google Maps optimization (rank higher on Maps)" },
   { key: "buy_inventory", label: "We buy their inventory (closing business)" },
   { key: "booth_build", label: "Exhibition stand (trade-show exhibitor)" },
   { key: "reputation_mgmt", label: "Reputation management (low review rating)" },
@@ -415,6 +417,40 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
           ),
         ],
       };
+
+    // Google Maps optimization (operator, 1 Dec 2026): their Google Business Profile, photos and reviews. Their Google
+    // reviews are named only from the measured opening fact (lib/email/opening-fact.ts), never made up.
+    case "google_maps": {
+      const standing = reviews ? ` You have ${reviews}, which is a good start.` : "";
+      return {
+        subject: `${biz} on Google Maps`,
+        body: join(
+          hi,
+          `I was looking at the Google Maps results for a ${niche(l, "business like yours")}${inCity(l)}.${standing} Most people call one of the first three businesses Maps shows them, so that spot brings in a lot of calls.`,
+          "We help local businesses move up on Google Maps: a complete Google profile, fresh photos and posts, the right categories, and more reviews from happy customers.",
+          `Would you like a quick check of where ${biz} shows up on Maps today and what would move it up? It's on us.`,
+          bye,
+        ),
+        followUps: [
+          join(
+            hi,
+            `Following up on the Google Maps check for ${biz}. It's a short list of what's helping your listing and what's holding it back, yours to keep either way.`,
+            "Should I put it together?",
+            bye,
+          ),
+          join(
+            hi,
+            "One quick thought: a Google profile with recent photos, posts and replies to reviews tends to show up higher on Maps, and those are quick to fix.",
+            bye,
+          ),
+          join(
+            hi,
+            "I'll leave it here so I don't fill your inbox. If showing up higher on Google Maps becomes a priority, just reply and I'll help.",
+            bye,
+          ),
+        ],
+      };
+    }
 
     case "buy_inventory":
       return {

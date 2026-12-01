@@ -11,6 +11,7 @@ import { testLabelReady } from "@/lib/test-data";
 import { unstable_cache } from "next/cache";
 import { UserSearch } from "lucide-react";
 import { LeadsTable, type LeadRow } from "@/components/LeadsTable";
+import { NewBatchButton } from "@/components/NewBatchButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { VerifyLeadsButton } from "@/components/VerifyLeadsButton";
@@ -233,7 +234,13 @@ export default async function LeadsPage({ searchParams }: PageProps) {
             have an email ({pct}%)
           </>
         }
-        actions={<VerifyLeadsButton />}
+        actions={
+          // A new search from here too (operator, 1 Dec 2026: "add new button for new batch in leads").
+          <div className="flex items-center gap-2">
+            <VerifyLeadsButton />
+            <NewBatchButton />
+          </div>
+        }
       />
 
       <FilterBar>

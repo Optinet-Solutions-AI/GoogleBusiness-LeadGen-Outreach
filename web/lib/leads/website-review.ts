@@ -109,7 +109,7 @@ export function reviewPrompt(b: {
     `- good_website: a modern, clear, working site that a customer would trust today.`,
     `Judge mostly by how it looks and reads to a customer today, using the measurements as support. Be strict: a site that looks 8+ years old is old_website even if it works.`,
     `Write the summary, design, reasons and pitch in plain English for a salesperson, no jargon. Reasons are short (under 10 words each).`,
-    `For pitch_why and pitch_ideas: no_website → a new website; old_website → a redesign; good_website → AI services (online booking, an AI receptionist that answers calls, a chat assistant), never a website.`,
+    `For pitch_why and pitch_ideas: no_website → a new website; old_website → a redesign; good_website → AI services (online booking, an AI receptionist that answers calls, a chat assistant), SEO (showing up higher on Google) or Google Maps optimization (a better Google profile, photos and reviews), never a website.`,
     ``,
     `Page text (start):`,
     b.text.slice(0, 3000),

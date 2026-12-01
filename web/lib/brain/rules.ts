@@ -84,11 +84,12 @@ export function cleanSettings(raw: unknown): JobSettings {
 }
 
 const OFFERS_BY_SEGMENT: Record<string, ServiceKey[]> = {
-  // Needs a site: the website first, or an AI service (SEO needs a site to rank).
-  no_website: ["website_build", "ai_receptionist", "ai_booking"],
-  old_website: ["website_redesign", "ai_receptionist", "ai_booking", "seo"],
+  // Needs a site: the website first, Google Maps optimization (no site needed), or an AI service (SEO needs a site).
+  // SEO + Google Maps are recommendations too (operator, 1 Dec 2026).
+  no_website: ["website_build", "google_maps", "ai_receptionist", "ai_booking"],
+  old_website: ["website_redesign", "seo", "google_maps", "ai_receptionist", "ai_booking"],
   // A good website is NEVER pitched a website (offer strategy, CLAUDE.md).
-  has_website: ["ai_receptionist", "ai_booking", "seo"],
+  has_website: ["ai_receptionist", "ai_booking", "seo", "google_maps"],
   liquidation: ["buy_inventory"],
   exhibitor: ["booth_build"],
   reputation: ["reputation_mgmt"],
@@ -102,7 +103,7 @@ export function allowedOffers(segment: string | null): ServiceKey[] {
 /** Offers that only fit their own kind of lead (their email names the notice, the show, the rating). */
 const SIGNAL_OFFERS: readonly string[] = ["buy_inventory", "booth_build", "reputation_mgmt"];
 /** The offers any normal business can be sent (Send email's ready-made list, without the three above). */
-export const GENERAL_OFFERS: readonly ServiceKey[] = ["website_build", "website_redesign", "ai_receptionist", "ai_booking", "seo"];
+export const GENERAL_OFFERS: readonly ServiceKey[] = ["website_build", "website_redesign", "ai_receptionist", "ai_booking", "seo", "google_maps"];
 
 /**
  * The offers a PERSON may pick for a row of the plan (30 Nov 2026: "the same list as Send email"), from the row's own

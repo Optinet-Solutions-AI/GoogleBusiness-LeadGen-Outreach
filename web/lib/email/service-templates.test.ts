@@ -18,6 +18,24 @@ const LEAD = {
   senderName: "Sam Cole",
 };
 
+describe("Google Maps optimization (1 Dec 2026)", () => {
+  it("is an offer with its own email about their Google Maps listing", () => {
+    expect(isServiceKey("google_maps")).toBe(true);
+    expect(SERVICES.some((s) => s.key === "google_maps")).toBe(true);
+    const e = serviceEmail("google_maps", LEAD);
+    expect(e.subject).toContain("Joe's Plumbing");
+    expect(e.body).toContain("Google Maps");
+    expect(e.body).toContain("a plumber in Austin");
+    expect(e.followUps.length).toBe(3);
+    expect(spamCheck(e.subject, textToHtml(e.body)).level).toBe("low");
+  });
+  it("names their Google reviews only when we know them", () => {
+    const opening = { kind: "google_reviews" as const, text: "12 reviews on Google (4.6★)", label: "12 Google reviews (4.6★)", checkedAt: null };
+    expect(serviceEmail("google_maps", { ...LEAD, opening }).body).toContain("You have 12 reviews on Google (4.6★)");
+    expect(serviceEmail("google_maps", LEAD).body).not.toMatch(/reviews on Google/);
+  });
+});
+
 describe("serviceEmail", () => {
   it("fills every service with the lead's details, signed by the sender", () => {
     for (const { key } of SERVICES.filter((s) => s.key !== "custom")) {

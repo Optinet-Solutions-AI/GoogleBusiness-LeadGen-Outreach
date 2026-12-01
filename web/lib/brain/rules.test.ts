@@ -22,9 +22,10 @@ const S: JobSettings = DEFAULT_SETTINGS;
 
 describe("allowedOffers", () => {
   it("lists what each kind of lead may be offered", () => {
-    expect(allowedOffers("no_website")).toEqual(["website_build", "ai_receptionist", "ai_booking"]);
-    expect(allowedOffers("old_website")).toEqual(["website_redesign", "ai_receptionist", "ai_booking", "seo"]);
-    expect(allowedOffers("has_website")).toEqual(["ai_receptionist", "ai_booking", "seo"]);
+    // SEO + Google Maps optimization are recommendations too (operator, 1 Dec 2026). SEO needs a site; Maps doesn't.
+    expect(allowedOffers("no_website")).toEqual(["website_build", "google_maps", "ai_receptionist", "ai_booking"]);
+    expect(allowedOffers("old_website")).toEqual(["website_redesign", "seo", "google_maps", "ai_receptionist", "ai_booking"]);
+    expect(allowedOffers("has_website")).toEqual(["ai_receptionist", "ai_booking", "seo", "google_maps"]);
     expect(allowedOffers("liquidation")).toEqual(["buy_inventory"]);
     expect(allowedOffers("exhibitor")).toEqual(["booth_build"]);
     expect(allowedOffers("reputation")).toEqual(["reputation_mgmt"]);
@@ -39,7 +40,7 @@ describe("allowedOffers", () => {
 
 describe("allowedMoves", () => {
   it("gives every channel the lead has and the job switched on", () => {
-    expect(allowedMoves(facts(), S)).toEqual({ offers: ["website_build", "ai_receptionist", "ai_booking"], channels: ["email", "form", "call"], skip: null });
+    expect(allowedMoves(facts(), S)).toEqual({ offers: ["website_build", "google_maps", "ai_receptionist", "ai_booking"], channels: ["email", "form", "call"], skip: null });
   });
 
   it("drops a channel the lead can't use", () => {
@@ -151,7 +152,7 @@ describe("cleanSettings keeps the setup choices (30 Nov 2026)", () => {
 
 describe("the offers a person may pick on the plan (30 Nov 2026)", () => {
   it("a normal lead: its usual offers first, then the other general ones (as Send email lists them)", () => {
-    expect(operatorOffers(["ai_receptionist", "ai_booking", "seo"])).toEqual(["ai_receptionist", "ai_booking", "seo", "website_build", "website_redesign"]);
+    expect(operatorOffers(["ai_receptionist", "ai_booking", "seo"])).toEqual(["ai_receptionist", "ai_booking", "seo", "website_build", "website_redesign", "google_maps"]);
   });
   it("a closing business, an exhibitor or a low-rated business keeps only its own offer", () => {
     expect(operatorOffers(["booth_build"])).toEqual(["booth_build"]);

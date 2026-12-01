@@ -379,6 +379,10 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    outside the set are refused (an offer's own closing line is NOT one of them: it can be reworded). 40 asks per offer
    per day; a suggestion lasts 30 minutes.
    ↓
+   SEO + GOOGLE MAPS (1 Dec 2026, operator): new offer `google_maps` (Google Maps optimization: profile, photos, posts,
+   reviews; ready-made email opens with the measured Google reviews fact). Allowed (lib/brain/rules.ts): no_website →
+   website_build, google_maps, AI…; old_website → redesign, seo, google_maps, AI…; has_website → AI…, seo, google_maps.
+   The judge and the AI website check's pitch consider SEO / Maps. Find leads defaults to 5 leads; Leads has Find leads.
    INBOX VS SENT (1 Dec 2026, operator): a thread is in Inbox only once the business wrote to us (an inbound email,
    needs_reply or stage replied; lib/inbox/folders.ts); what we only sent (emails, contact forms) is in the Sent folder
    and is never unread; the unread badge counts replies only.

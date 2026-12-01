@@ -56,6 +56,10 @@ describe("openingFact", () => {
     expect(openingFact("website_redesign", site({ mobile_meta: false }), NOW)?.checkedAt).toBe("2026-11-28T10:00:00.000Z");
   });
 
+  it("Google Maps optimization: the same Google reviews fact as a new website (1 Dec 2026)", () => {
+    expect(openingFact("google_maps", { googleRating: 4.8, googleReviews: 52, site: null }, NOW)?.text).toBe("52 reviews on Google (4.8★)");
+    expect(openingFact("google_maps", { googleRating: 5, googleReviews: 4, site: null }, NOW)).toBeNull();
+  });
   it("other offers get no fact", () => {
     const all = { googleRating: 4.8, googleReviews: 52, site: site({ mobile_meta: false, has_booking: false }).site };
     for (const k of ["ai_receptionist", "seo", "buy_inventory", "booth_build", "reputation_mgmt", "custom"] as const) {

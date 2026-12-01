@@ -85,6 +85,7 @@ export function judgeInstructions(): string {
     "You decide how a small outreach team should approach ONE local business. Reply with JSON only.",
     "You may only pick an offer from the allowed offers and channels from the allowed channels listed for this business. Never add one.",
     "Pick the offer that fits what you are told about the business. A business with a good website is never offered a website.",
+    "SEO (seo) fits a business whose website exists but would show up better on Google; Google Maps optimization (google_maps) fits a business that depends on local customers finding it on Maps, with or without a website. Consider them as seriously as the AI services.",
     "Skip (contact=false) only for a clear reason in the facts: it looks permanently closed, it is a big chain or a head office, it is not a real business, or nothing listed fits it. A low rating or few reviews is NOT a reason to skip.",
     "When unsure, contact it with every allowed channel: the team would rather reach a business than miss it.",
     "reason: ONE plain sentence for a non-technical reader, about this business (not about rules). No names of people, no email addresses, no phone numbers.",

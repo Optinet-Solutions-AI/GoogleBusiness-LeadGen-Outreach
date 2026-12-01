@@ -163,7 +163,7 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
   const [country, setCountry] = useState<CountryCode>((pf?.countryCode as CountryCode) || "us");
   const [city, setCity] = useState(pf ? pf.place : "Mobile, AL");
   const [scraper, setScraper] = useState<Scraper>("apify");
-  const [limit, setLimit] = useState(pf?.count ?? 20);
+  const [limit, setLimit] = useState(pf?.count ?? 5);
   // The three AI checks (1 Dec 2026, was one "Run AI Lookup" box): manual = all ticked (as before); Autopilot = none
   // unless the mission needs one (a gap that reads the website check: ticked and locked).
   const gap = prefill?.gap ?? null;

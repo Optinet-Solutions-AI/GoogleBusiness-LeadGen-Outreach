@@ -57,7 +57,7 @@ describe("judgeInput", () => {
 
   it("lists only the allowed offers and channels, by key", () => {
     const text = judgeInput({ lead: lead(), moves, place: "Austin, TX" });
-    expect(text).toContain("Allowed offers (key = meaning): website_build = New website; ai_receptionist = AI voice agent (answers their calls); ai_booking = AI booking / calendar agent");
+    expect(text).toContain("Allowed offers (key = meaning): website_build = New website; google_maps = Google Maps optimization (rank higher on Maps); ai_receptionist = AI voice agent (answers their calls); ai_booking = AI booking / calendar agent");
     expect(text).toContain("Allowed channels (keys): email, form, call");
     expect(text).not.toContain("seo");
   });

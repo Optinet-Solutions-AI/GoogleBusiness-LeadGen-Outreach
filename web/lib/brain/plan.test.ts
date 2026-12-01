@@ -55,7 +55,7 @@ describe("buildPlan", () => {
     const r = await buildPlan("J1", d);
     expect(r).toMatchObject({ rows: 2, contact: 2 });
     expect(saved[0]).toMatchObject({ job_id: "J1", lead_id: "A", decision: "contact", offer: "ai_receptionist", channels: ["email"], source: "ai", approved: true, reason: "Busy shop." });
-    expect(saved[0].allowed_offers).toEqual(["website_build", "ai_receptionist", "ai_booking"]);
+    expect(saved[0].allowed_offers).toEqual(["website_build", "google_maps", "ai_receptionist", "ai_booking"]);
     expect(saved[0].allowed_channels).toEqual(["email", "form", "call"]);
     expect(d.addSpend).toHaveBeenCalledWith("J1", 0.008);
     expect(d.updateJob).toHaveBeenLastCalledWith("J1", expect.objectContaining({ status: "review", notice: null }), ["planning"]);

@@ -54,7 +54,8 @@ const OLD_YEAR_GAP = 3;
 
 /** The fact this offer's first email opens with, or null. */
 export function openingFact(offer: ServiceKey, f: LeadFacts, now: Date = new Date()): OpeningFact | null {
-  if (offer === "website_build") return reviewsFact(f);
+  // Google Maps optimization opens with the same measured fact: their Google reviews (1 Dec 2026).
+  if (offer === "website_build" || offer === "google_maps") return reviewsFact(f);
   const site = freshSite(f, now);
   if (!site) return null;
   const c = site.checks;
