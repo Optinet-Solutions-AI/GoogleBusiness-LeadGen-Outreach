@@ -1,4 +1,4 @@
-# Find leads on directories (Yelp; Angi and Booking.com next)
+# Find leads on directories (Yelp, Angi, Booking.com)
 
 Local businesses listed on Yelp (later Angi, Booking.com), found through Apify robots. They are ordinary leads: the
 same checks (AI Lookup, website check, lead score), the same offers and the same outreach as a Google Maps search.
@@ -33,11 +33,25 @@ robot, $0.18 in all).
   formatted "(865) 213-5072"; a pro whose street is hidden ("Located In:") is a service-area business.
 - Code: `lib/services/angi.ts` (+ test, fixture), stage 1 scraper `angi`.
 
-## Booking.com (next)
+## Booking.com
 
-- `voyager~booking-scraper` with a filter for independent places (B&Bs, guesthouses, holiday homes): chains came back
-  with head-office emails. Pitch: their own booking website (no Booking.com fee).
-- Facebook search (`apify~facebook-search-scraper`) is NOT a source: it ignored the city and returned personal profiles.
+- Robot: `voyager~booking-scraper` (98% of 320,000 runs succeeded) with `extractAdditionalHotelData` (the email +
+  phone each place publishes on Booking.com). About $0.01 a place; asked for 3x the limit.
+- Only small independent places: `lib/booking-types.ts` isIndependent drops chains (by name, company or email domain:
+  Marriott, Hilton… came back in the test with head-office emails) and management companies (a host with 5+ listings,
+  e.g. Evolve). The niche is the property type (`bookingType`: "B&B" → Bed and breakfasts, "vacation rentals" →
+  Holiday homes, "guest house", "hotel", "motel"…); Find leads says before Start when it can't tell. A city is needed
+  ("Knoxville, TN" is sent as "Knoxville, Tennessee").
+- Booking's 0–10 score is stored as stars (÷2). Its own website is looked for like Angi's (free domain guess).
+- Offer: **Direct booking website** (`direct_booking`, the default for `place_id` "booking:…" via
+  `defaultServiceFor`): their own booking page so guests book them without Booking's commission. Never claims numbers
+  we don't know. Listed for any lead in Send email / Autopilot (GENERAL_OFFERS). No Voizo script yet: no AI calls on it.
+- Code: `lib/services/booking.ts` (+ test, fixture), stage 1 scraper `booking`.
+
+## Not a source
+
+- Facebook search (`apify~facebook-search-scraper`): it ignored the city and returned personal profiles.
+- Instagram search: runs fail a quarter of the time and profiles rarely say the city.
 
 ## Rules
 

@@ -1,7 +1,7 @@
 /**
  * pricing.ts — Per-batch cost estimator, split into scrape vs build.
  *
- * Inputs:  scraper ('apify' | 'outscraper' | 'google_places' | 'warn' | 'sec' | 'exhibitors' | 'trustpilot' | 'tripadvisor' | 'yelp' | 'angi'), limit
+ * Inputs:  scraper ('apify' | 'outscraper' | 'google_places' | 'warn' | 'sec' | 'exhibitors' | 'trustpilot' | 'tripadvisor' | 'yelp' | 'angi' | 'booking'), limit
  * Outputs: Estimate { scrape: CostGroup, build: CostGroup, total_usd, ... }
  *          - scrape.subtotal_usd: stage-1 API cost (one Maps lookup)
  *          - build.subtotal_usd:  per-qualifying-lead Gemini copy + Photos API
@@ -16,7 +16,7 @@
 import { REVIEW_SITE_MAX_PER_QUERY, robotAsk } from "./review-sites";
 
 /** Every batch source. The batch API and the cost preview both validate against this one list. */
-export const SCRAPERS = ["apify", "google_places", "outscraper", "warn", "sec", "exhibitors", "trustpilot", "tripadvisor", "yelp", "angi", "import"] as const;
+export const SCRAPERS = ["apify", "google_places", "outscraper", "warn", "sec", "exhibitors", "trustpilot", "tripadvisor", "yelp", "angi", "booking", "import"] as const;
 export type Scraper = (typeof SCRAPERS)[number];
 
 // ─────────── Pricing constants (USD) ───────────
@@ -60,6 +60,10 @@ export const YELP_MAX_PER_QUERY = 300;
 export const ANGI_USD_PER_PRO = 0.002;
 export const ANGI_RUN_USD = 0.001;
 export const ANGI_MAX_PER_QUERY = 300;
+// Booking.com (Apify robot voyager~booking-scraper, price read 2 Dec 2026): per place + its details (the email / phone
+// it publishes), asked for 3x the limit (chains and management companies are dropped).
+export const BOOKING_USD_PER_PLACE = 0.01;
+export const BOOKING_MAX_PER_QUERY = 300;
 export const AI_RESEARCH_USD_PER_LEAD = 0.02;
 /** OpenAI website check (screenshot + measurements → No / Old / Good website), about a cent a site (25 Nov 2026). */
 export const WEBSITE_AI_USD_PER_LEAD = 0.01;
@@ -236,6 +240,13 @@ export function estimate(scraper: Scraper, limit: number, opts: { aiCap?: number
     scrapeLines.push({ item: "Angi pros (robot)", qty: ask, unit_usd: ANGI_USD_PER_PRO, cost_usd: round4(ask * ANGI_USD_PER_PRO) });
     scrapeLines.push({ item: "Angi run start", qty: 1, unit_usd: ANGI_RUN_USD, cost_usd: ANGI_RUN_USD });
     scraperCost = ask * ANGI_USD_PER_PRO + ANGI_RUN_USD;
+  } else if (scraper === "booking") {
+    // Small independent places to stay on Booking.com: the robot (3x asked), then the usual checks (below).
+    if (limit > BOOKING_MAX_PER_QUERY / 3) warnings.push(`limit ${limit} is more than one Booking.com search gives (about ${BOOKING_MAX_PER_QUERY / 3} independents)`);
+    eff = Math.min(limit, BOOKING_MAX_PER_QUERY / 3);
+    const ask = Math.min(eff * 3, BOOKING_MAX_PER_QUERY);
+    scrapeLines.push({ item: "Booking.com places with their contact details (robot; chains left out)", qty: ask, unit_usd: BOOKING_USD_PER_PLACE, cost_usd: round4(ask * BOOKING_USD_PER_PLACE) });
+    scraperCost = ask * BOOKING_USD_PER_PLACE;
   } else if (scraper === "import") {
     // A list the operator attached to a Brain job (27 Nov 2026): no scraping; every row is already a business to check.
     eff = limit;
@@ -252,7 +263,7 @@ export function estimate(scraper: Scraper, limit: number, opts: { aiCap?: number
   const qualifying = Math.max(1, Math.floor(eff * QUALIFY_RATE));
 
   // Google Maps leads: AI research runs first on each qualified lead (up to the per-batch limit).
-  if (scraper === "apify" || scraper === "outscraper" || scraper === "google_places" || scraper === "yelp" || scraper === "angi") {
+  if (scraper === "apify" || scraper === "outscraper" || scraper === "google_places" || scraper === "yelp" || scraper === "angi" || scraper === "booking") {
     // The OpenAI website check on each lead with a website (counted on every qualified lead: an upper bound).
     const siteChecks = Math.min(qualifying, siteCap);
     if (siteChecks > 0) {
@@ -328,7 +339,11 @@ export function estimate(scraper: Scraper, limit: number, opts: { aiCap?: number
  * Spending cap for one review-site robot run (Apify maxTotalChargeUsd): 1.5x the robot's estimated cost for the rows
  * asked, never below $0.05, so a run can't overspend even if the robot misbehaves.
  */
-export function robotCapUsd(scraper: "trustpilot" | "tripadvisor" | "yelp" | "angi", limit: number): number {
+export function robotCapUsd(scraper: "trustpilot" | "tripadvisor" | "yelp" | "angi" | "booking", limit: number): number {
+  if (scraper === "booking") {
+    const n = Math.min(Math.max(1, limit) * 3, BOOKING_MAX_PER_QUERY);
+    return Math.max(0.05, round4(n * BOOKING_USD_PER_PLACE * 1.5));
+  }
   if (scraper === "angi") {
     const n = Math.min(Math.max(1, limit) + 5, ANGI_MAX_PER_QUERY);
     return Math.max(0.05, round4((n * ANGI_USD_PER_PRO + ANGI_RUN_USD) * 1.5));
@@ -354,6 +369,7 @@ export function compare(limit: number, opts: { aiCap?: number; siteCap?: number;
     tripadvisor: estimate("tripadvisor", limit, opts),
     yelp: estimate("yelp", limit, opts),
     angi: estimate("angi", limit, opts),
+    booking: estimate("booking", limit, opts),
     import: estimate("import", limit, opts),
   };
 }

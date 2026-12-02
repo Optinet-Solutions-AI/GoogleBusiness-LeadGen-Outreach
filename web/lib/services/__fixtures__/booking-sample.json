@@ -1,0 +1,134 @@
+[
+ {
+  "name": "Marriott Knoxville Downtown",
+  "type": "hotel",
+  "url": "https://www.booking.com/hotel/us/holiday-inn-knoxville-downtown-convention-center.en-gb.html?lang=en-gb&group_children=0&soz=1&explicit_lang_change=1&selected_currency=USD&group_adults=2&no_rooms=1&lang_changed=1&explicit_curr_change=1",
+  "address": {
+   "full": "525 Henley Street, Knoxville, 37902, United States",
+   "country": "us",
+   "city": "Knoxville"
+  },
+  "location": {
+   "lat": "35.96288",
+   "lng": "-83.922676"
+  },
+  "rating": 8.3,
+  "reviews": 228,
+  "stars": 4,
+  "hostInfo": null,
+  "traderInfo": {
+   "isBusiness": null,
+   "email": "customer.care@marriott.com",
+   "phone": "+1888 236 2427",
+   "companyName": "Marriott International, Inc.",
+   "firstName": null,
+   "middleName": null,
+   "lastName": null,
+   "registrationNumber": "52-2055918",
+   "tradeRegisterName": "Department of the Treasury Internal Revenue Service",
+   "address": {
+    "street": "7750 Wisconsin Avenue",
+    "street2": null,
+    "postalCode": "20814",
+    "city": "Bethesda",
+    "countryCode": "US",
+    "state": "Maryland"
+   }
+  },
+  "image": "https://cf.bstatic.com/xdata/images/hotel/max1024x768/517602886.jpg?k=e652420d46b5f6bfa00d51a5f6fbb830210356615e8f10418795b8568ecd9171&o=",
+  "images": [
+   "https://cf.bstatic.com/xdata/images/hotel/max1024x768/517602886.jpg?k=e652420d46b5f6bfa00d51a5f6fbb830210356615e8f10418795b8568ecd9171&o=&hp=1",
+   "https://cf.bstatic.com/xdata/images/hotel/max1024x768/686318552.jpg?k=78c2195258781da361b2663b4799dd3c01adb5623ce08da105779413e6cd6bbe&o=&hp=1"
+  ],
+  "hotelId": 189803
+ },
+ {
+  "name": "Loft in the Heart of Dtwn Knoxville",
+  "type": "holiday_home",
+  "url": "https://www.booking.com/hotel/us/stylish-dtwn-knoxville-condo-with-rooftop-deck.en-gb.html?lang=en-gb&group_children=0&soz=1&explicit_lang_change=1&selected_currency=USD&group_adults=2&no_rooms=1&lang_changed=1&explicit_curr_change=1",
+  "address": {
+   "full": "Knoxville, 37902, United States",
+   "country": "us",
+   "city": "Knoxville"
+  },
+  "location": {
+   "lat": "35.9634983318938",
+   "lng": "-83.92009324564143"
+  },
+  "rating": 9.5,
+  "reviews": 2,
+  "stars": null,
+  "hostInfo": {
+   "name": "Evolve",
+   "managedProperties": 32337
+  },
+  "traderInfo": {
+   "isBusiness": null,
+   "email": "travel@evolve.com",
+   "phone": "+1(877) 818-1014",
+   "companyName": "Evolve Vacation Rental Network, Inc.",
+   "firstName": null,
+   "middleName": null,
+   "lastName": null,
+   "registrationNumber": "27-4745991",
+   "tradeRegisterName": "Delaware Corporation - EVOLVE VACATION RENTAL NETWORK INC",
+   "address": {
+    "street": "717 17th St",
+    "street2": "Suite 2100",
+    "postalCode": "80202",
+    "city": "Denver",
+    "countryCode": "US",
+    "state": "CO"
+   }
+  },
+  "image": "https://cf.bstatic.com/xdata/images/hotel/max1024x768/560304545.jpg?k=c43bff2ba95259be47e3be116932a61723f2d61a27ae01d40cc981a68b1c95b3&o=",
+  "images": [
+   "https://cf.bstatic.com/xdata/images/hotel/max1024x768/560304545.jpg?k=c43bff2ba95259be47e3be116932a61723f2d61a27ae01d40cc981a68b1c95b3&o=&hp=1",
+   "https://cf.bstatic.com/xdata/images/hotel/max1024x768/560304590.jpg?k=0278253e5b456e96051274c0005ae32424170a113d0022e65a25667acf9cb995&o=&hp=1"
+  ],
+  "hotelId": 12118672
+ },
+ {
+  "name": "The Oliver Hotel Knoxville, by Oliver",
+  "type": "hotel",
+  "url": "https://www.booking.com/hotel/us/the-oliver.en-gb.html?lang=en-gb&group_children=0&soz=1&explicit_lang_change=1&selected_currency=USD&group_adults=2&no_rooms=1&lang_changed=1&explicit_curr_change=1",
+  "address": {
+   "full": "407 Union Ave, Knoxville, TN 37902, United States",
+   "country": "us",
+   "city": "Knoxville"
+  },
+  "location": {
+   "lat": "35.964647",
+   "lng": "-83.919711"
+  },
+  "rating": 9.4,
+  "reviews": 149,
+  "stars": 4,
+  "hostInfo": null,
+  "traderInfo": {
+   "isBusiness": null,
+   "email": "hello@fairlanehotel.com",
+   "phone": "+1615-988-8511",
+   "companyName": "SHMG 401 Union Manager LLC",
+   "firstName": null,
+   "middleName": null,
+   "lastName": null,
+   "registrationNumber": "39-3901799",
+   "tradeRegisterName": "Kenneth F Reinke SOLE MBR",
+   "address": {
+    "street": "885 OAK GROVE AVE",
+    "street2": "STE 205",
+    "postalCode": "94025",
+    "city": "Menlo Park",
+    "countryCode": "US",
+    "state": "CA"
+   }
+  },
+  "image": "https://cf.bstatic.com/xdata/images/hotel/max1024x768/140935548.jpg?k=009c21a05bafd87571a382653f6a6274c402c6daeba0c0ac9ad7e9454ee9a52e&o=",
+  "images": [
+   "https://cf.bstatic.com/xdata/images/hotel/max1024x768/140935548.jpg?k=009c21a05bafd87571a382653f6a6274c402c6daeba0c0ac9ad7e9454ee9a52e&o=&hp=1",
+   "https://cf.bstatic.com/xdata/images/hotel/max1024x768/284545191.jpg?k=95b31f4ffa8ef0bd3fdd4e3e6797029967b7136398ece815ff0c48328cc1fc8d&o=&hp=1"
+  ],
+  "hotelId": 3371308
+ }
+]

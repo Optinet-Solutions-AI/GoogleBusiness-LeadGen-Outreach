@@ -103,7 +103,7 @@ export function allowedOffers(segment: string | null): ServiceKey[] {
 /** Offers that only fit their own kind of lead (their email names the notice, the show, the rating). */
 const SIGNAL_OFFERS: readonly string[] = ["buy_inventory", "booth_build", "reputation_mgmt"];
 /** The offers any normal business can be sent (Send email's ready-made list, without the three above). */
-export const GENERAL_OFFERS: readonly ServiceKey[] = ["website_build", "website_redesign", "ai_receptionist", "ai_booking", "seo", "google_maps"];
+export const GENERAL_OFFERS: readonly ServiceKey[] = ["website_build", "website_redesign", "ai_receptionist", "ai_booking", "seo", "google_maps", "direct_booking"];
 
 /**
  * The offers a PERSON may pick for a row of the plan (30 Nov 2026: "the same list as Send email"), from the row's own

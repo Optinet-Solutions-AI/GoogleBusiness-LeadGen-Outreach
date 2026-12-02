@@ -16,7 +16,7 @@
  */
 import { isNoCallCountry } from "@/lib/leads/contact-readiness";
 import { resolveSegment } from "@/lib/segment";
-import { askFirstKey, defaultService, followUpSubject, readServiceKey, serviceEmail, serviceKeyLabel, SERVICES, type ServiceKey } from "@/lib/email/service-templates";
+import { askFirstKey, defaultService, defaultServiceFor, followUpSubject, readServiceKey, serviceEmail, serviceKeyLabel, SERVICES, type ServiceKey } from "@/lib/email/service-templates";
 import { leftoverTokens, renderTemplate, usesToken, varsForLead } from "@/lib/email/template-render";
 import { armKey, nextVariant, type Variant } from "@/lib/email/wording-test";
 import type { EmailUsed } from "@/lib/email/email-results";
@@ -26,6 +26,8 @@ import { compareUrlFrom } from "@/lib/sample-site/compare";
 
 export interface BatchLead {
   id: string;
+  /** "booking:<id>" for a place found on Booking.com (offer direct_booking). */
+  place_id?: string | null;
   business_name: string;
   email: string | null;
   verification_status: string | null;
@@ -95,7 +97,7 @@ export function skipReason(l: BatchLead, o: { emailed: Set<string>; includeEu: b
 
 /** The offer Send email would start this lead on. */
 export function offerFor(l: BatchLead): ServiceKey {
-  return defaultService(resolveSegment(l));
+  return defaultServiceFor(resolveSegment(l), l.place_id);
 }
 
 /** A running wording test, with how many sends each version has so far. */

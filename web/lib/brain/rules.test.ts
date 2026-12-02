@@ -152,7 +152,7 @@ describe("cleanSettings keeps the setup choices (30 Nov 2026)", () => {
 
 describe("the offers a person may pick on the plan (30 Nov 2026)", () => {
   it("a normal lead: its usual offers first, then the other general ones (as Send email lists them)", () => {
-    expect(operatorOffers(["ai_receptionist", "ai_booking", "seo"])).toEqual(["ai_receptionist", "ai_booking", "seo", "website_build", "website_redesign", "google_maps"]);
+    expect(operatorOffers(["ai_receptionist", "ai_booking", "seo"])).toEqual(["ai_receptionist", "ai_booking", "seo", "website_build", "website_redesign", "google_maps", "direct_booking"]);
   });
   it("a closing business, an exhibitor or a low-rated business keeps only its own offer", () => {
     expect(operatorOffers(["booth_build"])).toEqual(["booth_build"]);

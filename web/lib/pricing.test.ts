@@ -88,6 +88,7 @@ describe("robotCapUsd", () => {
     expect(robotCapUsd("trustpilot", 1000)).toBe(0.081);
     expect(robotCapUsd("yelp", 5)).toBe(0.05);
     expect(robotCapUsd("angi", 100)).toBeCloseTo((105 * 0.002 + 0.001) * 1.5, 4);
+    expect(robotCapUsd("booking", 5)).toBeCloseTo(15 * 0.01 * 1.5, 4);
     expect(robotCapUsd("yelp", 100)).toBeCloseTo((100 * 0.005 + 0.001) * 1.5, 4);
   });
 });
@@ -96,7 +97,7 @@ import { SCRAPERS } from "./pricing";
 
 describe("SCRAPERS (the one list both the batch and the cost-preview APIs accept)", () => {
   it("includes every source and each one has a price", () => {
-    expect(SCRAPERS).toEqual(["apify", "google_places", "outscraper", "warn", "sec", "exhibitors", "trustpilot", "tripadvisor", "yelp", "angi", "import"]);
+    expect(SCRAPERS).toEqual(["apify", "google_places", "outscraper", "warn", "sec", "exhibitors", "trustpilot", "tripadvisor", "yelp", "angi", "booking", "import"]);
     for (const s of SCRAPERS) expect(() => estimate(s, 10), s).not.toThrow();
   });
 });

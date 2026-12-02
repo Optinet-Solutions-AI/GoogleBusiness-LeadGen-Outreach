@@ -47,6 +47,8 @@ import { searchYelp } from "../services/yelp";
 import { searchAngi } from "../services/angi";
 import { zipsForCity } from "../services/zip-codes";
 import { angiTrade } from "../angi-trades";
+import { searchBooking } from "../services/booking";
+import { bookingType } from "../booking-types";
 import { robotCapUsd } from "../pricing";
 import { PLATFORM_LABEL } from "../review-sites";
 import { chunk, splitRefound } from "./refound";
@@ -91,7 +93,7 @@ export interface Batch {
   id: string;
   niche: string;
   city: string;
-  scraper: "apify" | "google_places" | "outscraper" | "warn" | "sec" | "exhibitors" | "trustpilot" | "tripadvisor" | "yelp" | "angi";
+  scraper: "apify" | "google_places" | "outscraper" | "warn" | "sec" | "exhibitors" | "trustpilot" | "tripadvisor" | "yelp" | "angi" | "booking";
   limit: number | null;
   template_slug: string;
   /** ISO 3166-1 alpha-2 (lowercase). Optional for legacy rows that predate
@@ -353,6 +355,22 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
     });
     raw = found.leads;
     robotRun = { label: "Angi", found: found.found, usageUsd: found.usageUsd, cutShort: found.cutShort };
+  } else if (batch.scraper === "booking") {
+    // Small independent places to stay on Booking.com (2 Dec 2026, workflows/find_leads_on_directories.md): the niche
+    // becomes a property type ("B&B" → Bed and breakfasts); chains and management companies are left out.
+    if (isAny) throw new Error("Booking.com searches one kind of place at a time (B&Bs, guest houses, holiday homes…).");
+    const type = bookingType(batch.niche);
+    if (!type) throw new Error(`Booking.com has no "${batch.niche}". Try B&Bs, guest houses, holiday homes, hotels or motels.`);
+    if (!batch.city?.trim()) throw new Error('Booking.com searches need a city, like "Knoxville, TN".');
+    const found = await searchBooking({
+      type,
+      city: batch.city,
+      limit,
+      maxChargeUsd: robotCapUsd("booking", limit),
+      shouldStop: () => ctl?.stopRequested() === "cancel",
+    });
+    raw = found.leads;
+    robotRun = { label: "Booking.com", found: found.found, usageUsd: found.usageUsd, cutShort: found.cutShort };
   } else {
     throw new Error(`unknown scraper: ${batch.scraper}`);
   }
@@ -360,7 +378,7 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
   const isSignalSource = isWarn || batch.scraper === "sec" || batch.scraper === "exhibitors" || isReviewSite;
 
   // An "Any" batch can find the same place under two niches (a locksmith that's also a "key cutter"): keep one.
-  if (isAny || isReviewSite || batch.scraper === "yelp" || batch.scraper === "angi") raw = dedupeByPlace(raw);
+  if (isAny || isReviewSite || batch.scraper === "yelp" || batch.scraper === "angi" || batch.scraper === "booking") raw = dedupeByPlace(raw);
 
   // Re-notices of one company: keep the earliest, persist the rest as rejected.
   const { drop } = dedupeByCompany(raw);
@@ -837,10 +855,10 @@ async function enrichOne(
   // needs_improvement/website_score, which routeOffer uses to pick the segment
   // (healthy sites are KEPT as has_website, not dropped). No-website leads skip
   // the audit. routeOffer is pure.
-  // Angi shows no website (2 Dec 2026): look for the business's own site first (free domain guess, checked against the
+  // Angi and Booking.com show no website (2 Dec 2026): look for the business's own site first (free domain guess, checked against the
   // name), so a pro with a site isn't pitched a "new website". Not found = no website, as for Google; AI Lookup's
   // website still shows in the Google vs AI box for a Verify.
-  if (typeof row.place_id === "string" && row.place_id.startsWith("angi:") && row.has_website !== true) {
+  if (typeof row.place_id === "string" && /^(angi|booking):/.test(row.place_id) && row.has_website !== true) {
     try {
       const site = await findCompanyWebsite(String(row.business_name ?? ""));
       if (site) {

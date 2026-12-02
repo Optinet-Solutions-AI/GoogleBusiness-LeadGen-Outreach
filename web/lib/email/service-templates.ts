@@ -21,6 +21,7 @@ export type ServiceKey =
   | "ai_booking"
   | "seo"
   | "google_maps"
+  | "direct_booking"
   | "buy_inventory"
   | "booth_build"
   | "reputation_mgmt"
@@ -33,6 +34,7 @@ export const SERVICES: { key: ServiceKey; label: string }[] = [
   { key: "ai_booking", label: "AI booking / calendar agent" },
   { key: "seo", label: "SEO (show up higher on Google)" },
   { key: "google_maps", label: "Google Maps optimization (rank higher on Maps)" },
+  { key: "direct_booking", label: "Direct booking website (guests book them, no Booking.com fee)" },
   { key: "buy_inventory", label: "We buy their inventory (closing business)" },
   { key: "booth_build", label: "Exhibition stand (trade-show exhibitor)" },
   { key: "reputation_mgmt", label: "Reputation management (low review rating)" },
@@ -147,6 +149,17 @@ export interface ServiceEmail {
   body: string;
   /** Up to three follow-ups, sent 4, 8 and 12 days later, only if they don't reply (3 since 25 Nov 2026). */
   followUps: [string, string, string];
+}
+
+/**
+ * The offer for a lead found on Booking.com (2 Dec 2026, operator): its own booking website, so guests book it directly
+ * instead of paying Booking's commission. Any other lead: the segment's offer (defaultService). Closing / exhibitor /
+ * reputation leads keep theirs.
+ */
+export function defaultServiceFor(segment: string | null | undefined, placeId?: string | null): ServiceKey {
+  const ordinary = segment === "no_website" || segment === "old_website" || segment === "has_website";
+  if (ordinary && typeof placeId === "string" && placeId.startsWith("booking:")) return "direct_booking";
+  return defaultService(segment);
 }
 
 /** The service that fits the lead's segment: what the automated outreach would have pitched. */
@@ -451,6 +464,38 @@ export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
         ],
       };
     }
+
+    // Direct booking website (2 Dec 2026): small places to stay found on Booking.com. No claim about their commission
+    // or bookings (we don't know them): only that a direct booking page lets guests book without the middleman.
+    case "direct_booking":
+      return {
+        subject: `Direct bookings for ${biz}`,
+        body: join(
+          hi,
+          `I came across ${biz} on Booking.com${inCity(l)}. Every booking that comes through there carries Booking's commission, and the guest belongs to Booking, not to you.`,
+          "We build small places to stay their own booking website: your photos and rooms, live availability and secure payment, so guests who find you can book you directly and come back next time without the middleman.",
+          `Would you like to see what a direct booking page for ${biz} could look like? It's on us.`,
+          bye,
+        ),
+        followUps: [
+          join(
+            hi,
+            `Following up on the direct booking page for ${biz}. You'd keep your Booking.com listing; the page just gives returning and referred guests a way to book you directly.`,
+            "Should I put a sample together?",
+            bye,
+          ),
+          join(
+            hi,
+            "One quick thought: guests who've stayed once often search for the place by name. A booking page of your own is where they land then, instead of back on Booking.com.",
+            bye,
+          ),
+          join(
+            hi,
+            "I'll leave it here so I don't fill your inbox. If more direct bookings become a priority, just reply and I'll help.",
+            bye,
+          ),
+        ],
+      };
 
     case "buy_inventory":
       return {

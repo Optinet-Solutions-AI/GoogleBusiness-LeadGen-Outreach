@@ -65,6 +65,7 @@ import {
 import { listDesigns } from "@/lib/templates/registry";
 import { US_STATES } from "@/lib/data/us-states";
 import { angiTrade } from "@/lib/angi-trades";
+import { bookingType } from "@/lib/booking-types";
 import { EXHIBITOR_CATEGORIES, EUROPE_ALL } from "@/lib/data/exhibitor-categories";
 import {
   CITY_OPTIONS,
@@ -77,7 +78,7 @@ import {
   type CountryCode,
 } from "@/lib/data/cities";
 
-type Scraper = "apify" | "google_places" | "outscraper" | "warn" | "sec" | "exhibitors" | "trustpilot" | "tripadvisor" | "yelp" | "angi";
+type Scraper = "apify" | "google_places" | "outscraper" | "warn" | "sec" | "exhibitors" | "trustpilot" | "tripadvisor" | "yelp" | "angi" | "booking";
 /** Niche dropdown value for "Any": search every niche in the chosen category (settings.niches). */
 const ANY_NICHE = "__any__";
 type WarnNiche = "closures" | "closures_layoffs" | "bankruptcy" | "bankruptcy_closures";
@@ -521,6 +522,8 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
     () =>
       scraper === "apify"
         ? "Default. ~$2/1,000 — includes emails + Facebook/Instagram. Best all-round."
+        : scraper === "booking"
+          ? "~$0.03 per place kept · small independent places to stay on Booking.com (type B&B, guest house, holiday home… as the niche). Chains left out. Pitched their own booking website."
         : scraper === "angi"
           ? "~$2/1,000 · US home-service pros on Angi (plumbers, HVAC, roofers…) in one city. One trade at a time; national chains left out."
         : scraper === "yelp"
@@ -616,14 +619,20 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
   });
   // Angi searches one of its own trades (lib/angi-trades.ts): say so before Start instead of failing the search.
   const angiRefusal =
-    scraper !== "angi" || listMode || autopilotOn
+    listMode || autopilotOn
       ? null
-      : isAny
-        ? "Angi searches one trade at a time. Pick one niche on Search."
-        : !angiTrade(niche)
-          ? `Angi has no trade for "${niche.trim() || "this niche"}". Try plumber, HVAC, roofer, electrician…`
+      : scraper === "angi"
+        ? isAny
+          ? "Angi searches one trade at a time. Pick one niche on Search."
+          : !angiTrade(niche)
+            ? `Angi has no trade for "${niche.trim() || "this niche"}". Try plumber, HVAC, roofer, electrician…`
+            : null
+        : scraper === "booking"
+          ? isAny || !bookingType(niche)
+            ? "Booking.com searches one kind of place. Type B&B, guest house, holiday home, hotel or motel as the niche."
+            : null
           : null;
-  const refusal = angiRefusal ?? startRefusal({ autopilot: autopilotOn, list: listMode, anyNiche: isAny, city, needsCity: scraper === "yelp" ? "Yelp" : scraper === "angi" ? "Angi" : undefined });
+  const refusal = angiRefusal ?? startRefusal({ autopilot: autopilotOn, list: listMode, anyNiche: isAny, city, needsCity: scraper === "yelp" ? "Yelp" : scraper === "angi" ? "Angi" : scraper === "booking" ? "Booking.com" : undefined });
   // Source and Search are always open; the later screens once the search is complete.
   const reachable = (i: number) => i <= 1 || ready;
   const canNext = step === 1 ? ready : true;
@@ -1201,13 +1210,14 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
       {!isSource && !autopilotOn && !listMode && (
         <details className="rounded-lg border border-rule bg-surface-alt px-3 py-2">
           <summary className="cursor-pointer text-[12px] text-ink-muted">
-            Data provider: <span className="font-semibold text-ink">{scraper === "apify" ? "Google Maps (Apify)" : scraper === "google_places" ? "Google Places" : scraper === "yelp" ? "Yelp" : scraper === "angi" ? "Angi" : "Outscraper"}</span>
+            Data provider: <span className="font-semibold text-ink">{scraper === "apify" ? "Google Maps (Apify)" : scraper === "google_places" ? "Google Places" : scraper === "yelp" ? "Yelp" : scraper === "angi" ? "Angi" : scraper === "booking" ? "Booking.com" : "Outscraper"}</span>
             <span className="ml-1 text-ink-subtle">(change)</span>
           </summary>
           <div className="mt-2 flex gap-2 flex-wrap">
             <ScraperButton selected={scraper === "apify"} onClick={() => setScraper("apify")}>Google Maps (Apify)</ScraperButton>
             <ScraperButton selected={scraper === "yelp"} onClick={() => setScraper("yelp")}>Yelp</ScraperButton>
             <ScraperButton selected={scraper === "angi"} onClick={() => setScraper("angi")}>Angi</ScraperButton>
+            <ScraperButton selected={scraper === "booking"} onClick={() => setScraper("booking")}>Booking.com</ScraperButton>
             <ScraperButton selected={scraper === "google_places"} onClick={() => setScraper("google_places")}>Google Places</ScraperButton>
             {/* Outscraper hidden (operator, 1 Dec 2026: paid, not used). The code path stays for old searches. */}
           </div>

@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { SERVICES, serviceEmail, defaultService, replySubject, isServiceKey, greetingLine, swapGreeting, followUpSubject, askFirstKey, readServiceKey, serviceKeyLabel, startingFollowUps, type ServiceKey } from "./service-templates";
+import { SERVICES, serviceEmail, defaultService, replySubject, isServiceKey, greetingLine, swapGreeting, followUpSubject, askFirstKey, readServiceKey, serviceKeyLabel, startingFollowUps, type ServiceKey, defaultServiceFor } from "./service-templates";
 import { spamCheck } from "./spam-check";
 import { textToHtml } from "./plain-text";
 
@@ -33,6 +33,25 @@ describe("Google Maps optimization (1 Dec 2026)", () => {
     const opening = { kind: "google_reviews" as const, text: "12 reviews on Google (4.6★)", label: "12 Google reviews (4.6★)", checkedAt: null };
     expect(serviceEmail("google_maps", { ...LEAD, opening }).body).toContain("You have 12 reviews on Google (4.6★)");
     expect(serviceEmail("google_maps", LEAD).body).not.toMatch(/reviews on Google/);
+  });
+});
+
+describe("Direct booking website (2 Dec 2026)", () => {
+  it("is an offer with its own email for a place found on Booking.com", () => {
+    expect(isServiceKey("direct_booking")).toBe(true);
+    const e = serviceEmail("direct_booking", { ...LEAD, businessName: "Maple Leaf B&B", category: "bed and breakfast" });
+    expect(e.subject).toBe("Direct bookings for Maple Leaf B&B");
+    expect(e.body).toContain("Booking.com");
+    expect(e.body).toContain("book you directly");
+    expect(e.followUps.length).toBe(3);
+    expect(spamCheck(e.subject, textToHtml(e.body)).level).toBe("low");
+  });
+  it("is the default offer for a Booking.com place, never for other leads or special segments", () => {
+    expect(defaultServiceFor("no_website", "booking:3371308")).toBe("direct_booking");
+    expect(defaultServiceFor("has_website", "booking:3371308")).toBe("direct_booking");
+    expect(defaultServiceFor("no_website", "yelp:/biz/x")).toBe("website_build");
+    expect(defaultServiceFor("has_website", null)).toBe("ai_receptionist");
+    expect(defaultServiceFor("reputation", "booking:1")).toBe("reputation_mgmt");
   });
 });
 

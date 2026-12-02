@@ -17,7 +17,7 @@ import { getDb } from "@/lib/db";
 import { fetchSignals } from "@/lib/lead-signal-data";
 import { resolveSegment } from "@/lib/segment";
 import { contactReadiness } from "@/lib/leads/contact-readiness";
-import { defaultService, type ServiceKey } from "@/lib/email/service-templates";
+import { defaultServiceFor, type ServiceKey } from "@/lib/email/service-templates";
 import { pickOptiRateSender } from "@/lib/email/optirate-sender";
 import { getRampedDailyCap } from "@/lib/services/email-sender";
 import { listTests, runningWithNext, winnersByOffer } from "@/lib/email/email-tests";
@@ -67,6 +67,8 @@ export interface ComposeContext {
 
 type Row = {
   id: string;
+  /** "booking:<id>" for a place found on Booking.com (its default offer is direct_booking). */
+  place_id?: string | null;
   business_name: string;
   email: string | null;
   verification_status: string | null;
@@ -97,7 +99,7 @@ export async function loadComposeContext(leadId: string): Promise<ComposeContext
     .select(
       "id,business_name,email,verification_status,phone,country_code,lifecycle_stage,call_status,contact_owner_name," +
         "category,demo_url,call_segment,website_kind,has_website,needs_improvement,seq_status,batch_id,website_url,contact_page_url," +
-        "rating,review_count,website_review",
+        "rating,review_count,website_review,place_id",
     )
     .eq("id", leadId)
     .maybeSingle();
@@ -144,7 +146,7 @@ export async function loadComposeContext(leadId: string): Promise<ComposeContext
     reviewCount: num(meta.review_count),
     preferredSender,
     segment,
-    defaultService: defaultService(segment),
+    defaultService: defaultServiceFor(segment, lead.place_id),
     followUpsActive: lead.seq_status === "active",
     wordingTests: running.map((t) => ({ id: t.id, serviceKey: t.service_key, next: t.next, aKey: t.a_key, bKey: t.b_key })),
     winners: winnersByOffer(finished),

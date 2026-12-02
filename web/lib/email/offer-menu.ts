@@ -11,7 +11,7 @@
  */
 import { allowedOffers } from "@/lib/brain/rules";
 import { resolveSegment, type SegmentLead } from "@/lib/segment";
-import { defaultService, SERVICES, type ServiceKey } from "./service-templates";
+import { defaultServiceFor, SERVICES, type ServiceKey } from "./service-templates";
 
 export function offerMenu(segment: string | null | undefined, defaultOffer: ServiceKey): { recommended: ServiceKey[]; others: ServiceKey[] } {
   const recommended: ServiceKey[] = [defaultOffer];
@@ -36,8 +36,8 @@ export function callOfferMenu(
 }
 
 /** The offer Send email starts on for this lead, with a short label for the Leads list ("AI voice agent"). */
-export function rowOffer(lead: SegmentLead): { key: ServiceKey; label: string } {
-  const key = defaultService(resolveSegment(lead));
+export function rowOffer(lead: SegmentLead & { place_id?: string | null }): { key: ServiceKey; label: string } {
+  const key = defaultServiceFor(resolveSegment(lead), lead.place_id);
   const full = SERVICES.find((s) => s.key === key)?.label ?? key;
   return { key, label: full.replace(/\s*\(.*\)\s*$/, "").replace(/\s*\/.*$/, "").trim() };
 }

@@ -175,8 +175,12 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    robotCapUsd). Yelp leads are ordinary leads (no signal): same checks, offers and outreach as Google Maps; place_id
    'yelp:/biz/<slug>' (never sent to Google). ANGI (same day): Data provider → Angi (scraper 'angi', igolaizola~angi-scraper,
    ~$2/1,000, US, one trade: lib/angi-trades.ts angiTrade; city → 5 ZIPs via lib/services/zip-codes.ts; corporate
-   accounts dropped; own site found by free domain guess). Booking.com independents (voyager~booking-scraper) next;
-   Facebook search is not a source (ignored the city in the test).
+   accounts dropped; own site found by free domain guess). BOOKING.COM (same day): Data provider → Booking.com (scraper
+   'booking', voyager~booking-scraper with the places' published email/phone, ~$0.01 a place, 3x asked; niche = property
+   type via lib/booking-types.ts bookingType; chains + management companies dropped by isIndependent). New offer
+   `direct_booking` ("Direct booking website": their own booking page, no Booking.com fee) = the default for
+   place_id 'booking:…' (service-templates defaultServiceFor, used by Send email, batch email, the Leads list).
+   Facebook / Instagram search are not sources (test: ignored the city / unreliable).
    SAMPLE-SITE PICTURES (2 Dec 2026, operator: "some of the images don't fit"): lib/services/photo-selector.ts measures
    every picture (≤12, free; lib/sample-site/image-dims.ts) and ONE Gemini call (judgeSitePhotos) labels each (work / team /
    van / shop / logo / sign / "Now hiring" graphic / award / screenshot) + checks the logo is the business's own.

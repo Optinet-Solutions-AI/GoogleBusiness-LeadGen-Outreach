@@ -21,6 +21,8 @@ export function ScraperBadge({ scraper }: { scraper: string }) {
             ? { label: "Yelp", dot: "bg-urgent" }
             : scraper === "angi"
             ? { label: "Angi", dot: "bg-warning" }
+            : scraper === "booking"
+            ? { label: "Booking.com", dot: "bg-action" }
             : { label: scraper, dot: "bg-ink-subtle" };
 
   return (
