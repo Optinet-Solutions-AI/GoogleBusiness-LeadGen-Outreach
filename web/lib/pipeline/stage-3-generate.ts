@@ -24,7 +24,7 @@ import { getLogger } from "../logger";
 import { classifyNiche } from "../niche";
 import { derivePalette } from "../palette";
 import { pickVariants, pickTheme, clampHeroToPhotos, clampServiceAreaToContext, pickSectionOrder, pickServicesHeader, pickDesignFamily, type Variants } from "../picker";
-import { selectPhotos } from "../services/photo-selector";
+import { selectPhotos, NO_HERO } from "../services/photo-selector";
 import * as googlePlaces from "../services/google-places";
 import { generateSiteData, generateTemplateCopy } from "../services/gemini";
 import type { AiSiteData, SiteCopy } from "../services/gemini";
@@ -150,9 +150,12 @@ export async function run(
     const htmlRealPhotos = htmlPhotos
       .map((p) => (typeof p === "string" ? p : p?.url ?? null))
       .filter((u): u is string => typeof u === "string" && /^https?:\/\//.test(u));
+    // The top picture the picker chose ("" = none good enough); undefined = no pick yet (photos[0], as before).
+    let htmlHero: string | undefined;
     if (lead.photo_order_json && lead.photo_order_json.length > 0 &&
         cachedPhotosMatchNiche(lead.photo_order_json, htmlNiche)) {
       htmlPhotos = lead.photo_order_json;
+      if (lead.hero_photo_url) htmlHero = lead.hero_photo_url === NO_HERO ? "" : lead.hero_photo_url;
     } else if (htmlRealPhotos.length > 0) {
       try {
         // Operator policy: REAL photos only on the focus-niche HTML sites — no
@@ -163,10 +166,13 @@ export async function run(
           niche: htmlNiche,
           realPhotos: htmlRealPhotos,
           stockPool: [],
+          logo: lead.logo_url ?? null,
         });
         htmlPhotos = sel.ordered_photos;
+        htmlHero = sel.hero;
+        await dropWrongLogo(lead, sel.logo_ok);
         await getDb().from("leads").update({
-          hero_photo_url: sel.hero,
+          hero_photo_url: sel.hero || NO_HERO,
           photo_order_json: sel.ordered_photos,
           photos_picked_at: new Date().toISOString(),
         }).eq("id", lead.id);
@@ -189,6 +195,7 @@ export async function run(
         hero_sub: tcopy?.hero_sub ?? null,
         about: tcopy?.about ?? null,
         photos: htmlPhotos,
+        hero_photo: htmlHero,
         reviews: (lead.reviews ?? []) as Array<{
           text?: string;
           rating?: number;
@@ -280,20 +287,26 @@ export async function run(
     );
   }
 
+  // Is there a top picture good enough for a photo hero? ("none" = the picker found none.)
+  let hasHeroPhoto = true;
   if (cacheHit) {
     photos = lead.photo_order_json as string[];
+    hasHeroPhoto = lead.hero_photo_url !== NO_HERO;
     photoSource = "cache";
     log.info({ lead_id: lead.id, hero: lead.hero_photo_url }, "stage_3.photos_cache_hit");
   } else {
     const rawPhotos = overrides.photos ?? (lead.photos ?? []);
-    const realPhotos = await resolvePhotoUrls(rawPhotos, 4);  // MAX_REAL_CANDIDATES = 4
+    const realPhotos = await resolvePhotoUrls(rawPhotos, 12);  // photo-selector MAX_CANDIDATES
     const selection = await selectPhotos({
       lead: { id: lead.id, business_name: lead.business_name, category: lead.category ?? null },
       niche,
       realPhotos,
       stockPool,
+      logo: lead.logo_url ?? null,
     });
     photos = selection.ordered_photos;
+    hasHeroPhoto = !!selection.hero;
+    await dropWrongLogo(lead, selection.logo_ok);
     photoSource = selection.source;
     log.info(
       { lead_id: lead.id, niche, source: selection.source, score: selection.vision_score },
@@ -306,7 +319,7 @@ export async function run(
       const { error: cacheErr } = await getDb()
         .from("leads")
         .update({
-          hero_photo_url: selection.hero,
+          hero_photo_url: selection.hero || NO_HERO,
           photo_order_json: selection.ordered_photos,
           photos_picked_at: new Date().toISOString(),
         })
@@ -381,7 +394,8 @@ export async function run(
 
   // Even if Gemini picked the hero, clamp it to what the photo set can support.
   // pickVariants already self-clamps, but Gemini's response bypasses that.
-  variants.hero = clampHeroToPhotos(variants.hero, photos.length);
+  // No picture good enough for the top (2 Dec 2026) = a hero design without a photo.
+  variants.hero = clampHeroToPhotos(variants.hero, hasHeroPhoto ? photos.length : 0);
 
   // Same idea for service_area: Gemini's strategy pass can pick
   // radius-card for a fixed-shop business because the variant *looks*
@@ -663,6 +677,18 @@ async function fetchRecentNicheVariants(
  * Photos API; everything else is a no-op. Failures fall through silently —
  * stock photos backfill the gap upstream.
  */
+/**
+ * The picker said the logo isn't theirs (a brand they sell, a franchise, unreadable): show the name as text instead,
+ * on this build and later ones (2 Dec 2026; A-1 Finchum showed the American Standard logo).
+ */
+async function dropWrongLogo(lead: { id: string; logo_url?: string | null }, logoOk: boolean | null): Promise<void> {
+  if (logoOk !== false || !lead.logo_url) return;
+  log.info({ lead_id: lead.id }, "stage_3.logo_not_theirs_dropped");
+  lead.logo_url = null;
+  const { error } = await getDb().from("leads").update({ logo_url: null }).eq("id", lead.id);
+  if (error) log.warn({ lead_id: lead.id, err: error.message }, "stage_3.logo_drop_failed");
+}
+
 async function resolvePhotoUrls(items: Array<unknown>, cap: number): Promise<string[]> {
   const out: string[] = [];
   for (const item of items) {

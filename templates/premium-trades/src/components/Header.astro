@@ -32,7 +32,7 @@ const shortName =
   <div class="container-tight flex items-center justify-between h-16">
     <a href="/" class="flex items-center gap-2 font-heading font-bold text-lg tracking-tight text-ink min-w-0 flex-1 lg:flex-initial">
       {data.logo_url ? (
-        <img src={data.logo_url} alt={`${data.business_name} logo`} class="w-10 h-10 sm:w-9 sm:h-9 rounded-lg object-cover shrink-0" />
+        <img src={data.logo_url} alt={`${data.business_name} logo`} class="h-10 sm:h-9 w-auto max-w-[150px] object-contain shrink-0" />
       ) : (
         <span class="grid place-items-center w-8 h-8 rounded-lg bg-brand text-brand-text text-sm shrink-0">
           {data.business_name[0]}

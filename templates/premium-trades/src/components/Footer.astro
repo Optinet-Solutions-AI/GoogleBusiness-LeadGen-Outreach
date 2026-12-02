@@ -11,7 +11,7 @@ const dayLabel: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", t
     <div class="md:col-span-2">
       <div class="flex items-center gap-2 font-heading font-bold text-xl text-white">
         {data.logo_url ? (
-          <img src={data.logo_url} alt={`${data.business_name} logo`} class="w-9 h-9 rounded-lg object-cover" />
+          <img src={data.logo_url} alt={`${data.business_name} logo`} class="h-9 w-auto max-w-[150px] object-contain" />
         ) : (
           <span class="grid place-items-center w-9 h-9 rounded-lg bg-brand text-brand-text">{data.business_name[0]}</span>
         )}

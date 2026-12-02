@@ -170,6 +170,13 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    31 reviews at 4.5★"). Pure lib/leads/lead-tags.ts, components/leads/LeadTags.tsx; the verdict query
    (lib/leads/website-verdicts.ts) also reads checks.has_booking and reasons[0]. Nothing paid; nothing claimed that
    wasn't measured (an unchecked website gets no gap).
+   SAMPLE-SITE PICTURES (2 Dec 2026, operator: "some of the images don't fit"): lib/services/photo-selector.ts measures
+   every picture (≤12, free; lib/sample-site/image-dims.ts) and ONE Gemini call (judgeSitePhotos) labels each (work / team /
+   van / shop / logo / sign / "Now hiring" graphic / award / screenshot) + checks the logo is the business's own.
+   lib/sample-site/photo-pick.ts (pure): only real photos go on the site, the top picture must be wide + ≥1000 px (none =
+   the slot is left out, leads.hero_photo_url 'none'), no tiny pictures / banner strips, no repeats (gallery skips the top
+   picture). A logo that isn't theirs (a brand they sell) → leads.logo_url cleared, name shown as text. Logos are never
+   cropped into a square. Dry run: scripts/try-photo-picker.ts. Rebuild with ?refresh-photos=1 to re-pick.
    BATCHES → "LEAD FINDER" (1 Dec 2026, operator): the menu item and page are "Lead Finder" and one run is "a search"
    in every word people read (nav, pages, buttons, messages, the assistant). URLs (/batches), tables (batches,
    batch_id), code names and MODE=batch are unchanged. Outreach "Campaigns" keeps its name.

@@ -1340,3 +1340,122 @@ export async function selectHeroPhoto(input: SelectHeroInput): Promise<SelectHer
     throw new Error("gemini select_hero returned non-JSON");
   }
 }
+
+// ── Sample-site pictures: label each one (2 Dec 2026) ────────────────────────
+// Replaces "is it professional?" with "what IS it?": a photo of their work, their van, a logo, a "Now hiring" flyer…
+// lib/sample-site/photo-pick.ts then decides placement from the label + the real size. Pictures are referred to by
+// number (the model used to echo ~300-char URLs and garble them). The logo, when given, is checked against the name.
+
+const JUDGE_PHOTOS_SCHEMA = {
+  type: Type.OBJECT,
+  required: ["photos", "hero"],
+  properties: {
+    photos: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        required: ["n", "kind", "keep", "quality"],
+        properties: {
+          n: { type: Type.INTEGER },
+          kind: {
+            type: Type.STRING,
+            enum: ["work", "team", "vehicle", "storefront", "interior", "logo", "sign", "graphic", "award", "screenshot", "other"],
+          },
+          keep: { type: Type.BOOLEAN },
+          quality: { type: Type.INTEGER },
+        },
+      },
+    },
+    hero: { type: Type.INTEGER },
+    logo_ok: { type: Type.BOOLEAN },
+  },
+} as const;
+
+const JUDGE_PHOTOS_PROMPT = `You are preparing the pictures for a small business's new website. The pictures come from their Google Maps listing and their old website, so many are not photos at all.
+
+For EACH numbered picture return:
+  • kind — what it shows:
+      work = a job they did or what they sell (installed unit, finished kitchen, a repaired lock, a dish)
+      team = their people, posed or at work, faces visible
+      vehicle = their van / truck
+      storefront = the outside of their shop or office
+      interior = inside their shop or office
+      logo = a logo or a brand mark (theirs or a brand they sell)
+      sign = a sign or lettering close-up
+      graphic = a flyer, "Now hiring", promo banner, coupon, anything that is mostly text or clip-art
+      award = a badge, seal, certificate, "Best of" award
+      screenshot = a screen, app, document, receipt, invoice
+      other = anything else (a random object, a ceiling, a parking lot)
+  • keep — true only if it would look good on a professional website: sharp, well lit, straight, nothing embarrassing (no cut-off faces, no mess, no selfies). A good but plain photo of their real work is a keep.
+  • quality — 0 to 100, how good it would look.
+Then:
+  • hero — the number of the picture that should be the large picture at the top of the page (wide, calm, clearly their business), or -1 if none is good enough. Never a logo, sign, graphic, award or screenshot.
+  • logo_ok — only when a LOGO image is given last: true if it is this business's own logo (its name or initials, or plainly its mark); false if it belongs to another company (a brand they sell, a franchise, a supplier), is unreadable, or isn't a logo.`;
+
+export interface JudgedPhoto {
+  n: number;
+  kind: string;
+  keep: boolean;
+  quality: number;
+}
+export interface JudgePhotosOutput {
+  photos: JudgedPhoto[];
+  hero: number;
+  logo_ok?: boolean;
+}
+
+export async function judgeSitePhotos(input: {
+  business_name: string;
+  niche: string;
+  urls: string[];
+  /** The lead's logo (http(s) URL or data:image URI), checked against the name. */
+  logo?: string | null;
+}): Promise<JudgePhotosOutput> {
+  log.info({ business: input.business_name, photos: input.urls.length, logo: !!input.logo }, "gemini.judge_photos.request");
+  const parts: Array<{ text?: string; fileData?: { mimeType: string; fileUri: string }; inlineData?: { mimeType: string; data: string } }> = [
+    { text: `Business: ${input.business_name}\nTrade: ${input.niche}\nPictures, numbered from 0 in the order shown:` },
+  ];
+  input.urls.forEach((url, n) => {
+    parts.push({ text: `Picture ${n}:` });
+    parts.push({ fileData: { mimeType: "image/webp", fileUri: url } });
+  });
+  const logo = (input.logo ?? "").trim();
+  const dataLogo = /^data:(image\/(?:png|jpe?g|webp|gif));base64,(.+)$/i.exec(logo);
+  let logoSent = false;
+  if (dataLogo) {
+    logoSent = true;
+    parts.push({ text: "LOGO (check logo_ok):" });
+    parts.push({ inlineData: { mimeType: dataLogo[1].toLowerCase(), data: dataLogo[2] } });
+  } else if (/^https?:\/\//i.test(logo) && !/\.svg(\?|$)/i.test(logo)) {
+    logoSent = true;
+    parts.push({ text: "LOGO (check logo_ok):" });
+    parts.push({ fileData: { mimeType: "image/png", fileUri: logo } });
+  }
+
+  const resp = await retry(
+    () =>
+      client().models.generateContent({
+        model: env.GOOGLE_GENAI_MODEL,
+        contents: [{ role: "user", parts }],
+        config: {
+          systemInstruction: JUDGE_PHOTOS_PROMPT,
+          responseMimeType: "application/json",
+          responseSchema: JUDGE_PHOTOS_SCHEMA,
+          temperature: 0.2,
+          maxOutputTokens: 4096,
+        },
+      }),
+    { maxAttempts: 2 },
+  );
+  const text = resp.text ?? "";
+  try {
+    const out = JSON.parse(text) as JudgePhotosOutput;
+    // A logo verdict only counts when a logo was actually shown (the model sometimes answers anyway).
+    if (!logoSent) delete out.logo_ok;
+    log.info({ business: input.business_name, judged: out.photos?.length ?? 0, hero: out.hero, logo_ok: out.logo_ok }, "gemini.judge_photos.done");
+    return out;
+  } catch {
+    log.error({ text: text.slice(0, 300) }, "gemini.judge_photos.bad_json");
+    throw new Error("gemini judge_photos returned non-JSON");
+  }
+}

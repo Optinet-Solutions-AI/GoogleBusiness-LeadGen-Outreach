@@ -40,6 +40,9 @@ export interface HtmlRenderLead {
   category?: string | null;
   /** Real scraped photos (Apify Google photos); blended with niche stock. */
   photos?: Array<string | { url?: string; name?: string }>;
+  /** The top picture chosen by the photo picker (2 Dec 2026): "" = none good enough (the slot is left out);
+   *  undefined = older callers, photos[0] as before. Never repeated in the gallery. */
+  hero_photo?: string | null;
   reviews?: Array<{ text?: string; rating?: number; author?: string }>;
   /** Real Google rating + count — shown as a credible badge when we have no
    *  review TEXT (so we never ship fabricated testimonial quotes). */
@@ -436,6 +439,9 @@ export async function renderHtmlTemplate(
     .map((p) => (typeof p === "string" ? p : p && typeof p === "object" ? p.url ?? null : null))
     .filter((u): u is string => typeof u === "string" && /^https?:\/\//.test(u));
   const photos = Array.from(new Set(realPhotos)).slice(0, 8);
+  const heroImage = typeof lead.hero_photo === "string" ? lead.hero_photo : photos[0] ?? "";
+  // The gallery never repeats the top picture.
+  const galleryPhotos = heroImage ? photos.filter((u) => u !== heroImage) : photos;
 
   const scalarMap: Record<string, string> = {
     business_name: escapeHtml(lead.business_name),
@@ -454,7 +460,7 @@ export async function renderHtmlTemplate(
     // so a design with a fixed {{photo_2}} slot never renders a broken <img>
     // when the business has fewer photos than slots. Repeating the business's
     // own photo is fine; it's never another business's stock.
-    hero_image: photos[0] ?? "",
+    hero_image: heroImage,
     photo_1: photos[0] ?? "",
     photo_2: photos[1] ?? photos[photos.length - 1] ?? "",
     photo_3: photos[2] ?? photos[photos.length - 1] ?? "",
@@ -548,7 +554,7 @@ export async function renderHtmlTemplate(
   if (out.includes("{{gallery}}")) {
     const partial = await readMaybe(path.join(templateDir, "partials", "gallery-item.html"));
     const html = partial
-      ? photos.slice(0, 6).map((u) => fillTokens(partial, { photo_url: u })).join("\n")
+      ? galleryPhotos.slice(0, 6).map((u) => fillTokens(partial, { photo_url: u })).join("\n")
       : "";
     out = out.split("{{gallery}}").join(html);
   }
@@ -566,6 +572,8 @@ export async function renderHtmlTemplate(
 
   // ── Scalars last (so values injected into blocks are also resolved) ────
   out = fillTokens(out, scalarMap);
+  // No good top picture: drop the empty <img> rather than show a broken picture box.
+  if (!heroImage) out = out.replace(/<img\s[^>]*?\ssrc=""[^>]*>/g, "");
 
   const distDir = path.join(outDir, "dist");
   await fs.mkdir(distDir, { recursive: true });
