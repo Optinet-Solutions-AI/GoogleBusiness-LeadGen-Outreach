@@ -170,6 +170,11 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    31 reviews at 4.5★"). Pure lib/leads/lead-tags.ts, components/leads/LeadTags.tsx; the verdict query
    (lib/leads/website-verdicts.ts) also reads checks.has_booking and reasons[0]. Nothing paid; nothing claimed that
    wasn't measured (an unchecked website gets no gap).
+   YELP SOURCE (2 Dec 2026, migration 086, workflow find_leads_on_directories.md): Find leads → Data provider → Yelp
+   (scraper 'yelp', Apify tri_angle~yelp-scraper, ~$5/1,000 + the usual AI checks, city required, spending cap
+   robotCapUsd). Yelp leads are ordinary leads (no signal): same checks, offers and outreach as Google Maps; place_id
+   'yelp:/biz/<slug>' (never sent to Google). Angi (igolaizola~angi-scraper) and Booking.com independents
+   (voyager~booking-scraper) are next; Facebook search is not a source (ignored the city in the test).
    SAMPLE-SITE PICTURES (2 Dec 2026, operator: "some of the images don't fit"): lib/services/photo-selector.ts measures
    every picture (≤12, free; lib/sample-site/image-dims.ts) and ONE Gemini call (judgeSitePhotos) labels each (work / team /
    van / shop / logo / sign / "Now hiring" graphic / award / screenshot) + checks the logo is the business's own.
@@ -703,7 +708,8 @@ Authoritative SQL: `db/schema.sql`. Summary:
 | `lifecycle_stage` / `inbox_status` | text | suppression (`unsubscribed`/`dnc`) + inbox triage |
 | `created_at` / `updated_at` | timestamptz | |
 
-> Authoritative + complete column list: `db/schema.sql` (migrations through **085**; 083 unused).
+> Authoritative + complete column list: `db/schema.sql` (migrations through **086**; 083 unused).
+> DIRECTORY SOURCES (086, 2 Dec 2026): batches.scraper adds 'yelp', 'angi', 'booking' (check constraint only).
 > TEST LABEL (085, 1 Dec 2026): `batches.is_test`, `leads.is_test` (kept in step by triggers: new batch = Test mode's state, new lead = its batch, switching a batch switches its leads); `lead_stage_events` now follows its lead on delete. Code tolerates it missing.
 > AUTOPILOT SAMPLES (084, 1 Dec 2026): `brain_job_leads.sample_state` ('waiting'|'building'|'built'|'failed'|'skipped'), `.sample_note`, `.sample_at`. Code tolerates them missing.
 > AUTOPILOT ROW EMAIL (082, 30 Nov 2026): `brain_job_leads.email` (jsonb `{key, subject, body}`: the lead's own saved template / edited wording from the plan, so its contact form says the same). Code tolerates it missing.
@@ -944,7 +950,7 @@ This project is tracked in an external Project Management System (PMS). **Keep i
 | Cloud Run job (any mode) | `npm run run:job` with `MODE=batch\|build\|regenerate\|screenshot\|sequence\|call\|brand-brain\|creative\|content-plan\|reel\|ad-pull\|contact-form` (+ LEAD_ID/BATCH_ID/CLIENT_ID/CREATIVE_ID/PLAN_ID/REEL_ID/PULL_ID) |
 | Deploy the Cloud Run job | `bash scripts/deploy-cloud-run-job.sh` (builds image from local source) |
 | Run tests | `npm test` (vitest) |
-| Apply DB migration | run the SQL in Supabase SQL editor (or `psql`); latest = `085` |
+| Apply DB migration | run the SQL in Supabase SQL editor (or `psql`); latest = `086` |
 | Production deploy | push `main` → Vercel auto-deploys (build first) |
 
 ---

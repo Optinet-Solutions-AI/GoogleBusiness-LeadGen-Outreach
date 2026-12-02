@@ -47,7 +47,9 @@ export function searchReady(i: {
 }
 
 /** Why Start can't go yet, or null. (The server checks again; this just says it before anyone presses.) */
-export function startRefusal(i: { autopilot: boolean; list: boolean; anyNiche: boolean; city: string }): string | null {
+export function startRefusal(i: { autopilot: boolean; list: boolean; anyNiche: boolean; city: string; needsCity?: string }): string | null {
+  // A directory source (Yelp) searches one city (2 Dec 2026).
+  if (i.needsCity && !i.list && !i.city.trim()) return `${i.needsCity} needs a city. Add one on Search.`;
   if (!i.autopilot || i.list) return null;
   if (i.anyNiche) return "Autopilot needs one kind of business. Pick a niche on Search.";
   if (!i.city.trim()) return "Autopilot needs a city. Add one on Search.";

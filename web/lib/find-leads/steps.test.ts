@@ -59,6 +59,8 @@ describe("startRefusal", () => {
     expect(startRefusal({ autopilot: true, list: false, anyNiche: false, city: "  " })).toBe("Autopilot needs a city. Add one on Search.");
     expect(startRefusal({ autopilot: true, list: false, anyNiche: false, city: "Austin, TX" })).toBeNull();
     expect(startRefusal({ autopilot: true, list: true, anyNiche: false, city: "" })).toBeNull();
+    expect(startRefusal({ autopilot: false, list: false, anyNiche: false, city: " ", needsCity: "Yelp" })).toBe("Yelp needs a city. Add one on Search.");
+    expect(startRefusal({ autopilot: false, list: false, anyNiche: false, city: "Knoxville, TN", needsCity: "Yelp" })).toBeNull();
   });
 });
 

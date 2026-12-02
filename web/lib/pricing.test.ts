@@ -61,6 +61,14 @@ describe("estimate review sites", () => {
     expect(e.scrape.lines.find((l) => /TripAdvisor run/.test(l.item))).toMatchObject({ qty: 1, unit_usd: 0.005 });
     expect(e.build.subtotal_usd).toBe(0);
   });
+  it("prices Yelp per business plus a run start, then the same AI checks as Google Maps; its sites can be built", () => {
+    const e = estimate("yelp", 10, { aiCap: 10, siteCap: 10 });
+    expect(e.scrape.lines.find((l) => /Yelp businesses/.test(l.item))).toMatchObject({ qty: 10, unit_usd: 0.005 });
+    expect(e.scrape.lines.find((l) => /Yelp run/.test(l.item))).toMatchObject({ qty: 1, unit_usd: 0.001 });
+    expect(e.scrape.lines.some((l) => l.item.startsWith("AI Lookup"))).toBe(true);
+    expect(e.scrape.lines.some((l) => l.item.startsWith("AI website check"))).toBe(true);
+    expect(e.build.subtotal_usd).toBeGreaterThan(0);
+  });
 });
 
 import { robotCapUsd } from "./pricing";
@@ -70,6 +78,8 @@ describe("robotCapUsd", () => {
     expect(robotCapUsd("trustpilot", 5)).toBe(0.05);
     expect(robotCapUsd("tripadvisor", 100)).toBeCloseTo((300 * 0.00199 + 0.005) * 1.5, 4);
     expect(robotCapUsd("trustpilot", 1000)).toBe(0.081);
+    expect(robotCapUsd("yelp", 5)).toBe(0.05);
+    expect(robotCapUsd("yelp", 100)).toBeCloseTo((100 * 0.005 + 0.001) * 1.5, 4);
   });
 });
 
@@ -77,7 +87,7 @@ import { SCRAPERS } from "./pricing";
 
 describe("SCRAPERS (the one list both the batch and the cost-preview APIs accept)", () => {
   it("includes every source and each one has a price", () => {
-    expect(SCRAPERS).toEqual(["apify", "google_places", "outscraper", "warn", "sec", "exhibitors", "trustpilot", "tripadvisor", "import"]);
+    expect(SCRAPERS).toEqual(["apify", "google_places", "outscraper", "warn", "sec", "exhibitors", "trustpilot", "tripadvisor", "yelp", "import"]);
     for (const s of SCRAPERS) expect(() => estimate(s, 10), s).not.toThrow();
   });
 });

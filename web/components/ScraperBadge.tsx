@@ -17,6 +17,8 @@ export function ScraperBadge({ scraper }: { scraper: string }) {
             ? { label: "WARN", dot: "bg-urgent" }
             : scraper === "sec"
             ? { label: "SEC", dot: "bg-urgent" }
+            : scraper === "yelp"
+            ? { label: "Yelp", dot: "bg-urgent" }
             : { label: scraper, dot: "bg-ink-subtle" };
 
   return (

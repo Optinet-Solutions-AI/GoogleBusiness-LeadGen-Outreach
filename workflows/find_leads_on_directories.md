@@ -1,0 +1,33 @@
+# Find leads on directories (Yelp; Angi and Booking.com next)
+
+Local businesses listed on Yelp (later Angi, Booking.com), found through Apify robots. They are ordinary leads: the
+same checks (AI Lookup, website check, lead score), the same offers and the same outreach as a Google Maps search.
+They bring businesses Google Maps misses. Decided 2 Dec 2026 after a paid test (10 HVAC companies in Knoxville, TN per
+robot, $0.18 in all).
+
+## Yelp
+
+- Robot: `tri_angle~yelp-scraper` (96% of 25,000 runs succeeded in 30 days; the test's phones matched Google's).
+  Rejected: `beatanalytics~yelp-business-scraper` (call-tracking numbers instead of the real ones),
+  `rbbscrap~yelp-scraper` (made-up businesses, 19 Nov).
+- Price: about $0.005 a business + $0.001 a run (`YELP_USD_PER_BUSINESS`, `YELP_RUN_USD` in `lib/pricing.ts`),
+  plus the usual AI checks. Each run has a spending cap of 1.5× that (`robotCapUsd("yelp")`).
+- How: Find leads → Local businesses → Search → Data provider → **Yelp**. A city is required ("Knoxville, TN").
+  "Any" niche sends every trade in one run.
+- Leads: `place_id` = `yelp:/biz/<slug>`, photos = the listing's photo, no email (AI Lookup / the site crawl finds it).
+  A listing with no street is a service-area business. The search page notes what the robot found and charged.
+- Code: `lib/services/yelp.ts` (+ test, fixture from the test run), `lib/pipeline/stage-1-scrape.ts` (scraper
+  `yelp`), migration `086_directory_sources.sql` (must be run before the first Yelp search).
+
+## Angi / Booking.com (next)
+
+- Angi: `igolaizola~angi-scraper` (real pros with phone + address; category + ZIP codes). Not `solidcode~angi-scraper`
+  (no email / website / rating).
+- Booking.com: `voyager~booking-scraper` with a filter for independent places (B&Bs, guesthouses, holiday homes):
+  chains came back with head-office emails. Pitch: their own booking website (no Booking.com fee).
+- Facebook search (`apify~facebook-search-scraper`) is NOT a source: it ignored the city and returned personal profiles.
+
+## Rules
+
+- Never a paid run without the operator's OK; the estimate is shown before Start.
+- A robot whose data can't be matched to real businesses is never used, however often its runs "succeed".

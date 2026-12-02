@@ -43,6 +43,7 @@ import { fetchSecFilings } from "../services/sec-edgar";
 import { fetchExhibitors } from "../services/exhibitors";
 import { searchTrustpilot } from "../services/trustpilot";
 import { searchTripAdvisor, TRIPADVISOR_TYPES, type TripAdvisorType } from "../services/tripadvisor";
+import { searchYelp } from "../services/yelp";
 import { robotCapUsd } from "../pricing";
 import { PLATFORM_LABEL } from "../review-sites";
 import { chunk, splitRefound } from "./refound";
@@ -87,7 +88,7 @@ export interface Batch {
   id: string;
   niche: string;
   city: string;
-  scraper: "apify" | "google_places" | "outscraper" | "warn" | "sec" | "exhibitors" | "trustpilot" | "tripadvisor";
+  scraper: "apify" | "google_places" | "outscraper" | "warn" | "sec" | "exhibitors" | "trustpilot" | "tripadvisor" | "yelp";
   limit: number | null;
   template_slug: string;
   /** ISO 3166-1 alpha-2 (lowercase). Optional for legacy rows that predate
@@ -318,6 +319,19 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
     });
     raw = found.leads;
     robotRun = { label: PLATFORM_LABEL.tripadvisor, found: found.found, usageUsd: found.usageUsd, cutShort: found.cutShort };
+  } else if (batch.scraper === "yelp") {
+    // Ordinary local businesses listed on Yelp (2 Dec 2026, workflows/find_leads_on_directories.md): same checks and
+    // pitches as a Google Maps search. Yelp searches one city; an "Any" search sends every trade in one run.
+    if (!batch.city?.trim()) throw new Error("Yelp searches need a city, like \"Knoxville, TN\".");
+    const found = await searchYelp({
+      terms: isAny ? settings.niches : [batch.niche],
+      city: batch.city,
+      limit,
+      maxChargeUsd: robotCapUsd("yelp", limit),
+      shouldStop: () => ctl?.stopRequested() === "cancel",
+    });
+    raw = found.leads;
+    robotRun = { label: "Yelp", found: found.found, usageUsd: found.usageUsd, cutShort: found.cutShort };
   } else {
     throw new Error(`unknown scraper: ${batch.scraper}`);
   }
@@ -325,7 +339,7 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
   const isSignalSource = isWarn || batch.scraper === "sec" || batch.scraper === "exhibitors" || isReviewSite;
 
   // An "Any" batch can find the same place under two niches (a locksmith that's also a "key cutter"): keep one.
-  if (isAny || isReviewSite) raw = dedupeByPlace(raw);
+  if (isAny || isReviewSite || batch.scraper === "yelp") raw = dedupeByPlace(raw);
 
   // Re-notices of one company: keep the earliest, persist the rest as rejected.
   const { drop } = dedupeByCompany(raw);
@@ -411,6 +425,8 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
     const { insert, refreshed, lookupFailed } = await refreshRefound(rows, batch.id);
     rows.splice(0, rows.length, ...insert);
     await saveRobotNotice(batch.id, robotRun, rows.filter((r) => r.qualified === true).length, refreshed, lookupFailed);
+  } else if (robotRun) {
+    await saveRobotNotice(batch.id, robotRun, rows.filter((r) => r.qualified === true).length, 0);
   }
 
   // Tally now: enrichment never changes whether a lead qualifies.

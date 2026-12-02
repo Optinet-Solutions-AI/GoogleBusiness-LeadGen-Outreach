@@ -23,6 +23,7 @@ import { resolveLogo } from "../services/logo";
 import { findSocialUrl } from "../services/social-search";
 import { findWebsiteEmail } from "../services/website-email";
 import { extractWebsiteImages } from "../services/website-images";
+import { isGooglePlaceId } from "../services/apify-reviews";
 import type { WebsiteKind } from "../services/types";
 import { auditWebsite } from "../services/website-auditor";
 
@@ -93,7 +94,8 @@ export async function run(
   // Idempotent: skip the paid calls once we already hold several resolved URLs.
   let photos = lead.photos ?? [];
   const resolvedCount = photos.filter((p) => p.url && /^https?:\/\//.test(p.url)).length;
-  if (resolvedCount < 4 && lead.place_id) {
+  // Only a Google place id (a Yelp / review-site lead's id would be a paid call that fails).
+  if (resolvedCount < 4 && isGooglePlaceId(lead.place_id)) {
     try {
       const names = await getPlacePhotos(lead.place_id, 8);
       const resolved: Array<{ url: string; name: string }> = [];

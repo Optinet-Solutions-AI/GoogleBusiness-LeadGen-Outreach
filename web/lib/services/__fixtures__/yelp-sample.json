@@ -1,0 +1,77 @@
+[
+ {
+  "name": "Weaver Heating & Air",
+  "bizId": "R99AdnoxAW4N0xfe4tkuHg",
+  "directUrl": "https://www.yelp.com/biz/weaver-heating-and-air-knoxville",
+  "phone": "(865) 360-0596",
+  "website": "",
+  "address": {
+   "city": "Knoxville",
+   "regionCode": "TN",
+   "addressLine1": null,
+   "addressLine2": null,
+   "addressLine3": null,
+   "postalCode": "37918",
+   "country": "US"
+  },
+  "aggregatedRating": 5,
+  "reviewCount": 11,
+  "categories": [
+   "Home Services",
+   "Heating & Air Conditioning"
+  ],
+  "primaryPhoto": "https://s3-media0.fl.yelpcdn.com/bphoto/xqVVJbuP7CHl0rZDoTx1Ww/l.jpg",
+  "images": [],
+  "claimed": true
+ },
+ {
+  "name": "Ontime HVAC & Refrigeration Inc",
+  "bizId": "AQlq87obt5NSZNDNauZvyw",
+  "directUrl": "https://www.yelp.com/biz/ontime-hvac-and-refrigeration-inc-knoxville-3",
+  "phone": "(865) 466-4494",
+  "website": "https://ontimehvacr.com",
+  "address": {
+   "city": "Knoxville",
+   "regionCode": "TN",
+   "addressLine1": "4315 Kingston Pike",
+   "addressLine2": "Ste 210",
+   "addressLine3": "",
+   "postalCode": "37919",
+   "country": "US"
+  },
+  "aggregatedRating": 5,
+  "reviewCount": 3,
+  "categories": [
+   "Home Services",
+   "Heating & Air Conditioning"
+  ],
+  "primaryPhoto": "https://s3-media0.fl.yelpcdn.com/bphoto/SvUtEqNt3kpDt24GPjtyfA/l.jpg",
+  "images": [],
+  "claimed": true
+ },
+ {
+  "name": "A-1 Finchum Heating & Cooling",
+  "bizId": "W7b_pxH0csFWgzNGhIJFmA",
+  "directUrl": "https://www.yelp.com/biz/a-1-finchum-heating-and-cooling-knoxville-4",
+  "phone": "(865) 947-4267",
+  "website": "http://www.a1finchum.com",
+  "address": {
+   "city": "Knoxville",
+   "regionCode": "TN",
+   "addressLine1": "2502 W Emory Rd",
+   "addressLine2": "",
+   "addressLine3": "",
+   "postalCode": "37849",
+   "country": "US"
+  },
+  "aggregatedRating": 2.1,
+  "reviewCount": 16,
+  "categories": [
+   "Home Services",
+   "Heating & Air Conditioning"
+  ],
+  "primaryPhoto": "https://s3-media0.fl.yelpcdn.com/bphoto/3MgCe34Q8xVhJo4wGDGxWg/l.jpg",
+  "images": [],
+  "claimed": true
+ }
+]
