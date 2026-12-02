@@ -13,6 +13,7 @@
  * inbox_status='closed'; DNC reuses lifecycle_stage='dnc'.
  */
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState, useCallback, useEffect, useRef } from "react";
 import { Search, Star, Archive, Ban, MailOpen, Clock, Tag, PenSquare, Inbox as InboxIcon, ArrowDownLeft, ArrowUpRight, X } from "lucide-react";
 import { LeadBadges, type WebsiteKind } from "@/components/LeadBadges";
@@ -481,6 +482,7 @@ function Row({
   onOpen: () => void;
   onStar: () => void;
 }) {
+  const router = useRouter();
   const hasReply = t.last?.direction === "inbound";
   return (
     <div
@@ -504,7 +506,24 @@ function Row({
       </button>
       <button onClick={onOpen} className="min-w-0 flex-1 text-left">
         <div className="flex items-baseline justify-between gap-3">
-          <span className={`truncate text-[13.5px] ${t.unread ? "font-bold text-ink" : "font-medium text-ink"}`}>
+          {/* The name opens the lead page (2 Dec 2026, Meny: "in inbox the leads should be clickable"); the rest of the
+              row opens the thread. */}
+          <span
+            role="link"
+            tabIndex={0}
+            title="Open the lead page"
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(`/leads/${t.id}`);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.stopPropagation();
+                router.push(`/leads/${t.id}`);
+              }
+            }}
+            className={`truncate text-[13.5px] hover:text-action hover:underline ${t.unread ? "font-bold text-ink" : "font-medium text-ink"}`}
+          >
             {t.business_name}
           </span>
           <span className="mono-num flex-none text-[11px] text-ink-subtle">

@@ -114,3 +114,43 @@ export function pageTitle(pathname: string | null): string {
   const extra = Object.keys(EXTRA_TITLES).find((href) => pathname === href || pathname.startsWith(`${href}/`));
   return extra ? EXTRA_TITLES[extra] : "";
 }
+
+export interface Crumb {
+  label: string;
+  /** Set when the crumb leads somewhere you aren't already. */
+  href?: string;
+}
+
+/** What a deeper page is, by its menu page ("/batches/<id>" → a Search). */
+const DETAIL_NAMES: Record<string, string> = {
+  "/batches": "Search",
+  "/leads": "Lead",
+  "/inbox": "Thread",
+  "/campaigns": "Campaign",
+  "/email-templates": "Template",
+  "/call-logs": "Call",
+  "/clients": "Client",
+};
+
+/**
+ * Breadcrumbs for a page (2 Dec 2026, Meny: faster navigation, not only through the top menu): the menu group, the
+ * menu page (a link once you're deeper), then what you're looking at. Pure.
+ */
+export function crumbsFor(pathname: string | null): Crumb[] {
+  if (!pathname || pathname === "/") return [{ label: "Today" }];
+  let best: { group: string; item: NavItem } | null = null;
+  for (const g of VISIBLE_GROUPS) {
+    for (const item of g.items) {
+      if (item.href === "/") continue;
+      if ((pathname === item.href || pathname.startsWith(`${item.href}/`)) && (!best || item.href.length > best.item.href.length)) {
+        best = { group: g.label, item };
+      }
+    }
+  }
+  if (!best) {
+    const title = pageTitle(pathname);
+    return title ? [{ label: title }] : [];
+  }
+  if (pathname === best.item.href) return [{ label: best.group }, { label: best.item.label }];
+  return [{ label: best.group }, { label: best.item.label, href: best.item.href }, { label: DETAIL_NAMES[best.item.href] ?? "Details" }];
+}

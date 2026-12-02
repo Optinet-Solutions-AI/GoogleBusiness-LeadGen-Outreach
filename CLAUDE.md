@@ -389,6 +389,10 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    voice agent is picked; none recommended callable = no offer, the agent's own script). Leads list shows "Offers: …"
    under Reach out (rowOffer). Inbox thread: business name / "Lead page" open the lead, "Send email" opens the Send
    email window (follow-up or another offer). Contact page window: a send that stopped before filling shows their page.
+   FASTER NAVIGATION + INBOX REPLIES (2 Dec 2026, Meny): every page has a strip under the top bar
+   (components/NavStrip.tsx): breadcrumbs (lib/nav.ts crumbsFor) + one-click Lead Finder / Leads / Inbox / Find leads.
+   Inbox: the business name in a row opens the lead page; the reply box has "Use a template" (ready-made offers,
+   recommended first, + saved templates; components/inbox/ReplyTemplatePicker.tsx reuses useEmailCompose).
    INBOX VS SENT (1 Dec 2026, operator): a thread is in Inbox only once the business wrote to us (an inbound email,
    needs_reply or stage replied; lib/inbox/folders.ts); what we only sent (emails, contact forms) is in the Sent folder
    and is never unread; the unread badge counts replies only.

@@ -4,7 +4,8 @@
  * InboxReply.tsx — reply composer at the bottom of an Inbox thread.
  *
  * Inputs:  { leadId, mailboxes, defaultSender } from the thread page
- * Outputs: POST /api/leads/[id]/reply { body, senderEmail } → toast + refresh
+ * Outputs: POST /api/leads/[id]/reply { body, senderEmail } → toast + refresh; "Use a template" fills the box
+ *          (components/inbox/ReplyTemplatePicker.tsx, 2 Dec 2026)
  * Used by: app/(dashboard)/inbox/[id]/page.tsx (when the lead has an email).
  *
  * Sends a real reply through the chosen mailbox; on success the new outbound
@@ -17,6 +18,7 @@ import { Send } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
+import { ReplyTemplatePicker } from "@/components/inbox/ReplyTemplatePicker";
 
 interface Mailbox {
   email: string;
@@ -86,6 +88,15 @@ export function InboxReply({
         className="w-full px-3 py-2 text-[13px] text-ink border border-rule-strong rounded-lg focus:ring-2 focus:ring-action/20 focus:border-action outline-none resize-y"
       />
       <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+        {/* A ready-made offer or saved template into the reply box (2 Dec 2026, Meny). */}
+        <ReplyTemplatePicker
+          leadId={leadId}
+          onPick={(text) => {
+            if (body.trim() && body.trim() !== text.trim() && !window.confirm("Replace what's in the reply box with this template?")) return;
+            setBody(text);
+          }}
+        />
         {mailboxes.length > 1 ? (
           <select
             value={sender}
@@ -102,6 +113,7 @@ export function InboxReply({
         ) : (
           <span className="text-[11px] text-ink-subtle truncate">from {sender}</span>
         )}
+        </div>
         <Button variant="primary" size="sm" onClick={send} loading={sending}>
           {!sending && <Send strokeWidth={2} />} Send reply
         </Button>

@@ -11,6 +11,7 @@
 
 import { TopBar } from "@/components/TopBar";
 import { RunningShell } from "@/components/running/RunningShell";
+import { NavStrip } from "@/components/NavStrip";
 import { ConnectSupabaseBanner } from "@/components/ConnectSupabaseBanner";
 import { OpenAiBanner } from "@/components/OpenAiBanner";
 import { TestModeBanner } from "@/components/TestModeBanner";
@@ -28,6 +29,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="pt-14">
         {/* The left side is for progress only: "Running now" while something works (1 Dec 2026). */}
         <RunningShell>
+          {/* Breadcrumbs + one-click shortcuts (Lead Finder, Leads, Inbox, Find leads) on every page (2 Dec 2026, Meny). */}
+          <NavStrip />
           {/* Setup warnings sit under the fixed top bar, beside the sidebar. */}
           <ConnectSupabaseBanner />
           {/* The emergency stop is on: said on every page until someone presses Resume (1 Dec 2026). */}
