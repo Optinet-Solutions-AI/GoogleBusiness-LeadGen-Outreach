@@ -173,8 +173,10 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    YELP SOURCE (2 Dec 2026, migration 086, workflow find_leads_on_directories.md): Find leads → Data provider → Yelp
    (scraper 'yelp', Apify tri_angle~yelp-scraper, ~$5/1,000 + the usual AI checks, city required, spending cap
    robotCapUsd). Yelp leads are ordinary leads (no signal): same checks, offers and outreach as Google Maps; place_id
-   'yelp:/biz/<slug>' (never sent to Google). Angi (igolaizola~angi-scraper) and Booking.com independents
-   (voyager~booking-scraper) are next; Facebook search is not a source (ignored the city in the test).
+   'yelp:/biz/<slug>' (never sent to Google). ANGI (same day): Data provider → Angi (scraper 'angi', igolaizola~angi-scraper,
+   ~$2/1,000, US, one trade: lib/angi-trades.ts angiTrade; city → 5 ZIPs via lib/services/zip-codes.ts; corporate
+   accounts dropped; own site found by free domain guess). Booking.com independents (voyager~booking-scraper) next;
+   Facebook search is not a source (ignored the city in the test).
    SAMPLE-SITE PICTURES (2 Dec 2026, operator: "some of the images don't fit"): lib/services/photo-selector.ts measures
    every picture (≤12, free; lib/sample-site/image-dims.ts) and ONE Gemini call (judgeSitePhotos) labels each (work / team /
    van / shop / logo / sign / "Now hiring" graphic / award / screenshot) + checks the logo is the business's own.

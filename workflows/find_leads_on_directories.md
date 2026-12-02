@@ -19,12 +19,24 @@ robot, $0.18 in all).
 - Code: `lib/services/yelp.ts` (+ test, fixture from the test run), `lib/pipeline/stage-1-scrape.ts` (scraper
   `yelp`), migration `086_directory_sources.sql` (must be run before the first Yelp search).
 
-## Angi / Booking.com (next)
+## Angi
 
-- Angi: `igolaizola~angi-scraper` (real pros with phone + address; category + ZIP codes). Not `solidcode~angi-scraper`
-  (no email / website / rating).
-- Booking.com: `voyager~booking-scraper` with a filter for independent places (B&Bs, guesthouses, holiday homes):
-  chains came back with head-office emails. Pitch: their own booking website (no Booking.com fee).
+- Robot: `igolaizola~angi-scraper` (97% of runs succeeded; real Knoxville plumbers with phone + street in the test).
+  Rejected: `solidcode~angi-scraper` (no email, website or rating).
+- Price: about $0.002 a pro (+5 extra asked: Angi's national "corporate accounts" are left out) + $0.001 a run.
+- How: Find leads → Local businesses → Data provider → **Angi**. US only, a city with its state ("Knoxville, TN"), ONE
+  trade: the niche is turned into Angi's trade (`lib/angi-trades.ts`: plumber → plumbing, HVAC → hvac…); Find leads
+  says before Start when Angi has no such trade. The city becomes its first 5 ZIP codes (free Zippopotam.us lookup,
+  `lib/services/zip-codes.ts`).
+- Angi shows no website or email: the business's own site is looked for first (free domain guess, checked against the
+  name); not found = no website (AI Lookup's website shows in the Google vs AI box for a Verify). Phones are
+  formatted "(865) 213-5072"; a pro whose street is hidden ("Located In:") is a service-area business.
+- Code: `lib/services/angi.ts` (+ test, fixture), stage 1 scraper `angi`.
+
+## Booking.com (next)
+
+- `voyager~booking-scraper` with a filter for independent places (B&Bs, guesthouses, holiday homes): chains came back
+  with head-office emails. Pitch: their own booking website (no Booking.com fee).
 - Facebook search (`apify~facebook-search-scraper`) is NOT a source: it ignored the city and returned personal profiles.
 
 ## Rules

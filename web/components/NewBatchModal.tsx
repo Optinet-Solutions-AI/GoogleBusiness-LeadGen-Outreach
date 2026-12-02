@@ -64,6 +64,7 @@ import {
 } from "@/lib/data/niches";
 import { listDesigns } from "@/lib/templates/registry";
 import { US_STATES } from "@/lib/data/us-states";
+import { angiTrade } from "@/lib/angi-trades";
 import { EXHIBITOR_CATEGORIES, EUROPE_ALL } from "@/lib/data/exhibitor-categories";
 import {
   CITY_OPTIONS,
@@ -76,7 +77,7 @@ import {
   type CountryCode,
 } from "@/lib/data/cities";
 
-type Scraper = "apify" | "google_places" | "outscraper" | "warn" | "sec" | "exhibitors" | "trustpilot" | "tripadvisor" | "yelp";
+type Scraper = "apify" | "google_places" | "outscraper" | "warn" | "sec" | "exhibitors" | "trustpilot" | "tripadvisor" | "yelp" | "angi";
 /** Niche dropdown value for "Any": search every niche in the chosen category (settings.niches). */
 const ANY_NICHE = "__any__";
 type WarnNiche = "closures" | "closures_layoffs" | "bankruptcy" | "bankruptcy_closures";
@@ -520,6 +521,8 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
     () =>
       scraper === "apify"
         ? "Default. ~$2/1,000 — includes emails + Facebook/Instagram. Best all-round."
+        : scraper === "angi"
+          ? "~$2/1,000 · US home-service pros on Angi (plumbers, HVAC, roofers…) in one city. One trade at a time; national chains left out."
         : scraper === "yelp"
           ? "~$5/1,000 · businesses listed on Yelp in one city (a city is needed). Finds some that Google Maps misses; same checks and offers."
           : scraper === "google_places"
@@ -611,7 +614,16 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
     list: { ready: !!listJob, uploading },
     reviews: isReviews ? { site: scraper === "tripadvisor" ? "tripadvisor" : "trustpilot", category: rvCategory, city: rvCity, minRating, maxRating } : undefined,
   });
-  const refusal = startRefusal({ autopilot: autopilotOn, list: listMode, anyNiche: isAny, city, needsCity: scraper === "yelp" ? "Yelp" : undefined });
+  // Angi searches one of its own trades (lib/angi-trades.ts): say so before Start instead of failing the search.
+  const angiRefusal =
+    scraper !== "angi" || listMode || autopilotOn
+      ? null
+      : isAny
+        ? "Angi searches one trade at a time. Pick one niche on Search."
+        : !angiTrade(niche)
+          ? `Angi has no trade for "${niche.trim() || "this niche"}". Try plumber, HVAC, roofer, electrician…`
+          : null;
+  const refusal = angiRefusal ?? startRefusal({ autopilot: autopilotOn, list: listMode, anyNiche: isAny, city, needsCity: scraper === "yelp" ? "Yelp" : scraper === "angi" ? "Angi" : undefined });
   // Source and Search are always open; the later screens once the search is complete.
   const reachable = (i: number) => i <= 1 || ready;
   const canNext = step === 1 ? ready : true;
@@ -1189,12 +1201,13 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
       {!isSource && !autopilotOn && !listMode && (
         <details className="rounded-lg border border-rule bg-surface-alt px-3 py-2">
           <summary className="cursor-pointer text-[12px] text-ink-muted">
-            Data provider: <span className="font-semibold text-ink">{scraper === "apify" ? "Google Maps (Apify)" : scraper === "google_places" ? "Google Places" : scraper === "yelp" ? "Yelp" : "Outscraper"}</span>
+            Data provider: <span className="font-semibold text-ink">{scraper === "apify" ? "Google Maps (Apify)" : scraper === "google_places" ? "Google Places" : scraper === "yelp" ? "Yelp" : scraper === "angi" ? "Angi" : "Outscraper"}</span>
             <span className="ml-1 text-ink-subtle">(change)</span>
           </summary>
           <div className="mt-2 flex gap-2 flex-wrap">
             <ScraperButton selected={scraper === "apify"} onClick={() => setScraper("apify")}>Google Maps (Apify)</ScraperButton>
             <ScraperButton selected={scraper === "yelp"} onClick={() => setScraper("yelp")}>Yelp</ScraperButton>
+            <ScraperButton selected={scraper === "angi"} onClick={() => setScraper("angi")}>Angi</ScraperButton>
             <ScraperButton selected={scraper === "google_places"} onClick={() => setScraper("google_places")}>Google Places</ScraperButton>
             {/* Outscraper hidden (operator, 1 Dec 2026: paid, not used). The code path stays for old searches. */}
           </div>

@@ -1,7 +1,7 @@
 /**
  * pricing.ts — Per-batch cost estimator, split into scrape vs build.
  *
- * Inputs:  scraper ('apify' | 'outscraper' | 'google_places' | 'warn' | 'sec' | 'exhibitors' | 'trustpilot' | 'tripadvisor' | 'yelp'), limit
+ * Inputs:  scraper ('apify' | 'outscraper' | 'google_places' | 'warn' | 'sec' | 'exhibitors' | 'trustpilot' | 'tripadvisor' | 'yelp' | 'angi'), limit
  * Outputs: Estimate { scrape: CostGroup, build: CostGroup, total_usd, ... }
  *          - scrape.subtotal_usd: stage-1 API cost (one Maps lookup)
  *          - build.subtotal_usd:  per-qualifying-lead Gemini copy + Photos API
@@ -16,7 +16,7 @@
 import { REVIEW_SITE_MAX_PER_QUERY, robotAsk } from "./review-sites";
 
 /** Every batch source. The batch API and the cost preview both validate against this one list. */
-export const SCRAPERS = ["apify", "google_places", "outscraper", "warn", "sec", "exhibitors", "trustpilot", "tripadvisor", "yelp", "import"] as const;
+export const SCRAPERS = ["apify", "google_places", "outscraper", "warn", "sec", "exhibitors", "trustpilot", "tripadvisor", "yelp", "angi", "import"] as const;
 export type Scraper = (typeof SCRAPERS)[number];
 
 // ─────────── Pricing constants (USD) ───────────
@@ -55,6 +55,11 @@ export const TRIPADVISOR_RUN_USD = 0.005;
 export const YELP_USD_PER_BUSINESS = 0.005;
 export const YELP_RUN_USD = 0.001;
 export const YELP_MAX_PER_QUERY = 300;
+// Angi (Apify robot igolaizola~angi-scraper, price read 2 Dec 2026): per pro found (+5 extra asked, corporate accounts
+// are dropped) + a run start.
+export const ANGI_USD_PER_PRO = 0.002;
+export const ANGI_RUN_USD = 0.001;
+export const ANGI_MAX_PER_QUERY = 300;
 export const AI_RESEARCH_USD_PER_LEAD = 0.02;
 /** OpenAI website check (screenshot + measurements → No / Old / Good website), about a cent a site (25 Nov 2026). */
 export const WEBSITE_AI_USD_PER_LEAD = 0.01;
@@ -223,6 +228,14 @@ export function estimate(scraper: Scraper, limit: number, opts: { aiCap?: number
     scrapeLines.push({ item: "Yelp businesses (robot)", qty: eff, unit_usd: YELP_USD_PER_BUSINESS, cost_usd: round4(eff * YELP_USD_PER_BUSINESS) });
     scrapeLines.push({ item: "Yelp run start", qty: 1, unit_usd: YELP_RUN_USD, cost_usd: YELP_RUN_USD });
     scraperCost = eff * YELP_USD_PER_BUSINESS + YELP_RUN_USD;
+  } else if (scraper === "angi") {
+    // Home-service pros listed on Angi (US): the robot, then the same checks as a Google Maps search (below).
+    if (limit > ANGI_MAX_PER_QUERY) warnings.push(`limit ${limit} exceeds our Angi safety cap (${ANGI_MAX_PER_QUERY})`);
+    eff = Math.min(limit, ANGI_MAX_PER_QUERY);
+    const ask = Math.min(eff + 5, ANGI_MAX_PER_QUERY);
+    scrapeLines.push({ item: "Angi pros (robot)", qty: ask, unit_usd: ANGI_USD_PER_PRO, cost_usd: round4(ask * ANGI_USD_PER_PRO) });
+    scrapeLines.push({ item: "Angi run start", qty: 1, unit_usd: ANGI_RUN_USD, cost_usd: ANGI_RUN_USD });
+    scraperCost = ask * ANGI_USD_PER_PRO + ANGI_RUN_USD;
   } else if (scraper === "import") {
     // A list the operator attached to a Brain job (27 Nov 2026): no scraping; every row is already a business to check.
     eff = limit;
@@ -239,7 +252,7 @@ export function estimate(scraper: Scraper, limit: number, opts: { aiCap?: number
   const qualifying = Math.max(1, Math.floor(eff * QUALIFY_RATE));
 
   // Google Maps leads: AI research runs first on each qualified lead (up to the per-batch limit).
-  if (scraper === "apify" || scraper === "outscraper" || scraper === "google_places" || scraper === "yelp") {
+  if (scraper === "apify" || scraper === "outscraper" || scraper === "google_places" || scraper === "yelp" || scraper === "angi") {
     // The OpenAI website check on each lead with a website (counted on every qualified lead: an upper bound).
     const siteChecks = Math.min(qualifying, siteCap);
     if (siteChecks > 0) {
@@ -315,7 +328,11 @@ export function estimate(scraper: Scraper, limit: number, opts: { aiCap?: number
  * Spending cap for one review-site robot run (Apify maxTotalChargeUsd): 1.5x the robot's estimated cost for the rows
  * asked, never below $0.05, so a run can't overspend even if the robot misbehaves.
  */
-export function robotCapUsd(scraper: "trustpilot" | "tripadvisor" | "yelp", limit: number): number {
+export function robotCapUsd(scraper: "trustpilot" | "tripadvisor" | "yelp" | "angi", limit: number): number {
+  if (scraper === "angi") {
+    const n = Math.min(Math.max(1, limit) + 5, ANGI_MAX_PER_QUERY);
+    return Math.max(0.05, round4((n * ANGI_USD_PER_PRO + ANGI_RUN_USD) * 1.5));
+  }
   if (scraper === "yelp") {
     const n = Math.min(Math.max(1, limit), YELP_MAX_PER_QUERY);
     return Math.max(0.05, round4((n * YELP_USD_PER_BUSINESS + YELP_RUN_USD) * 1.5));
@@ -336,6 +353,7 @@ export function compare(limit: number, opts: { aiCap?: number; siteCap?: number;
     trustpilot: estimate("trustpilot", limit, opts),
     tripadvisor: estimate("tripadvisor", limit, opts),
     yelp: estimate("yelp", limit, opts),
+    angi: estimate("angi", limit, opts),
     import: estimate("import", limit, opts),
   };
 }

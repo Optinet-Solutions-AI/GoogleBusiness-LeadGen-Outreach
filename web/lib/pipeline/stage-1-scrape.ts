@@ -44,6 +44,9 @@ import { fetchExhibitors } from "../services/exhibitors";
 import { searchTrustpilot } from "../services/trustpilot";
 import { searchTripAdvisor, TRIPADVISOR_TYPES, type TripAdvisorType } from "../services/tripadvisor";
 import { searchYelp } from "../services/yelp";
+import { searchAngi } from "../services/angi";
+import { zipsForCity } from "../services/zip-codes";
+import { angiTrade } from "../angi-trades";
 import { robotCapUsd } from "../pricing";
 import { PLATFORM_LABEL } from "../review-sites";
 import { chunk, splitRefound } from "./refound";
@@ -88,7 +91,7 @@ export interface Batch {
   id: string;
   niche: string;
   city: string;
-  scraper: "apify" | "google_places" | "outscraper" | "warn" | "sec" | "exhibitors" | "trustpilot" | "tripadvisor" | "yelp";
+  scraper: "apify" | "google_places" | "outscraper" | "warn" | "sec" | "exhibitors" | "trustpilot" | "tripadvisor" | "yelp" | "angi";
   limit: number | null;
   template_slug: string;
   /** ISO 3166-1 alpha-2 (lowercase). Optional for legacy rows that predate
@@ -332,6 +335,24 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
     });
     raw = found.leads;
     robotRun = { label: "Yelp", found: found.found, usageUsd: found.usageUsd, cutShort: found.cutShort };
+  } else if (batch.scraper === "angi") {
+    // Home-service pros listed on Angi (US only; 2 Dec 2026, workflows/find_leads_on_directories.md): the niche becomes
+    // one Angi trade, the city its ZIP codes (free lookup). Same checks and pitches as a Google Maps search.
+    if (isAny) throw new Error("Angi searches one trade at a time. Pick one niche (e.g. plumber).");
+    const trade = angiTrade(batch.niche);
+    if (!trade) throw new Error(`Angi has no trade for "${batch.niche}". Try a home-service trade (plumber, HVAC, roofer, electrician…).`);
+    if (region !== "us") throw new Error("Angi only lists US businesses.");
+    const zips = await zipsForCity(batch.city ?? "");
+    if (!zips.length) throw new Error(`Couldn't find ZIP codes for "${batch.city}". Use a US city with its state, like "Knoxville, TN".`);
+    const found = await searchAngi({
+      trade,
+      zips,
+      limit,
+      maxChargeUsd: robotCapUsd("angi", limit),
+      shouldStop: () => ctl?.stopRequested() === "cancel",
+    });
+    raw = found.leads;
+    robotRun = { label: "Angi", found: found.found, usageUsd: found.usageUsd, cutShort: found.cutShort };
   } else {
     throw new Error(`unknown scraper: ${batch.scraper}`);
   }
@@ -339,7 +360,7 @@ export async function run(batch: Batch, ctl?: RunControl): Promise<Stage1Result>
   const isSignalSource = isWarn || batch.scraper === "sec" || batch.scraper === "exhibitors" || isReviewSite;
 
   // An "Any" batch can find the same place under two niches (a locksmith that's also a "key cutter"): keep one.
-  if (isAny || isReviewSite || batch.scraper === "yelp") raw = dedupeByPlace(raw);
+  if (isAny || isReviewSite || batch.scraper === "yelp" || batch.scraper === "angi") raw = dedupeByPlace(raw);
 
   // Re-notices of one company: keep the earliest, persist the rest as rejected.
   const { drop } = dedupeByCompany(raw);
@@ -816,6 +837,21 @@ async function enrichOne(
   // needs_improvement/website_score, which routeOffer uses to pick the segment
   // (healthy sites are KEPT as has_website, not dropped). No-website leads skip
   // the audit. routeOffer is pure.
+  // Angi shows no website (2 Dec 2026): look for the business's own site first (free domain guess, checked against the
+  // name), so a pro with a site isn't pitched a "new website". Not found = no website, as for Google; AI Lookup's
+  // website still shows in the Google vs AI box for a Verify.
+  if (typeof row.place_id === "string" && row.place_id.startsWith("angi:") && row.has_website !== true) {
+    try {
+      const site = await findCompanyWebsite(String(row.business_name ?? ""));
+      if (site) {
+        row.website_url = site;
+        row.website_kind = "real";
+        row.has_website = true;
+      }
+    } catch (err) {
+      log.warn({ err: String(err).slice(0, 200) }, "stage_1.directory_site_failed");
+    }
+  }
   const hasWebsite = row.has_website === true;
   const isSignal = typeof row.signal_type === "string" && row.signal_type !== "";
   // Exhibitors are companies we pitch a booth to: find their site + contacts like any lead, but never audit/build.

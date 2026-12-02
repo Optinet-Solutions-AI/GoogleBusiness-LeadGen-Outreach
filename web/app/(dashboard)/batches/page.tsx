@@ -40,7 +40,7 @@ interface Batch {
 }
 
 type StatusFilter = "all" | "queued" | "running" | "done" | "failed";
-type ScraperFilter = "" | "apify" | "google_places" | "outscraper" | "yelp";
+type ScraperFilter = "" | "apify" | "google_places" | "outscraper" | "yelp" | "angi";
 /** Manual or Autopilot (1 Dec 2026): Autopilot = a batch some mission points to (brain_jobs.batch_id). */
 type ModeFilter = "all" | "manual" | "autopilot";
 
@@ -143,7 +143,7 @@ export default async function BatchesPage({ searchParams }: PageProps) {
   })();
   const scraper: ScraperFilter = (() => {
     const s = searchParams.scraper;
-    if (s === "apify" || s === "google_places" || s === "outscraper" || s === "yelp") return s;
+    if (s === "apify" || s === "google_places" || s === "outscraper" || s === "yelp" || s === "angi") return s;
     return "";
   })();
   const mode: ModeFilter = searchParams.mode === "manual" || searchParams.mode === "autopilot" ? searchParams.mode : "all";
@@ -281,5 +281,6 @@ const BATCH_SCRAPER_OPTIONS = [
   { value: "apify", label: "Apify" },
   { value: "google_places", label: "Google Places" },
   { value: "yelp", label: "Yelp" },
+  { value: "angi", label: "Angi" },
   // Outscraper hidden (operator, 1 Dec 2026: paid, not used).
 ];

@@ -1,0 +1,130 @@
+[
+ {
+  "id": "005211d2-cb1b-1583-e063-3383030a2c13",
+  "businessInfo": {
+   "businessName": "The Plumbing Authority, Inc.",
+   "businessDescription": "At The Plumbing Authority, we know that you want to be able to relax and not deal with plumbing problems. Undependable plumbing causes you stress and frustration. \r\\n\r\\nYou deserve to enjoy your home without worrying about your plumbing. This is why we send licensed plumbers out to your home, so that you can relax knowing your problem is in good hands. We do not just care about plumbing. We care about you and your home. \r\\n\r\\nWe have helped thousands of homeowners solve their plumbing problems for over 29 years. Do not let unexpected plumbing issues ruin your day. Instead, find relief when you call us or schedule online.   \r\\n",
+   "yearsInBusiness": 13
+  },
+  "contactInfo": {
+   "address": {
+    "city": "Knoxville",
+    "country": "US",
+    "postalCode": "37917",
+    "state": "TN",
+    "street1": "1209 Buchanan Ave"
+   },
+   "phoneNumber": "8652135072"
+  },
+  "isCorporateAccount": false,
+  "isSponsored": true,
+  "logoPhotoUrl": "https://cdn.homeadvisor.com/files/eid/34650000/34658231/22239897_logo.png",
+  "proSuppliedPhotos": [
+   {
+    "title": "Cabin Service",
+    "urlSmall": "https://cdn.homeadvisor.com/fs/files/eid/34650000/34658231/3912795_dsmall.jpg",
+    "urlLarge": "https://cdn.homeadvisor.com/fs/files/eid/34650000/34658231/3912795_dlargesquare.jpg"
+   },
+   {
+    "title": "Navien Tankless Heater",
+    "urlSmall": "https://cdn.homeadvisor.com/fs/files/eid/34650000/34658231/3912800_dsmall.jpg",
+    "urlLarge": "https://cdn.homeadvisor.com/fs/files/eid/34650000/34658231/3912800_dlargesquare.jpg"
+   }
+  ],
+  "profileUrl": "https://angi.com/companylist/us/tn/knoxville/the-plumbing-authority-inc-reviews-1.htm",
+  "rating": {
+   "reviewCount": 226,
+   "averageOverallRating": 4.514026549
+  },
+  "tasksOffered": [
+   "Faucets, Fixtures and Pipes - Repair or Replace",
+   "Bathtub Install or Replace",
+   "Shower Install or Replace"
+  ]
+ },
+ {
+  "id": "005211d4-c368-1583-e063-3383030a2c13",
+  "businessInfo": {
+   "businessName": "West Shore Home Knoxville",
+   "businessDescription": "To accomplish our mission, we have implemented a simple approach that will restore the beauty of your home while significantly reducing your energy bills - and we get it done in just one day! From start to finish, the West Shore Window & Door, Inc., experience is engineered to bring happiness to every home. \r\\nThe health and safety of our customers and employees is a top priority. Our team is following all CDC guidelines so we can provide you with the fast and convenient home improvements. We are also offering free virtual design consultations! Schedule your free consultation today.",
+   "yearsInBusiness": 20
+  },
+  "contactInfo": {
+   "address": {
+    "city": "Oakridge",
+    "country": "US",
+    "postalCode": "37830",
+    "state": "TN",
+    "street1": "151 Midway Ln."
+   },
+   "phoneNumber": "7177083369"
+  },
+  "isCorporateAccount": true,
+  "isSponsored": true,
+  "logoPhotoUrl": "https://cdn.homeadvisor.com/files/eid/116320000/116329786/12145186_logo.png",
+  "proSuppliedPhotos": [
+   {
+    "title": "After",
+    "urlSmall": "https://cdn.homeadvisor.com/fs/files/eid/116320000/116329786/12145189_dsmall.jpg",
+    "urlLarge": "https://cdn.homeadvisor.com/fs/files/eid/116320000/116329786/12145189_dlargesquare.jpg"
+   },
+   {
+    "title": "Before",
+    "urlSmall": "https://cdn.homeadvisor.com/fs/files/eid/116320000/116329786/12145190_dsmall.jpg",
+    "urlLarge": "https://cdn.homeadvisor.com/fs/files/eid/116320000/116329786/12145190_dlargesquare.jpg"
+   }
+  ],
+  "profileUrl": "https://angi.com/companylist/us/tn/knoxville/west-shore-home-reviews-1.htm",
+  "rating": {
+   "reviewCount": 405,
+   "averageOverallRating": 4.901234568
+  },
+  "tasksOffered": [
+   "Bathtub Install or Replace",
+   "Shower Install or Replace"
+  ]
+ },
+ {
+  "id": "0f64c860-1c41-11ee-b010-12f6eb045c11",
+  "businessInfo": {
+   "businessName": "SMK Plumbing, Electric, Heating & Cooling",
+   "businessDescription": "If your tired of paying insane amounts on plumbing repairs or waiting on a plumber who never shows up, then you need a reliable plumber you can TRUST. Here at SMK plumbing we strive to make sure our customers are not only taken care of but are not taken advantage of. Servicing all of Knoxville and surrounding areas, We offer multiple services including New Construction, drain cleaning, water heater repair/replace, garbage disposal repair, leak repair, drain and water repipes, filtration installation, remodel services, shower/tub installation, new water mains and sewer mains and much more). When your in need and want someone you can count on. Call SMK to make your plumbing worries go away!",
+   "yearsInBusiness": 4
+  },
+  "contactInfo": {
+   "address": {
+    "city": "Knoxville",
+    "country": "US",
+    "postalCode": "37938",
+    "state": "TN",
+    "street1": "Located In:"
+   },
+   "phoneNumber": "8652790062"
+  },
+  "isCorporateAccount": false,
+  "isSponsored": true,
+  "logoPhotoUrl": "https://cdn.homeadvisor.com/files/eid/158700000/158702269/20247501_original.jpg",
+  "proSuppliedPhotos": [
+   {
+    "title": "Bathroom remodel ",
+    "urlSmall": "https://cdn.homeadvisor.com/fs/files/eid/158700000/158702269/20247423_dsmall.jpg",
+    "urlLarge": "https://cdn.homeadvisor.com/fs/files/eid/158700000/158702269/20247423_dlargesquare.jpg"
+   },
+   {
+    "title": "Bathroom remodel ",
+    "urlSmall": "https://cdn.homeadvisor.com/fs/files/eid/158700000/158702269/20247425_dsmall.jpg",
+    "urlLarge": "https://cdn.homeadvisor.com/fs/files/eid/158700000/158702269/20247425_dlargesquare.jpg"
+   }
+  ],
+  "profileUrl": "https://angi.com/companylist/us/tn/knoxville/smk-plumbing%2C-llc-reviews-10419350.htm",
+  "rating": {
+   "reviewCount": 10,
+   "averageOverallRating": 5
+  },
+  "tasksOffered": [
+   "Faucets, Fixtures and Pipes - Repair or Replace",
+   "Drain Clog or Blockage - Clear",
+   "Water Main - Install, Replace or Repair"
+  ]
+ }
+]
