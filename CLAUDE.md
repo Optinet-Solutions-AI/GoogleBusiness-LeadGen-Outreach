@@ -170,6 +170,12 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    31 reviews at 4.5★"). Pure lib/leads/lead-tags.ts, components/leads/LeadTags.tsx; the verdict query
    (lib/leads/website-verdicts.ts) also reads checks.has_booking and reasons[0]. Nothing paid; nothing claimed that
    wasn't measured (an unchecked website gets no gap).
+   ACCOUNTS + SIGN-IN (3 Dec 2026, operator, workflow manage_accounts.md): Supabase Auth email + password; /login,
+   profile menu (name, Profile, Sign out), /profile (own name / email / password, current password required). Signed
+   cookie lg_session (lib/auth/session.ts, HMAC, 14 days; AUTH_SECRET or derived from the service key). middleware.ts
+   locks the dashboard + API only when Vercel env AUTH_REQUIRED=on (OFF until every team member has an account);
+   lib/auth/public-paths.ts keeps sign-in, sample-site calls, forms, provider webhooks and /api/health open. Accounts:
+   scripts/add-user.ts (password from NEW_USER_PASSWORD or --generate, never in a file). First: Ramona (test@leadgen.com).
    YELP SOURCE (2 Dec 2026, migration 086, workflow find_leads_on_directories.md): Find leads → Data provider → Yelp
    (scraper 'yelp', Apify tri_angle~yelp-scraper, ~$5/1,000 + the usual AI checks, city required, spending cap
    robotCapUsd). Yelp leads are ordinary leads (no signal): same checks, offers and outreach as Google Maps; place_id
@@ -232,7 +238,7 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    main menu is in the top bar (components/TopNav.tsx: Overview / Pipeline / Outreach dropdowns with one line per page,
    Clients a plain link), then the bell, the settings gear (SettingsMenu: Test mode switch, Test list, help) and the
    profile icon (ProfileMenu: John · RateUp · Test mode/Live; Profile / Sign in / Sign up "soon": there is no login
-   yet). The left side shows only "Running now" (components/running/RunningShell.tsx) while something works, else the
+   yet; since 3 Dec 2026 real accounts: Profile / Sign out). The left side shows only "Running now" (components/running/RunningShell.tsx) while something works, else the
    page is full width. SideNav.tsx is gone; the phone menu (MobileNav) still lists the pages. The tour points at
    data-tour "nav-pipeline" / "nav-outreach".
    RUNNING NOW (was SIDEBAR; 1 Dec 2026, workflow watch_running_work.md): sidebar sections were an accordion, ONE open at a

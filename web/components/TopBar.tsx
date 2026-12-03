@@ -20,7 +20,7 @@ import { TopNav } from "@/components/TopNav";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { ProfileMenu } from "@/components/ProfileMenu";
 
-export function TopBar({ testMode, testWord }: { testMode?: React.ReactNode; testWord?: React.ReactNode }) {
+export function TopBar({ testMode, testWord, user }: { testMode?: React.ReactNode; testWord?: React.ReactNode; user?: { name: string; email: string } | null }) {
   const pathname = usePathname();
   const title = pageTitle(pathname);
 
@@ -45,7 +45,7 @@ export function TopBar({ testMode, testWord }: { testMode?: React.ReactNode; tes
         <NotificationsBell />
         <SettingsMenu testMode={testMode} />
         <span className="ml-1.5">
-          <ProfileMenu testWord={testWord} />
+          <ProfileMenu testWord={testWord} user={user ?? null} />
         </span>
       </div>
     </header>

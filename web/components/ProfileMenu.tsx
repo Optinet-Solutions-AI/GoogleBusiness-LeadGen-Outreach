@@ -1,28 +1,32 @@
 "use client";
 
 /**
- * ProfileMenu.tsx — the profile icon at the right of the top bar (1 Dec 2026, operator: "add a profile icon for the
- * profile, signup etc").
+ * ProfileMenu.tsx — the profile icon at the right of the top bar: who is signed in, Test mode / Live, Profile and
+ * Sign out (real accounts since 3 Dec 2026; before that the entries were "soon" placeholders).
  *
- * Inputs:  `testWord` = "Test mode" / "Live" (server-read, from the layout)
- * Outputs: the avatar; a menu with who is signed in (John · RateUp), whether the app is in Test mode or Live, and
- *          Profile / Sign in / Sign up marked "coming soon"
+ * Inputs:  `user` = the signed-in person {name, email} (server-read in the dashboard layout), `testWord` = "Test mode" /
+ *          "Live"
+ * Outputs: the avatar (their initial); a menu with their name and email, Profile (/profile) and Sign out
+ *          (POST /api/auth/logout, then the sign-in page)
  * Used by: components/TopBar.tsx
  *
- * The app has no sign-in yet (anyone with the link can open it): the entries are placeholders until real accounts are
- * built. Dumb.
+ * Dumb.
  */
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogIn, UserPlus, UserRound } from "lucide-react";
+import { LogIn, LogOut, UserRound } from "lucide-react";
 import { cx } from "@/lib/cx";
 
-const SOON = "flex w-full cursor-not-allowed items-center gap-2.5 rounded px-2.5 py-1.5 text-left text-[13px] font-medium text-ink-subtle";
+const ITEM = "flex w-full items-center gap-2.5 rounded px-2.5 py-1.5 text-left text-[13px] font-medium text-ink-muted hover:bg-surface-alt hover:text-ink";
 
-export function ProfileMenu({ testWord }: { testWord?: React.ReactNode }) {
+export function ProfileMenu({ testWord, user }: { testWord?: React.ReactNode; user: { name: string; email: string } | null }) {
   const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const name = user?.name || user?.email?.split("@")[0] || "Not signed in";
+  const initial = name.trim().charAt(0).toUpperCase() || "?";
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -39,12 +43,18 @@ export function ProfileMenu({ testWord }: { testWord?: React.ReactNode }) {
     };
   }, [open]);
 
+  async function signOut() {
+    setLeaving(true);
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    window.location.assign("/login");
+  }
+
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
         aria-label="Profile"
-        title="Profile"
+        title={user ? `${name} · ${user.email}` : "Profile"}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
@@ -53,35 +63,35 @@ export function ProfileMenu({ testWord }: { testWord?: React.ReactNode }) {
           open ? "ring-2 ring-ink/30" : "hover:ring-2 hover:ring-ink/20",
         )}
       >
-        J
+        {initial}
       </button>
       {open && (
-        <div role="menu" className="ap-pop absolute right-0 top-10 z-50 w-[240px] rounded-lg border border-rule bg-surface p-1 shadow-xl">
+        <div role="menu" className="ap-pop absolute right-0 top-10 z-50 w-[250px] rounded-lg border border-rule bg-surface p-1 shadow-xl">
           <div className="flex items-center gap-2.5 px-2.5 py-2">
-            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-ink font-display text-[14px] font-semibold text-canvas">J</span>
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-ink font-display text-[14px] font-semibold text-canvas">{initial}</span>
             <span className="min-w-0">
-              <span className="block truncate text-[13px] font-semibold text-ink">John</span>
-              <span className="block truncate text-[11.5px] text-ink-subtle">
-                RateUp{testWord && <> · {testWord}</>}
-              </span>
+              <span className="block truncate text-[13px] font-semibold text-ink">{name}</span>
+              <span className="block truncate text-[11.5px] text-ink-subtle">{user?.email ?? "RateUp"}</span>
+              {testWord && <span className="block truncate text-[11.5px] text-ink-subtle">{testWord}</span>}
             </span>
           </div>
           <div className="my-1 border-t border-rule" />
-          <span role="menuitem" aria-disabled="true" className={SOON} title="Accounts are coming soon">
-            <UserRound className="h-[15px] w-[15px]" strokeWidth={1.75} /> Profile <Soon />
-          </span>
-          <span role="menuitem" aria-disabled="true" className={SOON} title="Sign-in is coming soon: today anyone with the link can open the app">
-            <LogIn className="h-[15px] w-[15px]" strokeWidth={1.75} /> Sign in <Soon />
-          </span>
-          <span role="menuitem" aria-disabled="true" className={SOON} title="Accounts are coming soon">
-            <UserPlus className="h-[15px] w-[15px]" strokeWidth={1.75} /> Sign up <Soon />
-          </span>
+          {user ? (
+            <>
+              <Link role="menuitem" href="/profile" className={ITEM}>
+                <UserRound className="h-[15px] w-[15px]" strokeWidth={1.75} /> Profile
+              </Link>
+              <button role="menuitem" type="button" onClick={signOut} disabled={leaving} className={ITEM}>
+                <LogOut className="h-[15px] w-[15px]" strokeWidth={1.75} /> {leaving ? "Signing out…" : "Sign out"}
+              </button>
+            </>
+          ) : (
+            <Link role="menuitem" href={`/login?next=${encodeURIComponent(pathname || "/")}`} className={ITEM}>
+              <LogIn className="h-[15px] w-[15px]" strokeWidth={1.75} /> Sign in
+            </Link>
+          )}
         </div>
       )}
     </div>
   );
-}
-
-function Soon() {
-  return <span className="ml-auto rounded bg-surface-alt px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-ink-subtle">Soon</span>;
 }

@@ -10,6 +10,7 @@
  */
 
 import { TopBar } from "@/components/TopBar";
+import { currentUser } from "@/lib/auth/current";
 import { RunningShell } from "@/components/running/RunningShell";
 import { NavStrip } from "@/components/NavStrip";
 import { ConnectSupabaseBanner } from "@/components/ConnectSupabaseBanner";
@@ -21,11 +22,13 @@ import { YesWaitingBanner } from "@/components/YesWaitingBanner";
 import { Toaster } from "@/components/ui/Toaster";
 import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
 import { TopProgressBar } from "@/components/ui/TopProgressBar";
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  // Who is signed in (3 Dec 2026): the middleware already let only signed-in people through.
+  const me = await currentUser();
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <TopProgressBar />
-      <TopBar testMode={<TestModeBanner placement="nav" />} testWord={<TestModeBanner placement="word" />} />
+      <TopBar testMode={<TestModeBanner placement="nav" />} testWord={<TestModeBanner placement="word" />} user={me ? { name: me.name, email: me.email } : null} />
       <div className="pt-14">
         {/* The left side is for progress only: "Running now" while something works (1 Dec 2026). */}
         <RunningShell>
