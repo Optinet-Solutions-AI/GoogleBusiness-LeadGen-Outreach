@@ -386,7 +386,7 @@ export function InboxClient({ initialThreads }: { initialThreads: InboxThread[] 
       {/* Two-pane */}
       <div className="flex min-h-0 flex-1 gap-4">
         {/* List */}
-        <div className={`flex min-h-0 flex-col rounded-lg border border-rule bg-surface ${selectedId ? "hidden lg:flex lg:w-[40%] lg:flex-none" : "flex-1"}`}>
+        <div className={`flex min-h-0 min-w-0 flex-col rounded-lg border border-rule bg-surface ${selectedId ? "hidden lg:flex lg:w-[40%] lg:flex-none" : "flex-1"}`}>
           {/* Bulk toolbar / select-all */}
           <div className="flex items-center gap-2 border-b border-rule px-3 py-2">
             <input type="checkbox" checked={allChecked} onChange={toggleAll} className="cursor-pointer" aria-label="Select all" />
