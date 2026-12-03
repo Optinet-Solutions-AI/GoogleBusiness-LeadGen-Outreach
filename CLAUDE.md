@@ -896,6 +896,16 @@ This project is tracked in an external Project Management System (PMS). **Keep i
 - **When:** after a meaningful change ships, the focus shifts, or status genuinely changes — refresh the PMS in the same session, alongside the `docs/status/` update.
 - **Auth:** the advertised bearer API token is NOT enabled on the deployment — only the NextAuth session cookie works. Set `PMS_SESSION_COOKIE` (and `PMS_BASE_URL`, `PMS_PROJECT_ID`) in the repo-root `.env`. The cookie expires (~30 days); when calls 401, ask for a fresh `authjs.session-token` from a logged-in browser.
 - **Rules:** edits must be factual (derive from CLAUDE.md / real work, never fabricate) and reversible. `status` changes need MAINTAINER+ and may notify the team — only change it when it's truly accurate. A description ending in "Current focus: …" will drift — refresh that line as focus moves.
+- **Write for a non-technical reader.** The PMS is read by managers, not developers. The project name,
+  description, status and "Current focus" line must make sense to someone who has never seen the code:
+  - Say what the system now does for the business, in everyday words. Good: "Finds local businesses on Google
+    Maps, builds each one a sample website and emails them an offer." Not: "Next.js app with Places API
+    scraper, Brandfetch enrichment and Resend dispatch."
+  - Short sentences: what is working, what changed lately, what is next, and what is waiting on whom
+    ("Waiting for John to connect the new mailbox before emails resume.").
+  - No jargon: no file or code names, no service or library names, no settings names, no error codes. If a
+    technical word can't be avoided, explain it in a few words.
+  - Read it back as an outsider before saving: if they would have to ask what a word means, rewrite it.
 - Full context: see project memory `project_pms_integration` + `feedback_pms_keep_synced`.
 
 ---
