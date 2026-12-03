@@ -46,6 +46,13 @@ export function AddToCampaignDialog({
     return () => { cancelled = true; };
   }, [channel]);
 
+  // Esc closes the window, but not while the leads are being added.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, busy]);
+
   async function submit() {
     setError(null);
     setBusy(true);
@@ -76,7 +83,7 @@ export function AddToCampaignDialog({
 
   return (
     <div className="fixed inset-0 bg-ink/40 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4" onClick={onClose}>
-      <section className="bg-white w-full max-w-[460px] rounded-xl border border-rule shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <section role="dialog" aria-modal="true" aria-label="Add to campaign" className="bg-white w-full max-w-[460px] rounded-xl border border-rule shadow-xl" onClick={(e) => e.stopPropagation()}>
         <header className="px-6 py-4 border-b border-rule flex justify-between items-center">
           <h2 className="text-[15px] font-semibold text-ink">Add {leadIds.length} lead{leadIds.length === 1 ? "" : "s"} to a campaign</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="text-ink-subtle hover:text-ink transition-colors"><X className="h-5 w-5" /></button>

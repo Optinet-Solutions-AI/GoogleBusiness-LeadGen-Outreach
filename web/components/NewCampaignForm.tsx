@@ -328,6 +328,13 @@ function NewCampaignModal({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Esc closes the wizard (like a click outside), but not while the campaign is being created.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !loading && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, loading]);
+
   // Live matching leads for the chosen channel (+ filters). App source only.
   // Debounced 300ms so typing in country/category doesn't fire a request per keystroke.
   useEffect(() => {
@@ -670,6 +677,9 @@ function NewCampaignModal({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="New campaign"
         className="bg-white w-full max-w-[560px] rounded-xl border border-rule shadow-xl overflow-hidden flex flex-col max-h-[calc(100vh-2rem)]"
         onClick={(e) => e.stopPropagation()}
       >

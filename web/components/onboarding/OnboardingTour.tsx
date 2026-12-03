@@ -13,7 +13,7 @@
  * tour shows once; bump DONE_KEY to re-show after a major redesign.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { X, ArrowLeft, ArrowRight, Compass } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { TOUR_STEPS, type TourStep } from "./tour-steps";
@@ -125,17 +125,30 @@ export function OnboardingTour() {
     return () => window.removeEventListener("keydown", onKey);
   }, [active, finish]);
 
+  // A target step with no element found (e.g. mobile) falls back to a center card.
+  const spotlight = Boolean(step?.target) && rect !== null;
+
+  // Focus the step's main button (Start tour / Next / Done) on every step. `spotlight` is a dependency because
+  // switching between the centred and spotlight layouts mounts a new card.
+  const mainRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (active) mainRef.current?.focus();
+  }, [active, stepIndex, spotlight]);
+
   if (!active || !step) return null;
 
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === TOUR_STEPS.length - 1;
-  // A target step with no element found (e.g. mobile) falls back to a center card.
-  const spotlight = Boolean(step.target) && rect !== null;
 
   const card = (
-    <div className="w-[340px] max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-rule shadow-xl pointer-events-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="onboarding-tour-title"
+      className="w-[340px] max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-rule shadow-xl pointer-events-auto"
+    >
       <header className="px-5 pt-4 pb-3 flex items-start justify-between gap-3 border-b border-rule">
-        <h2 className="text-headline-sm leading-snug">{step.title}</h2>
+        <h2 id="onboarding-tour-title" className="text-headline-sm leading-snug">{step.title}</h2>
         <button
           onClick={finish}
           aria-label="Close tour"
@@ -167,13 +180,13 @@ export function OnboardingTour() {
               <Button variant="ghost" size="sm" onClick={finish}>
                 Skip
               </Button>
-              <Button variant="primary" size="sm" onClick={next}>
+              <Button ref={mainRef} variant="primary" size="sm" onClick={next}>
                 <Compass />
                 Start tour
               </Button>
             </>
           ) : isLast ? (
-            <Button variant="primary" size="sm" onClick={finish}>
+            <Button ref={mainRef} variant="primary" size="sm" onClick={finish}>
               Done
             </Button>
           ) : (
@@ -182,7 +195,7 @@ export function OnboardingTour() {
                 <ArrowLeft />
                 Back
               </Button>
-              <Button variant="primary" size="sm" onClick={next}>
+              <Button ref={mainRef} variant="primary" size="sm" onClick={next}>
                 Next
                 <ArrowRight />
               </Button>
