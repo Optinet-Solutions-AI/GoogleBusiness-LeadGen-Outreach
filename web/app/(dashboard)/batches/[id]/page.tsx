@@ -336,22 +336,9 @@ export default async function BatchDetailPage({
       {qualified > 0 && (
         <section>
           <div className="flex items-center justify-between border-b border-rule pb-2 mb-4">
-            <div className="flex space-x-6">
-              <button className="text-[13px] font-semibold text-action border-b-2 border-action pb-2 px-1">
-                All leads ({qualified})
-              </button>
-              {(counts.needs_email ?? 0) > 0 && (
-                <span className="text-[13px] text-ink-muted pb-2 px-1">
-                  Needs email ({counts.needs_email})
-                </span>
-              )}
-              {replies > 0 && (
-                <span className="text-[13px] text-ink-muted pb-2 px-1">Replied ({replies})</span>
-              )}
-              {(counts.dead ?? 0) > 0 && (
-                <span className="text-[13px] text-ink-muted pb-2 px-1">Dead ({counts.dead})</span>
-              )}
-            </div>
+            <h2 className="text-[14px] font-semibold text-ink">
+              All leads ({qualified})
+            </h2>
           </div>
 
           <BatchLeadsTable leads={leads} />
