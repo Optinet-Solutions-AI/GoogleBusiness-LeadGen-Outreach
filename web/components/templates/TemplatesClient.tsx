@@ -8,7 +8,7 @@
  *
  * Dumb client: shows data, fires actions. Placeholders are filled per lead by lib/email/template-render.ts.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { History, Plus, Trash2, ArchiveRestore, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
@@ -75,6 +75,9 @@ export function TemplatesClient() {
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null);
   const [history, setHistory] = useState<{ id: string; name: string; versions: Version[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [historyLoadingId, setHistoryLoadingId] = useState<string | null>(null);
+  const editRef = useRef<HTMLElement>(null);
+  const historyRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     const r = await fetchJson<{ templates: Template[]; missing: boolean }>(`/api/email-templates${showArchived ? "?archived=1" : ""}`);
@@ -86,6 +89,14 @@ export function TemplatesClient() {
   useEffect(() => {
     void load();
   }, [load]);
+  const editingKey = editing ? (editing.id ?? "new") : null;
+  useEffect(() => {
+    if (editingKey) editRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [editingKey]);
+  const historyId = history?.id ?? null;
+  useEffect(() => {
+    if (historyId) historyRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [historyId]);
 
   const unknown = useMemo(
     () => (editing ? unknownTokens(Object.values(editing.draft).filter((x): x is string => typeof x === "string").join("\n")) : []),
@@ -121,7 +132,9 @@ export function TemplatesClient() {
   }
 
   async function openHistory(t: Template) {
+    setHistoryLoadingId(t.id);
     const r = await fetchJson<Version[]>(`/api/email-templates/${t.id}/versions`);
+    setHistoryLoadingId(null);
     if (!r.success) return void toast.error(r.error);
     setHistory({ id: t.id, name: t.name, versions: r.data });
   }
@@ -159,7 +172,7 @@ export function TemplatesClient() {
       </div>
 
       {editing && (
-        <section className="bg-surface border border-rule rounded-lg p-4 space-y-3">
+        <section ref={editRef} className="bg-surface border border-rule rounded-lg p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-ink-muted">{editing.id ? "Edit template" : "New template"}</div>
             <button type="button" onClick={() => setEditing(null)} className="text-ink-muted hover:text-ink" aria-label="Close">
@@ -220,7 +233,7 @@ export function TemplatesClient() {
       )}
 
       {history && (
-        <section className="bg-surface border border-rule rounded-lg p-4 space-y-3">
+        <section ref={historyRef} className="bg-surface border border-rule rounded-lg p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-ink-muted">History · {history.name}</div>
             <button type="button" onClick={() => setHistory(null)} className="text-ink-muted hover:text-ink" aria-label="Close">
@@ -268,7 +281,7 @@ export function TemplatesClient() {
               <Button size="sm" variant="secondary" onClick={() => setEditing({ id: t.id, draft: draftOf(t) })}>
                 Edit
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => openHistory(t)}>
+              <Button size="sm" variant="ghost" loading={historyLoadingId === t.id} onClick={() => openHistory(t)}>
                 <History className="h-4 w-4" /> History
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setArchived(t, !t.archived)}>
