@@ -23,6 +23,8 @@ interface Msg {
   body_text: string | null;
   status: string;
   created_at: string;
+  /** Set on a message sent through their contact form (lib/inbox/thread.ts). */
+  label?: string | null;
 }
 interface ThreadData {
   lead: { id: string; business_name: string; email: string | null; phone: string | null };
@@ -101,7 +103,7 @@ export function LeadThreadLink({
                               {m.subject && <p className={`mb-1 text-[11px] font-semibold ${out ? "text-canvas/70" : "text-ink-subtle"}`}>{m.subject}</p>}
                               <p className={`whitespace-pre-wrap break-words text-[13px] leading-relaxed ${out ? "text-canvas" : "text-ink"}`}>{m.body_text || "(no content)"}</p>
                               <p className={`mt-1.5 text-[10px] ${out ? "text-canvas/50" : "text-ink-subtle"}`}>
-                                {out ? "Sent" : "Received"} · {relativeTime(m.created_at)}{out && m.status === "failed" ? " · failed" : ""}
+                                {m.label ?? (out ? "Sent" : "Received")} · {relativeTime(m.created_at)}{out && m.status === "failed" ? " · failed" : ""}
                               </p>
                             </div>
                           </div>
