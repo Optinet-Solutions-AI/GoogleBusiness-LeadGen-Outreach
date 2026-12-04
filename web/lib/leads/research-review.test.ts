@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { reviewRows, swapIn, samePhone, sameEmailValue, type ResearchView } from "./research-review";
+import { reviewRows, swapIn, samePhone, sameEmailValue, verifyAllKeys, sameSite, sameAddress, type ResearchView } from "./research-review";
 
 const R: ResearchView = {
   summary: "Plumbers.",
@@ -85,4 +85,82 @@ describe("reviewRows email notes", () => {
     const rows = reviewRows({ ...R, emails: ["press@sony.com"], email_notes: { "press@sony.com": "PlayStation press team" } }, LEAD);
     expect(rows.find((r) => r.kind === "email")?.text).toBe("press@sony.com — PlayStation press team");
   });
+});
+
+describe("matches", () => {
+  const state = (rows: ReturnType<typeof reviewRows>, key: string) => rows.find((r) => r.key === key);
+  it("website matches the lead's site", () => {
+    const rows = reviewRows({ ...R, website: "https://www.joes.example/home" }, { ...LEAD, website_url: "https://joes.example" });
+    expect(state(rows, "website")?.state).toBe("matches");
+  });
+  it("homepage as contact page matches when we have a contact page", () => {
+    const rows = reviewRows({ ...R, contact_url: "https://joes.example/" }, { ...LEAD, contact_page_url: "https://joes.example/contact" });
+    expect(state(rows, "contact_url")?.state).toBe("matches");
+  });
+  it("address matches across abbreviations", () => {
+    const rows = reviewRows(
+      { ...R, address: "12 Smith Street, Brisbane QLD 4000, Australia" },
+      { ...LEAD, address: "12 Smith St, Brisbane QLD 4000" },
+    );
+    expect(state(rows, "address")).toMatchObject({ state: "matches", label: "Address" });
+  });
+  it("area-only address is a service area", () => {
+    const rows = reviewRows({ ...R, address: "Greater Brisbane, QLD" }, LEAD);
+    expect(state(rows, "address")).toMatchObject({ state: "new", label: "Service area" });
+  });
+  it("reviews match the review count", () => {
+    const rows = reviewRows({ ...R, reviews: "4.8 stars from 1,204 Google reviews" }, { ...LEAD, review_count: 1204 });
+    expect(state(rows, "reviews")?.state).toBe("matches");
+  });
+});
+
+describe("verifyAllKeys", () => {
+  const P: ResearchView = { ...R, website: "https://other.example", services: ["Drains"], hours: "Mon-Fri 8-5" };
+  it("skips emails, phones, website and filled fields", () => {
+    const lead = { ...LEAD, contact_owner_name: "Dana Smith", contact_page_url: "https://joes.com/contact" };
+    const keys = verifyAllKeys(reviewRows({ ...P, what_they_do: null, contact_url: null }, lead), lead);
+    expect(keys).toEqual(["hours", "services"]);
+  });
+  it("fills an empty owner", () => {
+    const keys = verifyAllKeys(reviewRows({ ...P, what_they_do: null, contact_url: null }, LEAD), LEAD);
+    expect(keys).toContain("owner");
+  });
+});
+
+describe("matching negatives and fixes", () => {
+  const row = (rows: ReturnType<typeof reviewRows>, key: string) => rows.find((r) => r.key === key);
+  it("a rating decimal is not a review count", () => {
+    const rows = reviewRows({ ...R, reviews: "4.8 stars from 120 reviews" }, { ...LEAD, review_count: 4 });
+    expect(row(rows, "reviews")?.state).toBe("new");
+  });
+  it("matches the number before 'Google reviews'", () => {
+    const rows = reviewRows({ ...R, reviews: "4.8 stars from 1,204 Google reviews" }, { ...LEAD, review_count: 1204 });
+    expect(row(rows, "reviews")?.state).toBe("matches");
+  });
+  it("a name that only starts with a keyword is still an address", () => {
+    const rows = reviewRows({ ...R, address: "Metrotown Mall, 4700 Kingsway" }, LEAD);
+    expect(row(rows, "address")?.label).toBe("Address");
+  });
+  it("sameSite is false for a different host", () => {
+    expect(sameSite("https://joes.example", "https://other.example")).toBe(false);
+  });
+  it("sameAddress is false for another city", () => {
+    expect(sameAddress("100 Main St, Austin", "100 Main St, Dallas")).toBe(false);
+  });
+  it("a deep contact URL on another host stays new", () => {
+    const rows = reviewRows({ ...R, contact_url: "https://other.example/contact" }, { ...LEAD, contact_page_url: "https://joes.example/contact", website_url: "https://joes.example" });
+    expect(row(rows, "contact_url")?.state).toBe("new");
+  });
+  it("verifyAllKeys leaves a matches row out", () => {
+    const lead = { ...LEAD, address: "12 Smith St, Brisbane QLD 4000" };
+    const rows = reviewRows({ ...R, what_they_do: null, address: "12 Smith Street, Brisbane QLD 4000", contact_url: null, owner_name: null, website: null }, lead);
+    expect(row(rows, "address")?.state).toBe("matches");
+    expect(verifyAllKeys(rows, lead)).not.toContain("address");
+  });
+});
+
+describe("service area prefixes", () => {
+  const label = (address: string) => reviewRows({ ...R, address }, LEAD).find((r) => r.key === "address")?.label;
+  it("Metro Plaza with a street number is an address", () => expect(label("Metro Plaza, 12 Main St")).toBe("Address"));
+  it("Greater Brisbane with only a postcode is a service area", () => expect(label("Greater Brisbane, QLD 4000")).toBe("Service area"));
 });

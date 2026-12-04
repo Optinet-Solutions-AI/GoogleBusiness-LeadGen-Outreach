@@ -2,8 +2,8 @@
  * leads/ResearchPanel.tsx — "AI Lookup" results under the Contact card, one line per finding, each with
  * Verify and Remove.
  *
- * Inputs:  lead id, the saved research (leads.ai_profile + when), the lead's current email / phone / owner / page
- * Outputs: POST /api/leads/:id/ai-profile/decide { key, action } → router.refresh()
+ * Inputs:  lead id, the saved research (leads.ai_profile + when), the lead's current email / phone / owner / page / website / address / review count
+ * Outputs: POST /api/leads/:id/ai-profile/decide { key, action } or { all: true } (Verify all) → router.refresh()
  * Used by: app/(dashboard)/leads/[id]/page.tsx (below <ContactCard>)
  *
  * Dumb client: the lines and their states come from lib/leads/research-review.ts (pure). Verify on an email / phone
@@ -18,11 +18,12 @@ import { Check, ExternalLink, X } from "lucide-react";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
 import { cx } from "@/lib/cx";
-import { reviewRows, type CurrentContact, type ResearchView, type ReviewRow } from "@/lib/leads/research-review";
+import { reviewRows, verifyAllKeys, type CurrentContact, type ResearchView, type ReviewRow } from "@/lib/leads/research-review";
 import { googleVsAi, type GoogleDetails } from "@/lib/leads/google-vs-ai";
 
 const STATE_CHIP: Record<ReviewRow["state"], { text: string; cls: string }> = {
   in_use: { text: "In use", cls: "bg-positive-soft text-positive" },
+  matches: { text: "Matches", cls: "bg-positive-soft text-positive" },
   verified: { text: "Checked", cls: "bg-action-soft text-action" },
   new: { text: "New", cls: "bg-warning-soft text-warning" },
 };
@@ -56,13 +57,15 @@ export function ResearchPanel({
   const removed = (k: string) => p.decisions?.[k] === "removed";
   const diffs = googleVsAi(google, { website: removed("website") ? null : p.website, phones: p.phones.filter((x) => !removed(`phone:${x.replace(/\D/g, "")}`)), address: removed("address") ? null : p.address });
 
-  async function decide(r: ReviewRow, action: "verify" | "remove") {
+  const canVerifyAll = verifyAllKeys(rows, current).length > 0;
+
+  async function decide(r: ReviewRow | null, action: "verify" | "remove") {
     if (busyKey) return;
-    setBusyKey(`${r.key}:${action}`);
+    setBusyKey(r ? `${r.key}:${action}` : "all");
     const res = await fetchJson<{ message: string }>(`/api/leads/${leadId}/ai-profile/decide`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: r.key, action }),
+      body: JSON.stringify(r ? { key: r.key, action } : { all: true }),
     });
     setBusyKey(null);
     if (!res.success) toast.error(res.error, { title: "Didn't work" });
@@ -76,7 +79,20 @@ export function ResearchPanel({
     <section className="bg-surface border border-rule rounded-lg p-5">
       <div className="flex items-baseline justify-between gap-3 mb-1">
         <p className="eyebrow">AI Lookup</p>
-        <span className="text-[11px] text-ink-subtle">Found {made}</span>
+        <div className="flex items-center gap-2">
+          {canVerifyAll && (
+            <button
+              type="button"
+              onClick={() => decide(null, "verify")}
+              disabled={!!busyKey}
+              title="Marks every new detail checked, and saves the owner and contact page when the lead has none. Emails, phones and the website stay one at a time."
+              className="inline-flex items-center gap-1 rounded border border-rule px-2 py-0.5 text-[11px] font-semibold text-ink hover:bg-positive-soft hover:text-positive disabled:opacity-50"
+            >
+              <Check className="h-3 w-3" strokeWidth={2.5} /> {busyKey === "all" ? "…" : "Verify all"}
+            </button>
+          )}
+          <span className="text-[11px] text-ink-subtle">Found {made}</span>
+        </div>
       </div>
       <p className="text-[11px] text-ink-subtle mb-3">
         Found with OpenAI web search and a scan of their website (public pages only). AI can get things wrong, so check
@@ -125,7 +141,7 @@ export function ResearchPanel({
                 {STATE_CHIP[r.state].text}
               </span>
               <div className="flex gap-1 flex-none">
-                {r.state !== "in_use" && r.state !== "verified" && (
+                {r.state === "new" && (
                   <button
                     type="button"
                     onClick={() => decide(r, "verify")}
