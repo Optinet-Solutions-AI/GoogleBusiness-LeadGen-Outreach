@@ -83,7 +83,7 @@ export function TopNav() {
               {underline}
             </button>
             {isOpen && (
-              <div role="menu" className="ap-pop fixed left-2 right-2 top-14 z-50 xl:absolute xl:left-0 xl:right-auto xl:top-11 xl:w-[560px] rounded-xl border border-rule bg-surface p-2 shadow-xl">
+              <div role="menu" className="ap-pop fixed left-2 top-14 z-50 w-[min(560px,calc(100vw-1rem))] xl:absolute xl:left-0 xl:top-11 rounded-xl border border-rule bg-surface p-2 shadow-xl">
                 <div className="grid grid-cols-2 gap-1">
                   {g.items.map(({ href, label, icon: Icon, hint }) => {
                     const active = isActive(href);
