@@ -100,7 +100,13 @@ request; nothing reaches main without his review.
   test ones), counted case-insensitively on the category.
 
 ### 1.7 Windows drawn correctly
-- `NewBatchModal` renders through `createPortal(…, document.body)`, so the strip's `scale-90` can't trap it.
+- `NewBatchModal` and `ui/SidePanel` (the ✨ "Describe it" panel, trapped the same way) render through
+  `createPortal(…, document.body)`, so the strip's `scale-90` can't trap them.
+- Found by the visual check on the CRM page (4 Dec 2026, screenshots confirmed):
+  - Phone (375px): the Notifications list starts 70px past the left edge (it's aligned to the bell's right edge,
+    `NotificationsBell.tsx`). On phones, pin it to the screen edges.
+  - Tablet (768px): the Outreach menu (up to 560px wide, anchored at its button, `TopNav.tsx`) runs 70px past the
+    right edge. Keep every top menu inside the screen.
 - Plus every bug the full visual check (all pages, four widths) finds that is a quick, safe fix. Anything bigger is
   listed in the PR as open.
 
