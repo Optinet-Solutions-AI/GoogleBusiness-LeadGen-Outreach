@@ -25,6 +25,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -157,6 +158,9 @@ interface Estimate {
 
 export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefill?: FindLeadsPrefill }) {
   const router = useRouter();
+  // Drawn at the top of the page: inside the strip's scaled button a `fixed` overlay was sized to that button.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const pf = prefill?.form;
   // Default to a known-good combo so first-time users land on something
   // that actually returns leads (the previous default was plumber/Austin,
@@ -1270,7 +1274,8 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
 
   const screens = [sourceScreen, searchScreen, workScreen, startScreen];
 
-  return (
+  if (!mounted) return null;
+  return createPortal(
     <div className="fixed inset-0 bg-ink/40 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4 ap-fade" onClick={outside}>
       <div className="fl-window w-full max-w-[560px]" onClick={(e) => e.stopPropagation()}>
         <section
@@ -1383,7 +1388,8 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
           )}
         </section>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
