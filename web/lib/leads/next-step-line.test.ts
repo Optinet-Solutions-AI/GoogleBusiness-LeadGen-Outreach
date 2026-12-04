@@ -40,6 +40,9 @@ describe("nextStepLine, not contacted", () => {
     expect(line(lead(), "email", "New website").text).toBe("Not contacted: email them about new website");
     expect(line(lead(), "email", "AI voice agent").text).toBe("Not contacted: email them about AI voice agent");
   });
+  it("leaves a first word that is a name alone", () => {
+    expect(line(lead(), "email", "Google Maps optimization").text).toBe("Not contacted: email them about Google Maps optimization");
+  });
   it("email with no offer", () => {
     expect(line(lead(), "email", null)).toEqual({ text: "Not contacted: email them", action: "draft_email" });
   });

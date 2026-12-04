@@ -142,6 +142,12 @@ describe("nextStep (what happens next)", () => {
     expect(n({ stage: "outreached", call_status: "bad_number" })).toEqual({ key: "contacted", label: "Called, wrong number" });
     expect(n({ stage: "outreached" })).toEqual({ key: "contacted", label: "Contacted" });
   });
+  it("a later yes beats an old no on the call", () => {
+    expect(n({ stage: "meeting_booked", call_status: "not_interested" })).toEqual({ key: "meeting", label: "Meeting booked" });
+    expect(n({ stage: "closed_won", call_status: "not_interested" })).toEqual({ key: "won", label: "Won" });
+    expect(n({ stage: "replied", inbox_status: "needs_reply", reply_category: "interested", call_status: "not_interested" })).toEqual({ key: "replied", label: "Interested: answer them" });
+    expect(n({ stage: "outreached", call_status: "not_interested" })).toEqual({ key: "closed", label: "Said no on the call" });
+  });
   it("an answered reply that isn't waiting any more is not shouted about", () => {
     expect(n({ stage: "replied", inbox_status: "done", reply_category: "interested" })).toEqual({ key: "replied", label: "Replied" });
   });

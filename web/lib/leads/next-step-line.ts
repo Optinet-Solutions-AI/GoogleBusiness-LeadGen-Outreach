@@ -19,9 +19,11 @@ export interface NextStepLineInput {
   offerLabel: string | null;
 }
 
-/** Pasted mid-sentence: "New website" becomes "new website"; "AI voice agent" keeps its capitals. */
+/** Pasted mid-sentence: "New website" becomes "new website"; "AI voice agent" and a name like "Google Maps" keep their capitals. */
+const NAMES = new Set(["Google", "Facebook", "Instagram", "Booking"]);
 function inSentence(label: string): string {
-  return /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
+  const first = label.split(/\s/)[0];
+  return /^[A-Z][a-z]/.test(label) && !NAMES.has(first) ? label[0].toLowerCase() + label.slice(1) : label;
 }
 
 export function nextStepLine(i: NextStepLineInput, now: Date = new Date()): { text: string; action: NextStepAction } {

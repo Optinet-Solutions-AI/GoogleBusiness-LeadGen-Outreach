@@ -156,7 +156,6 @@ export function nextStep(l: NextLead, now: Date = new Date()): { key: NextKey; l
   // Never to be contacted again comes first.
   if (l.lifecycle_stage === "unsubscribed" || l.lifecycle_stage === "dnc" || l.reply_category === "stop") return { key: "closed", label: "Opted out" };
   if (l.reply_category === "not_interested") return { key: "closed", label: "Not interested" };
-  if (l.call_status === "not_interested") return { key: "closed", label: "Said no on the call" };
   if (l.stage === "closed_won") return { key: "won", label: "Won" };
   if (l.stage === "closed_lost") return { key: "closed", label: "Lost" };
   if (l.stage === "dead") return { key: "closed", label: "Closed" };
@@ -173,6 +172,8 @@ export function nextStep(l: NextLead, now: Date = new Date()): { key: NextKey; l
     return { key: "replied", label: "Replied: answer them" };
   }
   if (l.stage === "replied") return { key: "replied", label: "Replied" };
+  // A no on the call only counts while nothing newer (a meeting, a win, a reply) says otherwise.
+  if (l.call_status === "not_interested") return { key: "closed", label: "Said no on the call" };
 
   // A follow-up planned.
   if (due(l.next_follow_up_at, now)) return { key: "due", label: "Follow-up due" };
