@@ -6,7 +6,7 @@
  * findings, outreach log, notes. Right: build website, meeting, close out, Brand Brain, follow-ups (when any), billing.
  */
 
-import { defaultService, SERVICES } from "@/lib/email/service-templates";
+import { defaultService, defaultServiceFor, SERVICES } from "@/lib/email/service-templates";
 import { displayName, fullNameIfDifferent } from "@/lib/business-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -285,7 +285,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
     last_email_at: mark?.lastEmailAt ?? null,
     form: mark?.form ?? null,
   };
-  const nextLine = nextStepLine({ next: nextLead, reach: reachTag(tagLead).key, socialLabel: social?.page.label ?? null, offerLabel: scoreOfferLabel });
+  const nextLine = nextStepLine({ next: nextLead, reach: reachTag(tagLead).key, socialLabel: social?.page.label ?? null, offerLabel: SERVICES.find((x) => x.key === defaultServiceFor(segment, lead.place_id))?.label.replace(/\s*\(.*\)\s*$/, "") ?? null });
 
   return (
     <div className="max-w-6xl mx-auto">

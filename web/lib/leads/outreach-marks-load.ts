@@ -3,7 +3,7 @@
  *
  * Inputs:  lead ids (one page of the Leads list)
  * Outputs: Map<lead id, OutreachMark> — empty on any error (the list still renders, just without the marks)
- * Used by: app/(dashboard)/leads/page.tsx
+ * Used by: app/(dashboard)/leads/page.tsx, app/(dashboard)/leads/[id]/page.tsx (the Next step line)
  *
  * Separate from the list's main select (like lib/leads/website-verdicts.ts): a database without contact_form_runs
  * (migration 065) still shows the email marks.

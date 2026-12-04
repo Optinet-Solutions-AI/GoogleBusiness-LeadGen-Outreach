@@ -5,7 +5,7 @@
  *          service) and GET /api/email-accounts (the From list)
  * Outputs: POST /api/leads/:id/send-email { subject, body, senderEmail, followUps? } — the first email goes now,
  *          follow-ups (0–3, each with its own subject; day 4, 8, 12), only if they don't reply
- * Used by: components/leads/ContactCard.tsx, components/NextStepPill.tsx, components/LeadsTable.tsx
+ * Used by: components/leads/ContactCard.tsx, components/NextStepPill.tsx, components/LeadsTable.tsx, components/leads/NextStepLine.tsx
  *
  * The compose part (mailbox, offer, templates, subject, body) is shared with the Contact form window:
  * components/outreach/useEmailCompose.ts + ComposeFields.tsx.

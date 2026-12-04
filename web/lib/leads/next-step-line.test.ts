@@ -36,6 +36,10 @@ describe("nextStepLine, not contacted", () => {
     expect(line(lead(), "email")).toEqual({ text: "Not contacted: email them about a new website", action: "draft_email" });
     expect(line(lead(), "email_unchecked").action).toBe("draft_email");
   });
+  it("lowercases only a plain first word in the offer name", () => {
+    expect(line(lead(), "email", "New website").text).toBe("Not contacted: email them about new website");
+    expect(line(lead(), "email", "AI voice agent").text).toBe("Not contacted: email them about AI voice agent");
+  });
   it("email with no offer", () => {
     expect(line(lead(), "email", null)).toEqual({ text: "Not contacted: email them", action: "draft_email" });
   });
@@ -70,6 +74,17 @@ describe("nextStepLine, after contact", () => {
     expect(line(due, "email_unchecked")).toEqual({ text: "Follow-up due", action: "draft_email" });
     const later = lead({ stage: "outreached", seq_status: "active", seq_next_step_at: "2026-12-10T00:00:00Z" });
     expect(line(later, "email")).toEqual({ text: "Follow-up 10 Dec", action: "draft_email" });
+  });
+  it("a declined call, a stop and a not interested reply show no button", () => {
+    expect(line(lead({ stage: "outreached", call_status: "not_interested" }), "email")).toEqual({ text: "Said no on the call", action: null });
+    expect(line(lead({ reply_category: "stop" }), "email")).toEqual({ text: "Opted out", action: null });
+    expect(line(lead({ stage: "replied", reply_category: "not_interested" }), "email")).toEqual({ text: "Not interested", action: null });
+  });
+  it("a message sent by hand reads Contacted, not Not contacted", () => {
+    expect(line(lead({ stage: "outreached" }), "social", null, "Facebook")).toEqual({ text: "Contacted", action: null });
+  });
+  it("a reply waiting on a lead with no email still opens the Inbox", () => {
+    expect(line(lead({ stage: "replied", inbox_status: "needs_reply" }), "phone").action).toBe("inbox");
   });
   it("opted out shows no button", () => {
     expect(line(lead({ lifecycle_stage: "unsubscribed" }), "email")).toEqual({ text: "Opted out", action: null });

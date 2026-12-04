@@ -19,6 +19,11 @@ export interface NextStepLineInput {
   offerLabel: string | null;
 }
 
+/** Pasted mid-sentence: "New website" becomes "new website"; "AI voice agent" keeps its capitals. */
+function inSentence(label: string): string {
+  return /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
+}
+
 export function nextStepLine(i: NextStepLineInput, now: Date = new Date()): { text: string; action: NextStepAction } {
   const step = nextStep(i.next, now);
   const hasEmail = i.reach === "email" || i.reach === "email_unchecked";
@@ -28,7 +33,7 @@ export function nextStepLine(i: NextStepLineInput, now: Date = new Date()): { te
       switch (i.reach) {
         case "email":
         case "email_unchecked":
-          return { text: i.offerLabel ? `Not contacted: email them about ${i.offerLabel}` : "Not contacted: email them", action: "draft_email" };
+          return { text: i.offerLabel ? `Not contacted: email them about ${inSentence(i.offerLabel)}` : "Not contacted: email them", action: "draft_email" };
         case "form":
           return { text: "Not contacted: send the offer through their contact page", action: null };
         case "phone":
