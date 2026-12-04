@@ -15,7 +15,7 @@
 import "@/lib/server-guard";
 import { safeDb } from "./safe-db";
 import { OFFERS, OFFER_LABEL, type Offer } from "./offers";
-import { realOnly, testLabelReady } from "./test-data";
+import { realEvents, realEventsOnly, realOnly, testLabelReady } from "./test-data";
 import { chunks, paged } from "./analytics/cost-per-reply-load";
 
 // ── Row shapes (only the columns we read) ────────────────────────────────
@@ -198,17 +198,23 @@ const FUNNEL_KINDS = [...Object.values(CONTACT_KINDS).flat(), ...REPLY_KINDS];
 
 type Db = Parameters<Parameters<typeof safeDb>[0]>[0];
 
-/** Events of the funnel kinds for these leads, a chunk of lead ids at a time, page by page (Supabase caps a read at 1,000 rows). */
-async function readEvents(db: Db, leadIds: string[]): Promise<EventRow[]> {
-  const events: EventRow[] = [];
-  for (const ids of chunks(leadIds, 200)) {
-    events.push(
-      ...(await paged<EventRow>((from, to) =>
+/** Events of the funnel kinds for these leads: lead-id chunks read in parallel, each page by page (Supabase caps a read at 1,000 rows). */
+async function readEventsFor(db: Db, leadIds: string[]): Promise<EventRow[]> {
+  const parts = await Promise.all(
+    chunks(leadIds, 100).map((ids) =>
+      paged<EventRow>((from, to) =>
         db.from("outreach_events").select("lead_id,kind").in("lead_id", ids).in("kind", FUNNEL_KINDS).order("id").range(from, to),
-      )),
-    );
-  }
-  return events;
+      ),
+    ),
+  );
+  return parts.flat();
+}
+
+/** All-time: one paged query over the funnel kinds; with real-only on, test leads' events are dropped in SQL. */
+async function readAllEvents(db: Db, real: boolean): Promise<EventRow[]> {
+  return paged<EventRow>((from, to) =>
+    realEventsOnly(db.from("outreach_events").select(realEvents("lead_id,kind", real)).in("kind", FUNNEL_KINDS), real).order("id").range(from, to),
+  );
 }
 
 /**
@@ -234,7 +240,7 @@ export async function loadAnalytics(opts: { batchId?: string; realOnly?: boolean
         return (batchId ? q.eq("id", batchId) : q).order("id").range(from, to);
       }),
     ]);
-    const events = await readEvents(db, leads.map((l) => l.id));
+    const events = batchId ? await readEventsFor(db, leads.map((l) => l.id)) : await readAllEvents(db, hideTest);
     const estimated = batches.reduce((sum, b) => sum + (b.estimated_cost_usd ?? 0), 0);
     return computeAnalytics(leads, events, estimated);
   }, empty);
@@ -252,14 +258,15 @@ export async function loadCampaignAnalytics(campaignId: string): Promise<Campaig
     );
     if (members.length === 0) return empty;
     const leads: LeadRow[] = [];
-    for (const ids of chunks(members.map((m) => m.lead_id), 200)) {
-      leads.push(
-        ...(await paged<LeadRow>((from, to) =>
+    const parts = await Promise.all(
+      chunks(members.map((m) => m.lead_id), 100).map((ids) =>
+        paged<LeadRow>((from, to) =>
           db.from("leads").select(LEAD_COLUMNS).in("id", ids).neq("qualified", false).order("id").range(from, to),
-        )),
-      );
-    }
-    const events = await readEvents(db, leads.map((l) => l.id));
+        ),
+      ),
+    );
+    leads.push(...parts.flat());
+    const events = await readEventsFor(db, leads.map((l) => l.id));
     return computeAnalytics(leads, events, 0);
   }, empty);
 }
