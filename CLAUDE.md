@@ -249,7 +249,7 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    the user's name (placement "word"); the phone menu has the same at its bottom; ConfirmModal is drawn at the top of
    the page (portal), so it works from inside a menu; the top-bar weekly cost
    chip is gone (operator: "not SaaS for now"). On every
-   page "Running now" (components/running/RunningPanel.tsx) lists batches / Autopilot missions at work (steps, live
+   page "Running now" (components/running/RunningPanel.tsx) lists batches / Autopilot missions + (4 Dec 2026, Meny) one-lead jobs (website builds, contact forms, website re-checks; lib/running taskItems; also on the Today card, which says "Nothing pending" only when nothing works) at work (steps, live
    line, clock), paused or plan ready (≤1 day), or finished in the last 10 min. A minimize button folds it to a thin strip (spinner + count; remembered per browser, RunningShell). GET /api/running (read only) →
    lib/running/running{,-load}.ts (pure: runningItems, foldedGroups); 4 s / 20 s polls, pokeRunning on start.
    ONE FIND-LEADS PLACE (1 Dec 2026, spec docs/superpowers/specs/2026-12-01-batches-autopilot-merge-design.md): Autopilot

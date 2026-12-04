@@ -172,3 +172,43 @@ describe("foldedGroups", () => {
     expect(foldedGroups(groups, "/leads", { open: null, path: "/leads" }, { touring: true })).toEqual({ Overview: false, Pipeline: false, Outreach: false });
   });
 });
+
+import { taskItems, type RunningTaskRow } from "./running";
+
+describe("taskItems: one-lead background jobs (4 Dec 2026, Meny)", () => {
+  const NOW = new Date("2026-12-04T10:00:00Z");
+  const ago = (min: number) => new Date(NOW.getTime() - min * 60_000).toISOString();
+  const row = (o: Partial<RunningTaskRow>): RunningTaskRow => ({ id: "x", kind: "build", leadId: "L1", business: "Green Duck Roofing", startedAt: ago(2), ...o });
+
+  it("a website being built shows as working, linked to its lead", () => {
+    expect(taskItems([row({})], NOW)).toEqual([
+      expect.objectContaining({ kind: "task", state: "working", label: "Building website", title: "Green Duck Roofing", href: "/leads/L1" }),
+    ]);
+  });
+  it("a build older than 40 minutes has died and isn't shown", () => {
+    expect(taskItems([row({ startedAt: ago(41) })], NOW)).toEqual([]);
+  });
+  it("contact form looking / sending while fresh; finished ones for 10 minutes with what happened", () => {
+    const items = taskItems(
+      [
+        row({ id: "f1", kind: "form", status: "sending", startedAt: ago(3), updatedAt: ago(1) }),
+        row({ id: "f2", kind: "form", status: "blocked", startedAt: ago(8), updatedAt: ago(5) }),
+        row({ id: "f3", kind: "form", status: "sent", startedAt: ago(30), updatedAt: ago(20) }),
+        row({ id: "f4", kind: "form", status: "looking", startedAt: ago(30), updatedAt: ago(25) }),
+      ],
+      NOW,
+    );
+    expect(items.map((i) => [i.key, i.state, i.label])).toEqual([
+      ["task:f1", "working", "Sending contact form"],
+      ["task:f2", "stopped", "Contact form needs you (CAPTCHA)"],
+    ]);
+  });
+  it("a website re-check shows while fresh", () => {
+    expect(taskItems([row({ kind: "site_check" })], NOW)[0]).toMatchObject({ state: "working", label: "Checking website" });
+    expect(taskItems([row({ kind: "site_check", startedAt: ago(16) })], NOW)).toEqual([]);
+  });
+  it("runningItems lists them with the searches, working first", () => {
+    const items = runningItems([], [], NOW, [row({ id: "b1" }), row({ id: "f9", kind: "form", status: "sent", updatedAt: ago(1) })]);
+    expect(items.map((i) => i.state)).toEqual(["working", "done"]);
+  });
+});

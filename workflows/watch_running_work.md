@@ -35,3 +35,17 @@
 ## Minimize
 
 The arrow-into-panel button at the top right of "Running now" folds the side to a thin strip (a spinner or tick and the count). Click the strip to open it again. Each browser remembers your choice.
+
+## One-lead jobs and Today (4 Dec 2026, Meny)
+
+"Running now" (every page) and the Today card also list one-lead background jobs, each opening its lead:
+- **Building website:** while `leads.rebuild_started_at` is set (up to 40 min).
+- **Looking at / Sending contact form:** while the run is fresh (10 min).
+- **Checking website:** while `website_review.pending_at` is set (15 min).
+
+A finished contact form stays 10 minutes with what happened: sent, ready, CAPTCHA, failed or not confirmed.
+
+Today only says "Nothing pending" when nothing is working either. Otherwise it says "Nothing needs you yet" and lists
+the work. AI Lookup runs inside the button press (seconds), so there is nothing to track.
+
+Code: `lib/running/running.ts` taskItems, `running-load.ts` loadTasks, `components/NeedsYouCard.tsx` WorkingList.

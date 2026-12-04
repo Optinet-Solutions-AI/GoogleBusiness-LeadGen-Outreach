@@ -1,7 +1,9 @@
 /**
  * NeedsYouCard.tsx — hero card: prioritized list of things needing the operator.
  *
- * Inputs:  counts of replies / needs_email / meetings_booked / active_batches
+ * Inputs:  counts of replies / needs_email / meetings_booked / active_batches; `working` = what runs in the background
+ *          (lib/running/running.ts: searches, Autopilot, website builds, contact forms, website checks; 4 Dec 2026, Meny:
+ *          "as long as the workers are working it is not nothing pending")
  * Outputs: white hero card with a 3px indigo left edge, soft drop shadow, and
  *          up to 4 stacked actionable rows. Each row is a Link that routes to
  *          the filtered view; counts are large Sora display numbers.
@@ -13,13 +15,16 @@
  */
 
 import Link from "next/link";
-import { ArrowUpRight, MessageSquareText, Mail, Calendar, Activity } from "lucide-react";
+import { ArrowUpRight, MessageSquareText, Mail, Calendar, Activity, Loader2, Check, CircleAlert, Hand, Pause } from "lucide-react";
+import type { RunningItem } from "@/lib/running/running";
 
 interface Props {
   replies: number;
   needsEmail: number;
   meetingsBooked: number;
   activeBatches: number;
+  /** Background work (running, waiting, or finished in the last 10 minutes). */
+  working?: RunningItem[];
 }
 
 interface Row {
@@ -31,7 +36,7 @@ interface Row {
   live?: boolean;
 }
 
-export function NeedsYouCard({ replies, needsEmail, meetingsBooked, activeBatches }: Props) {
+export function NeedsYouCard({ replies, needsEmail, meetingsBooked, activeBatches, working = [] }: Props) {
   const rows: Row[] = [
     {
       count: replies,
@@ -85,7 +90,7 @@ export function NeedsYouCard({ replies, needsEmail, meetingsBooked, activeBatche
       </header>
 
       {rows.length === 0 ? (
-        <EmptyState />
+        working.length ? <WorkingOnly items={working} /> : <EmptyState />
       ) : (
         <>
           <div className="px-6 pb-5">
@@ -99,6 +104,7 @@ export function NeedsYouCard({ replies, needsEmail, meetingsBooked, activeBatche
           <div className="flex-1 flex flex-col divide-y divide-rule border-t border-rule">
             {rows.map((row) => <NeedsYouRow key={row.href} {...row} />)}
           </div>
+          <WorkingList items={working} />
         </>
       )}
     </section>
@@ -129,6 +135,59 @@ function NeedsYouRow({ count, label, caption, href, icon: Icon, live }: Row) {
         strokeWidth={1.75}
       />
     </Link>
+  );
+}
+
+const WORKING_SHOWN = 6;
+
+function WorkingIcon({ state }: { state: RunningItem["state"] }) {
+  const cls = "h-3.5 w-3.5 flex-none";
+  if (state === "working") return <Loader2 className={`${cls} animate-spin text-action`} aria-hidden />;
+  if (state === "paused") return <Pause className={`${cls} text-warning`} strokeWidth={2.5} aria-hidden />;
+  if (state === "ready") return <Hand className={`${cls} text-action`} strokeWidth={2} aria-hidden />;
+  if (state === "done") return <Check className={`${cls} text-positive`} strokeWidth={2.5} aria-hidden />;
+  return <CircleAlert className={`${cls} text-urgent`} strokeWidth={2} aria-hidden />;
+}
+
+/** The background work list: each line opens the search, mission or lead. */
+export function WorkingList({ items }: { items: RunningItem[] }) {
+  if (!items.length) return null;
+  const more = items.length - WORKING_SHOWN;
+  return (
+    <div className="border-t border-rule">
+      <p className="eyebrow px-6 pt-3 pb-1">
+        {items.some((i) => i.state === "working") ? "Working in the background" : "Just finished"}
+      </p>
+      <ul className="divide-y divide-rule">
+        {items.slice(0, WORKING_SHOWN).map((i) => (
+          <li key={i.key}>
+            <Link href={i.href} className="flex items-center gap-2.5 px-6 py-2.5 hover:bg-surface-alt">
+              <WorkingIcon state={i.state} />
+              <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink">{i.title}</span>
+              <span className="flex-none text-[11.5px] text-ink-muted">{i.kind === "mission" ? `Autopilot · ${i.label}` : i.label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && <p className="px-6 py-2 text-[11.5px] text-ink-muted">and {more} more (see Running now on the left)</p>}
+    </div>
+  );
+}
+
+function WorkingOnly({ items }: { items: RunningItem[] }) {
+  const active = items.filter((i) => i.state === "working").length;
+  return (
+    <div className="flex-1 flex flex-col">
+      <div className="px-6 pb-4">
+        <p className="editorial-head text-ink text-xl">{active ? "Nothing needs you yet" : "Nothing needs you right now"}</p>
+        <p className="text-ink-muted text-[12.5px] mt-1 leading-snug">
+          {active
+            ? `${active} ${active === 1 ? "thing is" : "things are"} still working. It will show here when something needs you.`
+            : "Here's what finished in the last few minutes."}
+        </p>
+      </div>
+      <WorkingList items={items} />
+    </div>
   );
 }
 

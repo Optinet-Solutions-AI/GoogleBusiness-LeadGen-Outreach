@@ -22,6 +22,7 @@ import { loadAnalytics } from "@/lib/analytics";
 import { NewBatchButton } from "@/components/NewBatchButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { NeedsYouCard } from "@/components/NeedsYouCard";
+import { loadRunning } from "@/lib/running/running-load";
 import { MetricCard } from "@/components/MetricCard";
 import { FunnelChart, type FunnelStage } from "@/components/FunnelChart";
 import { ActivityFeed, type ActivityEvent } from "@/components/ActivityFeed";
@@ -127,6 +128,8 @@ export default async function HomePage() {
   const needsEmail = partition(allLeads, "needs_email");
   const meetingsBooked = partition(allLeads, "meeting_booked");
   const activeBatches = allBatches.filter((b) => b.status === "running").length;
+  // What runs in the background right now (searches, Autopilot, builds, contact forms, website checks): never fails Today.
+  const working = isDbConfigured() ? await loadRunning().catch(() => []) : [];
 
   // ── Metric values ──────────────────────────────────────────────────
   const sitesDeployedWeek = partition(allLeads, "deployed", weekStart);
@@ -193,6 +196,7 @@ export default async function HomePage() {
           needsEmail={needsEmail}
           meetingsBooked={meetingsBooked}
           activeBatches={activeBatches}
+          working={working}
         />
 
         <MetricCard

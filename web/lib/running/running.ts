@@ -9,6 +9,10 @@
  *
  * 1 Dec 2026 (operator: "use the side as progress, like Explee"): the panel follows you on every page. Missions that
  * are sending (running for days) are left out: they're watched on their batch page and on Needs you.
+ *
+ * 4 Dec 2026 (Meny: "if it is loading … we should be able to track it in the dashboard"): one-lead background jobs too
+ * (taskItems): a sample website being built, a contact form being looked at / sent, a website being re-checked, each
+ * linking to its lead, and for 10 minutes after it ends.
  */
 import { BATCH_STEPS, brainProgress, progressAt, type Progress } from "@/lib/progress";
 import { missionStage } from "@/lib/brain/merge";
@@ -37,9 +41,23 @@ export interface RunningMissionRow {
 
 export type RunningState = "working" | "paused" | "ready" | "done" | "stopped";
 
+/** A one-lead background job, as read by running-load.ts. */
+export interface RunningTaskRow {
+  /** Unique per job (e.g. "build:<lead id>", "form:<run id>"). */
+  id: string;
+  kind: "build" | "form" | "site_check";
+  leadId: string;
+  business: string | null;
+  startedAt: string;
+  /** Contact form run status (looking / sending / sent / blocked / …); builds and checks: undefined while working. */
+  status?: string;
+  /** Last change (a finished contact form: when it ended). */
+  updatedAt?: string;
+}
+
 export interface RunningItem {
   key: string;
-  kind: "batch" | "mission";
+  kind: "batch" | "mission" | "task";
   title: string;
   href: string;
   state: RunningState;
@@ -111,9 +129,49 @@ function missionItem(m: RunningMissionRow, batches: Map<string, RunningBatchRow>
   };
 }
 
+/** A build longer than this has died (Cloud Run stops a job at 30 minutes). */
+const BUILD_STALE_MS = 40 * 60_000;
+/** A contact form look / send older than this is not running any more (lib/contact-form/rules.ts STALE_MS). */
+const FORM_STALE_MS = 10 * 60_000;
+/** A website re-check older than this has died. */
+const CHECK_STALE_MS = 15 * 60_000;
+
+const FORM_DONE: Record<string, { state: RunningState; label: string }> = {
+  sent: { state: "done", label: "Contact form sent" },
+  ready: { state: "done", label: "Contact form ready to send" },
+  no_form: { state: "stopped", label: "No contact form found" },
+  blocked: { state: "stopped", label: "Contact form needs you (CAPTCHA)" },
+  failed: { state: "stopped", label: "Contact form failed" },
+  unknown: { state: "stopped", label: "Contact form: not confirmed" },
+};
+
+/** One-lead jobs → items: working while fresh, finished ones for 10 minutes, dead ones never. Pure. */
+export function taskItems(rows: RunningTaskRow[], now: Date = new Date()): RunningItem[] {
+  const out: RunningItem[] = [];
+  const t = now.getTime();
+  for (const r of rows) {
+    const name = shorten(r.business?.trim() || "A lead");
+    const base = { key: `task:${r.id}`, kind: "task" as const, title: name, href: `/leads/${r.leadId}`, progress: null, since: r.startedAt };
+    const age = t - Date.parse(r.startedAt);
+    if (r.kind === "build") {
+      if (age <= BUILD_STALE_MS) out.push({ ...base, state: "working", label: "Building website" });
+    } else if (r.kind === "site_check") {
+      if (age <= CHECK_STALE_MS) out.push({ ...base, state: "working", label: "Checking website" });
+    } else if (r.status === "looking" || r.status === "sending") {
+      const last = Date.parse(r.updatedAt ?? r.startedAt);
+      if (t - last <= FORM_STALE_MS) out.push({ ...base, state: "working", label: r.status === "looking" ? "Looking at contact form" : "Sending contact form" });
+    } else {
+      const done = r.status ? FORM_DONE[r.status] : undefined;
+      const ended = Date.parse(r.updatedAt ?? r.startedAt);
+      if (done && t - ended <= FINISHED_FOR_MS) out.push({ ...base, state: done.state, label: done.label, since: r.updatedAt ?? r.startedAt });
+    }
+  }
+  return out;
+}
+
 const RANK: Record<RunningState, number> = { working: 0, paused: 1, ready: 1, done: 2, stopped: 2 };
 
-export function runningItems(batches: RunningBatchRow[], missions: RunningMissionRow[], now: Date = new Date()): RunningItem[] {
+export function runningItems(batches: RunningBatchRow[], missions: RunningMissionRow[], now: Date = new Date(), tasks: RunningTaskRow[] = []): RunningItem[] {
   const byId = new Map(batches.map((b) => [b.id, b]));
   const shownMissions = missions.filter((m) => MISSION_SHOWN.includes(m.status));
   // A mission's batch is shown once, as that mission (its search, or the search it just finished).
@@ -128,6 +186,7 @@ export function runningItems(batches: RunningBatchRow[], missions: RunningMissio
     const item = missionItem(m, byId, now);
     if (item) items.push({ item, at: Date.parse(item.since) });
   }
+  for (const item of taskItems(tasks, now)) items.push({ item, at: Date.parse(item.since) });
   return items
     .sort((a, b) => {
       const r = RANK[a.item.state] - RANK[b.item.state];

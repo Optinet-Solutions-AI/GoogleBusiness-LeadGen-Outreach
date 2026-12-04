@@ -65,7 +65,7 @@ function Item({ item }: { item: RunningItem }) {
           <p className="ml-5 text-[11.5px] text-ink-muted">{item.state === "working" ? "Working…" : NEXT.paused}</p>
         )
       ) : (
-        <p className="ml-5 text-[11.5px] text-ink-muted">{NEXT[item.state]}</p>
+        <p className="ml-5 text-[11.5px] text-ink-muted">{item.kind === "task" ? "Open the lead" : NEXT[item.state]}</p>
       )}
     </li>
   );
@@ -91,8 +91,8 @@ export function RunningPanel({ items, minimizeButton }: { items: RunningItem[]; 
         ))}
       </ul>
       {more > 0 && (
-        <Link href="/batches" className="mt-2.5 block text-[11.5px] font-semibold text-action hover:underline">
-          {more} more on Lead Finder
+        <Link href="/" className="mt-2.5 block text-[11.5px] font-semibold text-action hover:underline">
+          {more} more on Today
         </Link>
       )}
     </section>
