@@ -170,6 +170,11 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    31 reviews at 4.5★"). Pure lib/leads/lead-tags.ts, components/leads/LeadTags.tsx; the verdict query
    (lib/leads/website-verdicts.ts) also reads checks.has_booking and reasons[0]. Nothing paid; nothing claimed that
    wasn't measured (an unchecked website gets no gap).
+   BUSINESS NAME (4 Dec 2026, operator): lib/business-name.ts displayName drops the Google keyword tail after "|"
+   ("Clearly Dirty | Window Cleaning Brisbane" → "Clearly Dirty"; dashes are kept). Used in every email (service +
+   sequence + saved templates, greeting), the AI call's business name, sample sites (name + AI copy; the pages.dev
+   address is unchanged) and the compare page; screens show the short name with the full Google name small under it
+   (lead page, Leads list) or on hover (a search's table). leads.business_name keeps the full name.
    ACCOUNTS + SIGN-IN (3 Dec 2026, operator, workflow manage_accounts.md): Supabase Auth email + password; /login,
    profile menu (name, Profile, Sign out), /profile (own name / email / password, current password required). Signed
    cookie lg_session (lib/auth/session.ts, HMAC, 14 days; AUTH_SECRET or derived from the service key). middleware.ts

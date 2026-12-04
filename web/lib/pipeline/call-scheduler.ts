@@ -15,6 +15,7 @@
  * lead's phone for that queue entry; every other gate (country, do-not-call, Voizo shadow) still applies.
  */
 
+import { displayName } from "../business-name";
 import { outreachStopped } from "@/lib/outreach-stop";
 import "@/lib/server-guard";
 import { dialTarget, getTestMode } from "@/lib/test-mode";
@@ -338,7 +339,7 @@ async function dialOne(next: Claimed, deadline: number, summary: CallTickSummary
   const agentName = dialAgentName(voizoCampaignId, await agentNameFor(voizoCampaignId), voizoScriptName);
   // The lead's business, type, offer (and show/stand) for the script's {{tokens}}; Voizo's whitelist only.
   const voiceLead = {
-    business_name: lead.business_name ?? "",
+    business_name: displayName(lead.business_name),
     contact_owner_name: lead.contact_owner_name ?? null,
     category: lead.category ?? null,
     primary_offer: lead.primary_offer,

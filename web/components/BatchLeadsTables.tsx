@@ -10,6 +10,7 @@
  * Used by: app/(dashboard)/batches/[id]/page.tsx
  */
 
+import { displayName } from "@/lib/business-name";
 import type { OutreachMark } from "@/lib/leads/outreach-marks";
 import type { NextLead, TagLead } from "@/lib/leads/lead-tags";
 import { LeadTags } from "@/components/leads/LeadTags";
@@ -106,8 +107,8 @@ export function BatchLeadsTable({ leads }: { leads: BatchLead[] }) {
         <>
           {/* The name opens OUR lead page; the Google listing (Google Maps leads only) is the small link beside it. */}
           <div className="flex items-center gap-2 min-w-0">
-            <Link href={`/leads/${lead.id}`} onClick={stop} className="text-[14px] font-semibold text-ink hover:text-action hover:underline truncate">
-              {lead.business_name}
+            <Link href={`/leads/${lead.id}`} onClick={stop} title={lead.business_name} className="text-[14px] font-semibold text-ink hover:text-action hover:underline truncate">
+              {displayName(lead.business_name)}
             </Link>
             {googleProfileUrl(lead) && (
               <a
@@ -235,8 +236,8 @@ export function RejectedLeadsTable({ leads }: { leads: BatchLead[] }) {
       sortValue: (l) => l.business_name,
       render: (lead) => (
         <>
-          <Link href={`/leads/${lead.id}`} className="text-[13px] font-medium text-ink hover:text-action hover:underline">
-            {lead.business_name}
+          <Link href={`/leads/${lead.id}`} title={lead.business_name} className="text-[13px] font-medium text-ink hover:text-action hover:underline">
+            {displayName(lead.business_name)}
           </Link>
           <div className="text-[11px] text-ink-subtle">{lead.address ?? "—"}</div>
         </>

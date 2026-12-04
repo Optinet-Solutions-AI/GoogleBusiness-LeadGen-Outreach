@@ -18,6 +18,7 @@
  */
 import { checkRows, type SiteSignals } from "@/lib/leads/website-review";
 import { MAX_CHECK_AGE_DAYS } from "@/lib/email/opening-fact";
+import { displayName } from "@/lib/business-name";
 
 export const COMPARE_FILE = "compare.html";
 export const COMPARE_PATH = "/compare";
@@ -108,7 +109,7 @@ export function compareInput(
   const at = Date.parse(r.checked_at);
   if (!Number.isFinite(at) || now.getTime() - at > MAX_CHECK_AGE_DAYS * 86_400_000) return null;
   return {
-    business: lead.business_name.trim() || "your business",
+    business: displayName(lead.business_name) || "your business",
     theirShot: r.screenshot_url.trim(),
     theirHost: hostOf(checks.final_url),
     ourShot: https(lead.screenshot_url) ? lead.screenshot_url.trim() : null,

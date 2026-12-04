@@ -21,6 +21,7 @@
  */
 
 import { resolveSpintax } from "../services/spintax";
+import { displayName } from "../business-name";
 
 export const SEQ_STEPS = [1, 2, 3, 4] as const;
 export type SeqStep = (typeof SEQ_STEPS)[number];
@@ -425,7 +426,7 @@ export function renderSequenceEmail(
   style: SeqStyle = "friendly",
 ): RenderedSequenceEmail {
   const variant = variantFor(lead.call_segment);
-  const rawName = lead.business_name;
+  const rawName = displayName(lead.business_name);
   const name = esc(rawName);
   const first = esc((rawName.split(/\s+/)[0] || "there").trim());
   const demoUrl = lead.demo_url ? esc(lead.demo_url) : "";

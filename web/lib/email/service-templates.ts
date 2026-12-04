@@ -13,6 +13,7 @@
  * one fact we measured (`opening`, lib/email/opening-fact.ts).
  */
 import type { OpeningFact } from "@/lib/email/opening-fact";
+import { displayName } from "@/lib/business-name";
 
 export type ServiceKey =
   | "website_build"
@@ -194,7 +195,7 @@ function greeting(l: TemplateLead): string {
 
 /** The opening line for a greeting choice: "Hi there," (default), "Hey {business} team," or "Hi {first name},". */
 export function greetingLine(l: Pick<TemplateLead, "businessName" | "ownerName" | "greeting">): string {
-  if (l.greeting === "business" && l.businessName.trim()) return `Hey ${l.businessName.trim()} team,`;
+  if (l.greeting === "business" && displayName(l.businessName)) return `Hey ${displayName(l.businessName)} team,`;
   const first = l.greeting === "contact" ? firstWord(l.ownerName) : null;
   return `Hi ${first ?? "there"},`;
 }
@@ -227,7 +228,8 @@ function join(...parts: string[]): string {
 }
 
 export function serviceEmail(key: ServiceKey, l: TemplateLead): ServiceEmail {
-  const biz = l.businessName.trim() || "your business";
+  // The name without Google keywords ("Clearly Dirty", not "Clearly Dirty | Window Cleaning Brisbane"; 4 Dec 2026).
+  const biz = displayName(l.businessName) || "your business";
   const hi = greeting(l);
   const bye = signOff(l);
   const demo = (l.demoUrl ?? "").trim();

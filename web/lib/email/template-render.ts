@@ -7,6 +7,7 @@
  *          blank-line runs collapse; unknown tokens are left visible and listed by unknownTokens() for a warning
  * Used by: components/outreach/SimpleEmailModal.tsx, components/templates/TemplatesClient.tsx
  */
+import { displayName } from "@/lib/business-name";
 
 export const TEMPLATE_TOKENS = [
   "business",
@@ -116,7 +117,7 @@ export function varsForLead(c: {
   senderName?: string | null;
 }): TemplateVars {
   return {
-    business: c.businessName.trim(),
+    business: displayName(c.businessName),
     first_name: firstWord(c.ownerName) ?? "there",
     city: (c.city ?? "").split(",")[0].trim() || null,
     category: c.category?.trim() || null,

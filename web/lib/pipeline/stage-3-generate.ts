@@ -15,6 +15,7 @@
  * Cost: Gemini free tier covers the pilot. Confirm before regenerating in bulk.
  */
 
+import { displayName } from "../business-name";
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -136,7 +137,7 @@ export async function run(
     // AI-generate non-factual descriptive copy (tagline/hero/about) from the
     // lead's real facts. Non-fatal: a null result falls back to template copy.
     const tcopy = await generateTemplateCopy({
-      business_name: lead.business_name,
+      business_name: displayName(lead.business_name),
       category: lead.category ?? null,
       address: lead.address ?? null,
     }).catch(() => null);
@@ -162,7 +163,7 @@ export async function run(
         // stock fill (it repeats across same-niche sites and isn't the actual
         // business). Empty stockPool → Vision curates/orders the real set only.
         const sel = await selectPhotos({
-          lead: { id: lead.id, business_name: lead.business_name, category: lead.category ?? null },
+          lead: { id: lead.id, business_name: displayName(lead.business_name), category: lead.category ?? null },
           niche: htmlNiche,
           realPhotos: htmlRealPhotos,
           stockPool: [],
@@ -184,7 +185,7 @@ export async function run(
 
     const distDest = await renderHtmlTemplate(
       {
-        business_name: lead.business_name,
+        business_name: displayName(lead.business_name),
         phone: lead.phone ?? null,
         address: lead.address ?? null,
         email: lead.email ?? null,
@@ -229,7 +230,7 @@ export async function run(
   const avoidVariants = await fetchRecentNicheVariants(lead.id, lead.category, lead.business_name);
 
   const ai: AiSiteData = await generateSiteData({
-    business_name: lead.business_name,
+    business_name: displayName(lead.business_name),
     category: lead.category ?? null,
     address: lead.address ?? null,
     rating: lead.rating ?? null,
@@ -298,7 +299,7 @@ export async function run(
     const rawPhotos = overrides.photos ?? (lead.photos ?? []);
     const realPhotos = await resolvePhotoUrls(rawPhotos, 12);  // photo-selector MAX_CANDIDATES
     const selection = await selectPhotos({
-      lead: { id: lead.id, business_name: lead.business_name, category: lead.category ?? null },
+      lead: { id: lead.id, business_name: displayName(lead.business_name), category: lead.category ?? null },
       niche,
       realPhotos,
       stockPool,
@@ -465,7 +466,7 @@ export async function run(
   };
 
   const siteData = {
-    business_name: lead.business_name,
+    business_name: displayName(lead.business_name),
     phone: lead.phone ?? null,
     email: lead.email ?? null,
     address: lead.address ?? null,

@@ -9,6 +9,7 @@
  * Used by: app/(dashboard)/leads/page.tsx
  */
 
+import { displayName, fullNameIfDifferent } from "@/lib/business-name";
 import { rowOffer } from "@/lib/email/offer-menu";
 import type { NextLead, TagLead } from "@/lib/leads/lead-tags";
 import { LeadTags } from "@/components/leads/LeadTags";
@@ -275,8 +276,9 @@ export function LeadsTable({
               href={`/leads/${lead.id}`}
               onClick={(e) => e.stopPropagation()}
               className="text-[14px] font-semibold text-ink hover:text-action hover:underline truncate"
+              title={lead.business_name}
             >
-              {lead.business_name}
+              {displayName(lead.business_name)}
             </Link>
             {lead.is_test && <TestTag />}
             {googleProfileUrl(lead) && (
@@ -292,6 +294,9 @@ export function LeadsTable({
               </a>
             )}
           </div>
+          {fullNameIfDifferent(lead.business_name) && (
+            <div className="truncate text-[11px] text-ink-subtle">{fullNameIfDifferent(lead.business_name)}</div>
+          )}
           <div className="text-[11px] text-ink-subtle">
             {[lead.city, countryLabel(lead.country_code)].filter(Boolean).join(" · ") || lead.category || "—"}
           </div>

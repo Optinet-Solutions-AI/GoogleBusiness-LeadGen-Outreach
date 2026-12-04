@@ -6,6 +6,7 @@
  * findings, outreach log, notes. Right: build website, meeting, close out, Brand Brain, follow-ups (when any), billing.
  */
 
+import { displayName, fullNameIfDifferent } from "@/lib/business-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, Tag, Star, ExternalLink, ArrowLeft, Globe } from "lucide-react";
@@ -392,16 +393,21 @@ function IdentityCard({ lead, countryCode, isSignal, buildable }: { lead: LeadWi
                 title="Open Google listing"
                 className="editorial-head text-ink text-[28px] leading-none truncate inline-flex items-center gap-1.5 hover:text-action"
               >
-                <span className="truncate">{lead.business_name}</span>
+                <span className="truncate">{displayName(lead.business_name)}</span>
                 <ExternalLink className="h-4 w-4 flex-none text-ink-subtle" strokeWidth={1.75} />
               </a>
             ) : (
               <h1 className="editorial-head text-ink text-[28px] leading-none truncate">
-                {lead.business_name}
+                {displayName(lead.business_name)}
               </h1>
             )}
             <StageChip stage={lead.stage} />
           </div>
+          {fullNameIfDifferent(lead.business_name) && (
+            <p className="mb-1 text-[12px] text-ink-subtle" title="The name on their Google listing">
+              {fullNameIfDifferent(lead.business_name)}
+            </p>
+          )}
           {lead.signal_type === "review_site" && (
             <p className="text-ink text-[13px] mt-2 font-medium" data-testid="signal-line">
               {signalSummary(lead)}

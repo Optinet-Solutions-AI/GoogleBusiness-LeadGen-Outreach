@@ -307,3 +307,15 @@ describe("startingFollowUps (review fix, 1 Dec 2026)", () => {
     expect(startingFollowUps({ allowed: true, available: 3, running: true })).toBe(0);
   });
 });
+
+describe("the business name without Google keywords (4 Dec 2026)", () => {
+  it("emails say 'Clearly Dirty', never the keyword tail", () => {
+    const l = { ...LEAD, businessName: "Clearly Dirty | Window Cleaning Brisbane" };
+    for (const key of ["website_redesign", "seo", "google_maps", "ai_receptionist"] as const) {
+      const e = serviceEmail(key, l);
+      expect(`${e.subject}\n${e.body}`).toContain("Clearly Dirty");
+      expect(`${e.subject}\n${e.body}`).not.toContain("Window Cleaning Brisbane");
+    }
+    expect(greetingLine({ ...l, greeting: "business" })).toBe("Hey Clearly Dirty team,");
+  });
+});
