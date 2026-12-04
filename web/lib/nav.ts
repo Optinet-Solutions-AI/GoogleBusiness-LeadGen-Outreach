@@ -94,6 +94,8 @@ export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 /** Pages that are not in the sidebar but still need a title in the top bar. */
 const EXTRA_TITLES: Record<string, string> = {
   "/test-list": "Test list",
+  "/test-form-received": "Test form: received",
+  "/voice-agents": "Voice agents",
   "/manual": "User manual",
   "/ads": "Ad Library",
   "/social": "Social",

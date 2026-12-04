@@ -6,7 +6,7 @@
  * Used by: vitest
  */
 import { describe, expect, it } from "vitest";
-import { crumbsFor } from "./nav";
+import { crumbsFor, pageTitle } from "./nav";
 
 describe("crumbsFor", () => {
   it("a menu page: its group, then the page (not a link: you're on it)", () => {
@@ -21,5 +21,11 @@ describe("crumbsFor", () => {
     expect(crumbsFor("/")).toEqual([{ label: "Today" }]);
     expect(crumbsFor("/test-list")).toEqual([{ label: "Test list" }]);
     expect(crumbsFor("/nowhere")).toEqual([]);
+  });
+  it("hidden pages still have a title and a breadcrumb", () => {
+    expect(pageTitle("/voice-agents")).toBe("Voice agents");
+    expect(crumbsFor("/voice-agents")).toEqual([{ label: "Voice agents" }]);
+    expect(pageTitle("/test-form-received")).toBe("Test form: received");
+    expect(crumbsFor("/test-form-received")).toEqual([{ label: "Test form: received" }]);
   });
 });
