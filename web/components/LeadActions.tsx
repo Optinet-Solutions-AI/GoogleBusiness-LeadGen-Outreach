@@ -47,6 +47,8 @@ export function LeadActions({
   segment,
   designs = [],
   nicheSlug,
+  siteCheck,
+  nicheCount,
 }: {
   lead: Lead;
   buildable: boolean;
@@ -54,6 +56,10 @@ export function LeadActions({
   designs?: { slug: string; name: string }[];
   /** Focus template slug (e.g. "auto-site") — for the design preview links. */
   nicheSlug?: string | null;
+  /** The AI website check (4 Dec 2026): a good current site gets a warning before Build. */
+  siteCheck?: { verdict: string | null; score: number | null } | null;
+  /** How many leads we have in this niche (shown next to "no dedicated design"). */
+  nicheCount?: number | null;
 }) {
   const router = useRouter();
   const [selectedDesign, setSelectedDesign] = useState<string | null>(
@@ -100,7 +106,12 @@ export function LeadActions({
 
   async function buildSite() {
     if (building) return;
-    if (!confirm("Build the website for this lead? This calls the Gemini API + creates a Cloudflare Pages project. ~30s.")) return;
+    // Ramona's review (4 Dec 2026): don't build a site for a business whose own site is already good without saying so.
+    const goodSite = siteCheck && (siteCheck.verdict === "good_website" || (typeof siteCheck.score === "number" && siteCheck.score >= 75));
+    const question = goodSite
+      ? `Their current website already scores ${siteCheck?.score ?? "well"}/100 in our website check, which suggests offering AI services instead of a new website.\n\nBuild a sample website anyway?`
+      : "Build the website for this lead? This calls the Gemini API + creates a Cloudflare Pages project. ~30s.";
+    if (!confirm(question)) return;
     setBuilding(true);
     const triggered = await fetchJson(`/api/leads/${lead.id}/build`, {
       method: "POST",
@@ -301,7 +312,8 @@ export function LeadActions({
           )}
           {canBuild && !buildable && (
             <p className="text-[12px] text-ink-muted mb-3">
-              No dedicated design for this niche yet — the general template is used. Dedicated designs:
+              No dedicated design for this niche yet — the general template is used.
+              {typeof nicheCount === "number" && nicheCount > 0 && <> We have {nicheCount} lead{nicheCount === 1 ? "" : "s"} in this niche.</>} Dedicated designs:
               Trades, Dental, Chiropractic, Restaurants &amp; Auto Shops.
             </p>
           )}

@@ -6,6 +6,7 @@
  * findings, outreach log, notes. Right: build website, meeting, close out, Brand Brain, follow-ups (when any), billing.
  */
 
+import { defaultService, SERVICES } from "@/lib/email/service-templates";
 import { displayName, fullNameIfDifferent } from "@/lib/business-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -228,6 +229,17 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
   const segment: CallSegment = resolveSegment(lead as LeadWithSignal);
   // Closing / exhibitor / low-rating (review-site) leads: no website verdict, no build, category read-only.
   const isSignal = segment === "liquidation" || segment === "exhibitor" || segment === "reputation";
+  // What the score is for (the offer the score was asked about) and the website check's verdict for the Build warning.
+  const scoreOfferLabel = SERVICES.find((x) => x.key === defaultService(segment))?.label.replace(/\s*\(.*\)\s*$/, "") ?? null;
+  const siteReview = websiteReview as { verdict?: string | null; score?: number | null } | null;
+  const siteCheck = siteReview ? { verdict: siteReview.verdict ?? null, score: typeof siteReview.score === "number" ? siteReview.score : null } : null;
+  // How many leads we have in this niche (same category, any search).
+  const nicheCount = lead.category
+    ? await safeDb<number | null>(async (db) => {
+        const { count, error } = await db.from("leads").select("id", { count: "exact", head: true }).ilike("category", lead.category as string);
+        return error ? null : count ?? null;
+      }, null)
+    : null;
   const countryCode: string | null = lead.country_code ?? batchRow?.country_code ?? null;
 
   return (
@@ -256,10 +268,19 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
       </>
       )}
 
+      {/* Who they are, then the website check and the lead score side by side, full width (Ramona's review, 4 Dec 2026). */}
+      <div className="mb-6 space-y-6">
+        <IdentityCard lead={lead as LeadWithSignal} countryCode={countryCode} isSignal={isSignal} buildable={buildable} nicheCount={nicheCount} />
+        {/* The website check and the lead score side by side near the top (Ramona's review, 4 Dec 2026). */}
+        <div className={isSignal ? "" : "grid gap-6 md:grid-cols-2 items-start"}>
+          {!isSignal && <WebsiteVerdictCard lead={lead as LeadWithSignal} review={websiteReview} />}
+          <LeadScoreBox leadId={lead.id} score={leadScore} waiting={(() => { const r = scoreReady({ signal_type: (lead as { signal_type?: string | null }).signal_type ?? null, website_kind: lead.website_kind, website_url: lead.website_url, website_review: websiteReview as { verdict?: string | null; error?: string | null } | null }); return r.ready ? null : r.why; })()} offerLabel={scoreOfferLabel} />
+        </div>
+      </div>
+
       <div className="flex flex-col lg:flex-row gap-6">
         {/* LEFT */}
-        <div className="lg:w-[60%] flex flex-col gap-6">
-          <IdentityCard lead={lead as LeadWithSignal} countryCode={countryCode} isSignal={isSignal} buildable={buildable} />
+        <div className="min-w-0 flex-1 flex flex-col gap-6">
           <ContactCard
             lead={{
               id: lead.id,
@@ -313,13 +334,15 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
           <NotesPreview notes={lead.notes} />
         </div>
 
-        {/* RIGHT */}
-        <div className="lg:w-[40%] space-y-6">
+        {/* RIGHT: the Build box. Hidden when it has nothing to show (a lead whose site is built), so the left side widens. */}
+        <div className="lg:w-[40%] lg:flex-none space-y-6 [&:not(:has(section))]:hidden">
           <LeadActions
             buildable={buildable}
             segment={segment}
             designs={listDesigns(buildTemplate ?? "")}
             nicheSlug={buildTemplate}
+            siteCheck={siteCheck}
+            nicheCount={nicheCount}
             lead={{
               id: lead.id,
               email: lead.email,
@@ -331,9 +354,6 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
               template_variant: lead.template_variant,
             }}
           />
-          {/* Website verdict sits above Brand Brain; closure / exhibitor leads have no website to judge. */}
-          {!isSignal && <WebsiteVerdictCard lead={lead as LeadWithSignal} review={websiteReview} />}
-          <LeadScoreBox leadId={lead.id} score={leadScore} waiting={(() => { const r = scoreReady({ signal_type: (lead as { signal_type?: string | null }).signal_type ?? null, website_kind: lead.website_kind, website_url: lead.website_url, website_review: websiteReview as { verdict?: string | null; error?: string | null } | null }); return r.ready ? null : r.why; })()} />
           {/* Brand Brain hidden for now (operator, 1 Dec 2026): set SHOW_BRAND_BRAIN to show "Make client" again. */}
           {SHOW_BRAND_BRAIN && (
           <section className="bg-surface border border-rule rounded-lg p-4">
@@ -376,7 +396,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
   );
 }
 
-function IdentityCard({ lead, countryCode, isSignal, buildable }: { lead: LeadWithSignal; countryCode: string | null; isSignal: boolean; buildable: boolean }) {
+function IdentityCard({ lead, countryCode, isSignal, buildable, nicheCount }: { lead: LeadWithSignal; countryCode: string | null; isSignal: boolean; buildable: boolean; nicheCount?: number | null }) {
   const country = countryLabel(countryCode);
   const sourceUrl = googleProfileUrl(lead);
   return (
@@ -486,7 +506,7 @@ function IdentityCard({ lead, countryCode, isSignal, buildable }: { lead: LeadWi
         {isSignal ? (
           <InfoRow icon={<Tag className="h-4 w-4 text-ink-muted" strokeWidth={1.75} />} label="Category" value={lead.category ?? "—"} />
         ) : (
-          <CategoryEditor leadId={lead.id} category={lead.category} buildable={buildable} />
+          <CategoryEditor leadId={lead.id} category={lead.category} buildable={buildable} nicheCount={nicheCount} />
         )}
       </div>
 

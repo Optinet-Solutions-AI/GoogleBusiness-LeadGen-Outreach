@@ -30,7 +30,7 @@ import { toE164 } from "../phone";
 import { isMissingColumn } from "../db-errors";
 import { isSuppressed, addSuppression } from "../suppression";
 import { callCampaignOpen } from "../call-hours";
-import { isNoCallCountry, noCallScript } from "../leads/contact-readiness";
+import { isCallReviewCountry, isNoCallCountry, noCallScript } from "../leads/contact-readiness";
 import { agentNameFor, captureRecording, sweepRecordings } from "../calls/recording-capture";
 import { dialAgentName } from "../calls/recordings";
 import { defaultVoiceOffer, voiceVariables } from "../calls/voice-test";
@@ -317,6 +317,8 @@ async function gateReason(
   if (NO_CALL_STATUS.has(lead.call_status ?? "")) return { reason: `call_status_${lead.call_status}` };
   const country = (lead.country_code ?? campaign.country_code ?? "").toLowerCase();
   if (isNoCallCountry(country)) return { reason: "gdpr_country" };
+  // Australia (4 Dec 2026): held until the calling rules are checked.
+  if (isCallReviewCountry(country)) return { reason: "gdpr_country" };
   if (!testPhone && !toE164(lead.phone, country)) return { reason: "phone_not_e164" };
   if (await isSuppressed(lead, "voice")) return { reason: "suppressed", callStatus: "dnc" };
   return null;

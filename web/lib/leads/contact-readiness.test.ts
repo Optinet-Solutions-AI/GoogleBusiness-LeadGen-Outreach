@@ -74,3 +74,16 @@ describe("isNoCallCountry (the call worker's GDPR gate)", () => {
     for (const c of ["us", "au", "ph", "ca", "", null]) expect(isNoCallCountry(c)).toBe(false);
   });
 });
+
+import { callBlock as callBlockAu, isCallReviewCountry } from "./contact-readiness";
+
+describe("Australia: AI calls held until the rules are checked (4 Dec 2026)", () => {
+  it("blocks the AI call for an AU lead, with the reason", () => {
+    expect(isCallReviewCountry("AU")).toBe(true);
+    expect(callBlockAu({ phone: "+61 7 3000 0000", country_code: "au" } as never)).toMatch(/Australia/);
+  });
+  it("leaves US leads alone", () => {
+    expect(isCallReviewCountry("us")).toBe(false);
+    expect(callBlockAu({ phone: "+1 865 000 0000", country_code: "us" } as never)).toBeNull();
+  });
+});

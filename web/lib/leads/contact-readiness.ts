@@ -45,6 +45,16 @@ export const NO_CALL_COUNTRIES = new Set([
   "no", "is", "li",
 ]);
 
+/**
+ * AI calls held back until their rules are checked (Ramona's review, 4 Dec 2026: Australia has a Do Not Call Register,
+ * calling-hour rules and a question about saying it's an AI). Calls only: emails to these countries are fine.
+ */
+export const CALL_REVIEW_COUNTRIES = new Set(["au"]);
+
+export function isCallReviewCountry(code: string | null | undefined): boolean {
+  return CALL_REVIEW_COUNTRIES.has((code ?? "").trim().toLowerCase());
+}
+
 /** The country gate shared by the Call with AI button and the call worker. Pure. */
 export function isNoCallCountry(code: string | null | undefined): boolean {
   return NO_CALL_COUNTRIES.has((code ?? "").trim().toLowerCase());
@@ -87,6 +97,9 @@ export function callBlock(f: ContactFields): string | null {
   if (!f.phone) return "No phone number on this lead.";
   const country = (f.country_code ?? "").toLowerCase();
   if (isNoCallCountry(country)) return "AI calls are off for this country (GDPR rule). Email instead.";
+  if (isCallReviewCountry(country)) {
+    return "AI calls to Australia are off until we've checked the rules (Do Not Call Register, calling hours, saying it's an AI). Email instead.";
+  }
   if (f.lifecycle_stage === "dnc" || f.call_status === "dnc") return "This lead asked not to be called.";
   if (f.lifecycle_stage === "unsubscribed") return "This lead unsubscribed.";
   if (f.call_status === "bad_number") return "An earlier call found this number wrong.";

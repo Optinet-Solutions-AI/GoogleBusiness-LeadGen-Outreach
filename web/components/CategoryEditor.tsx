@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/Button";
 /** The niches the website builder has a template for, plus common spellings. */
 const SUGGESTIONS = ["plumber", "electrician", "hvac contractor", "roofer", "landscaper", "dentist", "chiropractor", "restaurant", "auto repair shop", "flooring store", "gym", "salon"];
 
-export function CategoryEditor({ leadId, category, buildable }: { leadId: string; category: string | null; buildable: boolean }) {
+export function CategoryEditor({ leadId, category, buildable, nicheCount }: { leadId: string; category: string | null; buildable: boolean; nicheCount?: number | null }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(category ?? "");
@@ -63,7 +63,8 @@ export function CategoryEditor({ leadId, category, buildable }: { leadId: string
         )}
         {!editing && !buildable && (
           <p className="text-[11px] text-ink-subtle mt-0.5">
-            {category ? "No dedicated design for this niche — Build uses the general template." : "Set the niche so the right design is used (general template otherwise)."} Dedicated: trades, dentist, chiropractor, restaurant, auto repair.
+            {category ? "No dedicated design for this niche — Build uses the general template." : "Set the niche so the right design is used (general template otherwise)."}
+            {category && typeof nicheCount === "number" && nicheCount > 0 && <> <span className="font-semibold text-ink-muted">{nicheCount} lead{nicheCount === 1 ? "" : "s"} in this niche so far.</span></>} Dedicated: trades, dentist, chiropractor, restaurant, auto repair.
           </p>
         )}
       </div>

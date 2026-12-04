@@ -17,7 +17,7 @@ import { ScoreChip } from "@/components/leads/ScoreChip";
 import { relativeTime } from "@/lib/format";
 import { WAIT_TEXT, type LeadScore, type ScoreWait } from "@/lib/leads/lead-score";
 
-export function LeadScoreBox({ leadId, score, waiting }: { leadId: string; score: LeadScore | null; waiting?: ScoreWait | null }) {
+export function LeadScoreBox({ leadId, score, waiting, offerLabel }: { leadId: string; score: LeadScore | null; waiting?: ScoreWait | null; offerLabel?: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -47,7 +47,13 @@ export function LeadScoreBox({ leadId, score, waiting }: { leadId: string; score
         <p className="text-[13px] text-ink-muted">{WAIT_TEXT[waiting]}. The score needs the AI&apos;s look at their website first.</p>
       ) : score ? (
         <>
-          <p className="text-[12px] text-ink-muted">How likely they are to reply and buy what we&apos;d offer them.</p>
+          <p className="text-[12px] text-ink-muted">
+            {offerLabel ? (
+              <>How likely they are to reply and buy <span className="font-semibold text-ink">{offerLabel}</span>. A different offer would score differently.</>
+            ) : (
+              <>How likely they are to reply and buy what we&apos;d offer them.</>
+            )}
+          </p>
           <ul className="text-[13px] text-ink list-disc pl-4 space-y-0.5">
             {score.reasons.map((r, i) => (
               <li key={i}>{r}</li>

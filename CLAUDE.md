@@ -170,6 +170,11 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    31 reviews at 4.5★"). Pure lib/leads/lead-tags.ts, components/leads/LeadTags.tsx; the verdict query
    (lib/leads/website-verdicts.ts) also reads checks.has_booking and reasons[0]. Nothing paid; nothing claimed that
    wasn't measured (an unchecked website gets no gap).
+   RAMONA'S REVIEW, PART 1 (4 Dec 2026): lead page top = identity card (+ "N leads in this niche so far" beside "no
+   dedicated design") then Website check | Lead score side by side, full width; the right column (Build box) hides
+   when empty. The score names its offer ("How likely they are to reply and buy AI voice agent"). Build asks first when
+   the website check says good_website or score >= 75. AI calls to Australia are blocked (contact-readiness
+   CALL_REVIEW_COUNTRIES 'au', callBlock + call-scheduler gate) until the calling rules are checked; AU emails go out.
    BUSINESS NAME (4 Dec 2026, operator): lib/business-name.ts displayName drops the Google keyword tail after "|"
    ("Clearly Dirty | Window Cleaning Brisbane" → "Clearly Dirty"; dashes are kept). Used in every email (service +
    sequence + saved templates, greeting), the AI call's business name, sample sites (name + AI copy; the pages.dev
