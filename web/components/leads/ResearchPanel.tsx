@@ -23,6 +23,7 @@ import { googleVsAi, type GoogleDetails } from "@/lib/leads/google-vs-ai";
 
 const STATE_CHIP: Record<ReviewRow["state"], { text: string; cls: string }> = {
   in_use: { text: "In use", cls: "bg-positive-soft text-positive" },
+  matches: { text: "Matches", cls: "bg-positive-soft text-positive" },
   verified: { text: "Checked", cls: "bg-action-soft text-action" },
   new: { text: "New", cls: "bg-warning-soft text-warning" },
 };

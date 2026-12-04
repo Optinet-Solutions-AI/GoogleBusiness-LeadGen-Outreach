@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { reviewRows, swapIn, samePhone, sameEmailValue, type ResearchView } from "./research-review";
+import { reviewRows, swapIn, samePhone, sameEmailValue, verifyAllKeys, type ResearchView } from "./research-review";
 
 const R: ResearchView = {
   summary: "Plumbers.",
@@ -84,5 +84,45 @@ describe("reviewRows email notes", () => {
   it("shows who each email reaches", () => {
     const rows = reviewRows({ ...R, emails: ["press@sony.com"], email_notes: { "press@sony.com": "PlayStation press team" } }, LEAD);
     expect(rows.find((r) => r.kind === "email")?.text).toBe("press@sony.com — PlayStation press team");
+  });
+});
+
+describe("matches", () => {
+  const state = (rows: ReturnType<typeof reviewRows>, key: string) => rows.find((r) => r.key === key);
+  it("website matches the lead's site", () => {
+    const rows = reviewRows({ ...R, website: "https://www.joes.example/home" }, { ...LEAD, website_url: "https://joes.example" });
+    expect(state(rows, "website")?.state).toBe("matches");
+  });
+  it("homepage as contact page matches when we have a contact page", () => {
+    const rows = reviewRows({ ...R, contact_url: "https://joes.example/" }, { ...LEAD, contact_page_url: "https://joes.example/contact" });
+    expect(state(rows, "contact_url")?.state).toBe("matches");
+  });
+  it("address matches across abbreviations", () => {
+    const rows = reviewRows(
+      { ...R, address: "12 Smith Street, Brisbane QLD 4000, Australia" },
+      { ...LEAD, address: "12 Smith St, Brisbane QLD 4000" },
+    );
+    expect(state(rows, "address")).toMatchObject({ state: "matches", label: "Address" });
+  });
+  it("area-only address is a service area", () => {
+    const rows = reviewRows({ ...R, address: "Greater Brisbane, QLD" }, LEAD);
+    expect(state(rows, "address")).toMatchObject({ state: "new", label: "Service area" });
+  });
+  it("reviews match the review count", () => {
+    const rows = reviewRows({ ...R, reviews: "4.8 stars from 1,204 Google reviews" }, { ...LEAD, review_count: 1204 });
+    expect(state(rows, "reviews")?.state).toBe("matches");
+  });
+});
+
+describe("verifyAllKeys", () => {
+  const P: ResearchView = { ...R, website: "https://other.example", services: ["Drains"], hours: "Mon-Fri 8-5" };
+  it("skips emails, phones, website and filled fields", () => {
+    const lead = { ...LEAD, contact_owner_name: "Dana Smith", contact_page_url: "https://joes.com/contact" };
+    const keys = verifyAllKeys(reviewRows({ ...P, what_they_do: null, contact_url: null }, lead), lead);
+    expect(keys).toEqual(["hours", "services"]);
+  });
+  it("fills an empty owner", () => {
+    const keys = verifyAllKeys(reviewRows({ ...P, what_they_do: null, contact_url: null }, LEAD), LEAD);
+    expect(keys).toContain("owner");
   });
 });
