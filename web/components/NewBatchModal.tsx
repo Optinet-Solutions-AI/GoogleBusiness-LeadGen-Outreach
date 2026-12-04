@@ -294,7 +294,10 @@ export function NewBatchModal({ onClose, prefill }: { onClose: () => void; prefi
   }
 
   const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => inputRef.current?.focus(), []);
+  // The window exists only once mounted (portal), so focus then, not on the first (empty) render.
+  useEffect(() => {
+    if (mounted) inputRef.current?.focus();
+  }, [mounted]);
 
   // Is AI research (OpenAI) available? If not, say what this batch will lack before anyone spends on it.
   const [aiDown, setAiDown] = useState<string | null>(null);

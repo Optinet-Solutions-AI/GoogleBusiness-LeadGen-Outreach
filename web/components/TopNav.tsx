@@ -68,7 +68,7 @@ export function TopNav() {
         const isOpen = open === g.label;
         const hasInbox = g.items.some((i) => i.href === "/inbox");
         return (
-          <div key={g.label} className="lg:relative">
+          <div key={g.label} className="xl:relative">
             <button
               type="button"
               data-tour={TOUR[g.label]}
@@ -83,7 +83,7 @@ export function TopNav() {
               {underline}
             </button>
             {isOpen && (
-              <div role="menu" className="ap-pop fixed left-2 right-2 top-14 z-50 lg:absolute lg:left-0 lg:right-auto lg:top-11 lg:w-[560px] lg:max-w-[calc(100vw-1rem)] rounded-xl border border-rule bg-surface p-2 shadow-xl">
+              <div role="menu" className="ap-pop fixed left-2 right-2 top-14 z-50 xl:absolute xl:left-0 xl:right-auto xl:top-11 xl:w-[560px] rounded-xl border border-rule bg-surface p-2 shadow-xl">
                 <div className="grid grid-cols-2 gap-1">
                   {g.items.map(({ href, label, icon: Icon, hint }) => {
                     const active = isActive(href);
