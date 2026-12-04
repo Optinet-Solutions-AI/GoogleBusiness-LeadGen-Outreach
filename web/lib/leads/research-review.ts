@@ -2,8 +2,10 @@
  * leads/research-review.ts — "AI Lookup" results as reviewable lines, and the swap rules. Pure.
  *
  * Inputs:  the saved research (leads.ai_profile, incl. the operator's decisions) + the lead's current contact fields
- * Outputs: reviewRows → one line per finding with its state (in use / verified / new), removed ones left out;
- *          swapIn → the extra-contacts list after a new main email / phone is chosen (the old one is kept)
+ * Outputs: reviewRows → one line per finding with its state (in use / matches / verified / new), removed ones left out;
+ *          swapIn → the extra-contacts list after a new main email / phone is chosen (the old one is kept);
+ *          verifyAllKeys → the lines Verify all may mark (never email / phone / website);
+ *          sameSite / sameAddress / isServiceArea → the matching rules behind "matches" and the "Service area" label
  * Used by: components/leads/ResearchPanel.tsx, components/leads/ContactCard.tsx, lib/leads/research-decide.ts
  *
  * Verify on an email / phone / owner / contact page = "use it": it becomes the lead's main value and the previous
@@ -94,10 +96,11 @@ export function sameAddress(a: string | null | undefined, b: string | null | und
   const [short, long] = x.length <= y.length ? [x, y] : [y, x];
   return short.length >= 3 && short.some((w) => /\d/.test(w)) && short.every((w) => long.includes(w));
 }
-/** An address that names an area, not a place: "Serving ...", "Greater ...", "Metro ...", or no number at all. */
+/** An address that names an area, not a place: "Serving ...", "Greater ..." / "Metro ..." without a street number, or no number at all. */
 export function isServiceArea(text: string | null | undefined): boolean {
   const t = (text ?? "").trim().toLowerCase();
-  return /^(serving|servicing|service area|greater|metro)\b/.test(t) || !/\d/.test(t);
+  const streetNo = /(^|\s)\d+[a-z]?\s+[a-z]/;
+  return /^(serving|servicing|service area)\b/.test(t) || (/^(greater|metro)\b/.test(t) && !streetNo.test(t)) || !/\d/.test(t);
 }
 
 export function reviewRows(p: ResearchView, lead: CurrentContact): ReviewRow[] {

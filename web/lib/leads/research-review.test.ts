@@ -158,3 +158,9 @@ describe("matching negatives and fixes", () => {
     expect(verifyAllKeys(rows, lead)).not.toContain("address");
   });
 });
+
+describe("service area prefixes", () => {
+  const label = (address: string) => reviewRows({ ...R, address }, LEAD).find((r) => r.key === "address")?.label;
+  it("Metro Plaza with a street number is an address", () => expect(label("Metro Plaza, 12 Main St")).toBe("Address"));
+  it("Greater Brisbane with only a postcode is a service area", () => expect(label("Greater Brisbane, QLD 4000")).toBe("Service area"));
+});

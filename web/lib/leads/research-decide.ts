@@ -128,7 +128,8 @@ export async function decideResearch(leadId: string, input: DecideInput): Promis
       Object.assign(patch, p);
       decisions[key] = "verified";
     }
-    message = `Checked ${keys.length} ${keys.length === 1 ? "detail" : "details"}.`;
+    const saved = [keys.includes("owner") && "the owner", keys.includes("contact_url") && "the contact page"].filter(Boolean);
+    message = `Checked ${keys.length} ${keys.length === 1 ? "detail" : "details"}.${saved.length ? ` Saved ${saved.join(" and ")}.` : ""}`;
   } else {
     const row = rows.find((r) => r.key === input.key);
     if (!row) throw new Error("That detail isn't in the research results any more. Refresh the page.");

@@ -2,7 +2,7 @@
  * leads/ResearchPanel.tsx — "AI Lookup" results under the Contact card, one line per finding, each with
  * Verify and Remove.
  *
- * Inputs:  lead id, the saved research (leads.ai_profile + when), the lead's current email / phone / owner / page
+ * Inputs:  lead id, the saved research (leads.ai_profile + when), the lead's current email / phone / owner / page / website / address / review count
  * Outputs: POST /api/leads/:id/ai-profile/decide { key, action } or { all: true } (Verify all) → router.refresh()
  * Used by: app/(dashboard)/leads/[id]/page.tsx (below <ContactCard>)
  *
@@ -85,7 +85,7 @@ export function ResearchPanel({
               type="button"
               onClick={() => decide(null, "verify")}
               disabled={!!busyKey}
-              title="Marks every new detail checked. Emails, phones and the website stay one at a time."
+              title="Marks every new detail checked, and saves the owner and contact page when the lead has none. Emails, phones and the website stay one at a time."
               className="inline-flex items-center gap-1 rounded border border-rule px-2 py-0.5 text-[11px] font-semibold text-ink hover:bg-positive-soft hover:text-positive disabled:opacity-50"
             >
               <Check className="h-3 w-3" strokeWidth={2.5} /> {busyKey === "all" ? "…" : "Verify all"}
@@ -141,7 +141,7 @@ export function ResearchPanel({
                 {STATE_CHIP[r.state].text}
               </span>
               <div className="flex gap-1 flex-none">
-                {(r.state === "new") && (
+                {r.state === "new" && (
                   <button
                     type="button"
                     onClick={() => decide(r, "verify")}
