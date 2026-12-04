@@ -136,6 +136,18 @@ describe("nextStep (what happens next)", () => {
     expect(n({ stage: "replied", reply_category: "question" })).toEqual({ key: "replied", label: "Asked a question" });
     expect(n({ call_status: "qualified" })).toEqual({ key: "replied", label: "Interested on the call: call back" });
   });
+  it("a declined call closes the lead; a voicemail, a wrong number or a message sent by hand still count as contacted", () => {
+    expect(n({ stage: "outreached", call_status: "not_interested" })).toEqual({ key: "closed", label: "Said no on the call" });
+    expect(n({ stage: "outreached", call_status: "voicemail" })).toEqual({ key: "contacted", label: "Called, voicemail" });
+    expect(n({ stage: "outreached", call_status: "bad_number" })).toEqual({ key: "contacted", label: "Called, wrong number" });
+    expect(n({ stage: "outreached" })).toEqual({ key: "contacted", label: "Contacted" });
+  });
+  it("a later yes beats an old no on the call", () => {
+    expect(n({ stage: "meeting_booked", call_status: "not_interested" })).toEqual({ key: "meeting", label: "Meeting booked" });
+    expect(n({ stage: "closed_won", call_status: "not_interested" })).toEqual({ key: "won", label: "Won" });
+    expect(n({ stage: "replied", inbox_status: "needs_reply", reply_category: "interested", call_status: "not_interested" })).toEqual({ key: "replied", label: "Interested: answer them" });
+    expect(n({ stage: "outreached", call_status: "not_interested" })).toEqual({ key: "closed", label: "Said no on the call" });
+  });
   it("an answered reply that isn't waiting any more is not shouted about", () => {
     expect(n({ stage: "replied", inbox_status: "done", reply_category: "interested" })).toEqual({ key: "replied", label: "Replied" });
   });

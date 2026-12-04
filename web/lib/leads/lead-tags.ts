@@ -9,7 +9,8 @@
  * Inputs:  a lead's rating, reviews, email + check, phone, website, contact page, social page, source, and the AI
  *          website check's verdict / online-booking flag / first finding
  * Outputs: gapTag · reachTag · whyLine · leadTags
- * Used by: components/LeadsTable.tsx, components/BatchLeadsTables.tsx (via components/leads/LeadTags.tsx)
+ * Used by: components/LeadsTable.tsx, components/BatchLeadsTables.tsx (via components/leads/LeadTags.tsx),
+ *          lib/leads/next-step-line.ts, app/(dashboard)/leads/[id]/page.tsx
  *
  * Claims nothing that wasn't measured: a website the AI hasn't checked gets no gap; "Low rating" needs 10+ reviews.
  */
@@ -171,6 +172,8 @@ export function nextStep(l: NextLead, now: Date = new Date()): { key: NextKey; l
     return { key: "replied", label: "Replied: answer them" };
   }
   if (l.stage === "replied") return { key: "replied", label: "Replied" };
+  // A no on the call only counts while nothing newer (a meeting, a win, a reply) says otherwise.
+  if (l.call_status === "not_interested") return { key: "closed", label: "Said no on the call" };
 
   // A follow-up planned.
   if (due(l.next_follow_up_at, now)) return { key: "due", label: "Follow-up due" };
@@ -183,5 +186,9 @@ export function nextStep(l: NextLead, now: Date = new Date()): { key: NextKey; l
   if (l.form?.status === "sent") return { key: "contacted", label: `Form sent ${day(l.form.at)}` };
   if (l.call_status === "no_answer") return { key: "contacted", label: "Called, no answer" };
   if (l.call_status === "completed") return { key: "contacted", label: "Called" };
+  if (l.call_status === "voicemail") return { key: "contacted", label: "Called, voicemail" };
+  if (l.call_status === "bad_number") return { key: "contacted", label: "Called, wrong number" };
+  // Reached out some other way (a message on Facebook / Instagram marked sent): still contacted.
+  if (l.stage === "outreached") return { key: "contacted", label: "Contacted" };
   return { key: "not_contacted", label: "Not contacted" };
 }

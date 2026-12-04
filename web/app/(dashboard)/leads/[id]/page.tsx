@@ -6,7 +6,7 @@
  * findings, outreach log, notes. Right: build website, meeting, close out, Brand Brain, follow-ups (when any), billing.
  */
 
-import { defaultService, SERVICES } from "@/lib/email/service-templates";
+import { defaultService, defaultServiceFor, SERVICES } from "@/lib/email/service-templates";
 import { displayName, fullNameIfDifferent } from "@/lib/business-name";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,6 +39,10 @@ import { LeadScoreBox } from "@/components/leads/LeadScoreBox";
 import { scoreReady } from "@/lib/leads/lead-score";
 import type { LeadScore } from "@/lib/leads/lead-score";
 import { checkRows, PITCH_LABEL, VERDICT_LABEL, type WebsiteReview } from "@/lib/leads/website-review";
+import { NextStepLine } from "@/components/leads/NextStepLine";
+import { nextStepLine } from "@/lib/leads/next-step-line";
+import { reachTag, type NextLead, type TagLead } from "@/lib/leads/lead-tags";
+import { fetchOutreachMarks } from "@/lib/leads/outreach-marks-load";
 import { OutreachLogTable, type OutreachEvent } from "@/components/OutreachLogTable";
 import { loadSocialHandoff } from "@/lib/leads/social-handoff-load";
 import { handoffNote } from "@/lib/leads/social-handoff";
@@ -241,6 +245,47 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
       }, null)
     : null;
   const countryCode: string | null = lead.country_code ?? batchRow?.country_code ?? null;
+  // The "Next step" line (lib/leads/next-step-line.ts). Reply / inbox / follow-up columns come on their own so a
+  // database without migration 078 still renders; the marks loader already tolerates a missing table.
+  const [replyBits, marks] = await Promise.all([
+    safeDb<{ inbox_status: string | null; reply_category: string | null; next_follow_up_at: string | null }>(async (db) => {
+      const { data, error } = await db.from("leads").select("inbox_status,reply_category,next_follow_up_at").eq("id", lead.id).maybeSingle();
+      return error || !data ? { inbox_status: null, reply_category: null, next_follow_up_at: null } : (data as { inbox_status: string | null; reply_category: string | null; next_follow_up_at: string | null });
+    }, { inbox_status: null, reply_category: null, next_follow_up_at: null }),
+    fetchOutreachMarks([lead.id]),
+  ]);
+  const mark = marks.get(lead.id);
+  const checked = websiteReview as { verdict?: TagLead["verdict"]; checks?: { has_booking?: boolean | null } | null; reasons?: string[] | null } | null;
+  const tagLead: TagLead = {
+    rating: lead.rating ?? null,
+    review_count: lead.review_count ?? null,
+    email: lead.email,
+    verification_status: lead.verification_status ?? null,
+    phone: lead.phone,
+    website_url: lead.website_url,
+    website_kind: lead.website_kind as TagLead["website_kind"],
+    has_website: lead.has_website ?? null,
+    contact_page_url: lead.contact_page_url ?? null,
+    social_page: social?.page.label ?? null,
+    signal_type: (lead as LeadWithSignal).signal_type ?? null,
+    verdict: checked?.verdict ?? null,
+    has_booking: checked?.checks?.has_booking ?? null,
+    site_reason: checked?.reasons?.[0] ?? null,
+  };
+  const nextLead: NextLead = {
+    stage: lead.stage,
+    lifecycle_stage: lead.lifecycle_stage ?? null,
+    inbox_status: replyBits.inbox_status,
+    reply_category: replyBits.reply_category,
+    call_status: lead.call_status ?? null,
+    seq_status: lead.seq_status,
+    seq_next_step_at: lead.seq_next_step_at ?? null,
+    next_follow_up_at: replyBits.next_follow_up_at,
+    emails: mark?.emails ?? 0,
+    last_email_at: mark?.lastEmailAt ?? null,
+    form: mark?.form ?? null,
+  };
+  const nextLine = nextStepLine({ next: nextLead, reach: reachTag(tagLead).key, socialLabel: social?.page.label ?? null, offerLabel: SERVICES.find((x) => x.key === defaultServiceFor(segment, lead.place_id))?.label.replace(/\s*\(.*\)\s*$/, "") ?? null });
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -270,7 +315,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
 
       {/* Who they are, then the website check and the lead score side by side, full width (Ramona's review, 4 Dec 2026). */}
       <div className="mb-6 space-y-6">
-        <IdentityCard lead={lead as LeadWithSignal} countryCode={countryCode} isSignal={isSignal} buildable={buildable} nicheCount={nicheCount} />
+        <IdentityCard lead={lead as LeadWithSignal} countryCode={countryCode} isSignal={isSignal} buildable={buildable} nicheCount={nicheCount} nextLine={nextLine} />
         {/* The website check and the lead score side by side near the top (Ramona's review, 4 Dec 2026). */}
         <div className={isSignal ? "" : "grid gap-6 md:grid-cols-2 items-start"}>
           {!isSignal && <WebsiteVerdictCard lead={lead as LeadWithSignal} review={websiteReview} />}
@@ -396,7 +441,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
   );
 }
 
-function IdentityCard({ lead, countryCode, isSignal, buildable, nicheCount }: { lead: LeadWithSignal; countryCode: string | null; isSignal: boolean; buildable: boolean; nicheCount?: number | null }) {
+function IdentityCard({ lead, countryCode, isSignal, buildable, nicheCount, nextLine }: { lead: LeadWithSignal; countryCode: string | null; isSignal: boolean; buildable: boolean; nicheCount?: number | null; nextLine: { text: string; action: "draft_email" | "inbox" | null } }) {
   const country = countryLabel(countryCode);
   const sourceUrl = googleProfileUrl(lead);
   return (
@@ -428,6 +473,7 @@ function IdentityCard({ lead, countryCode, isSignal, buildable, nicheCount }: { 
               {fullNameIfDifferent(lead.business_name)}
             </p>
           )}
+          <NextStepLine leadId={lead.id} text={nextLine.text} action={nextLine.action} />
           {lead.signal_type === "review_site" && (
             <p className="text-ink text-[13px] mt-2 font-medium" data-testid="signal-line">
               {signalSummary(lead)}
