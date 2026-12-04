@@ -99,7 +99,7 @@ function PullModal({ usdPerAd, maxPerPull, clients, onClose }: { usdPerAd: numbe
 
   if (!mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Pull ads">
+    <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Pull ads">
       <form onSubmit={submit} className="bg-surface border border-rule rounded-lg w-full max-w-md p-5 space-y-3">
         <h3 className="text-[13px] font-semibold text-ink">Pull competitor ads</h3>
         <div className="flex gap-1 text-[12px]">

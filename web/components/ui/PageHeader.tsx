@@ -41,7 +41,7 @@ export function PageHeader({
           )}
         </div>
         {actions && (
-          <div className="flex flex-wrap items-center gap-2 max-w-full">{actions}</div>
+          <div className="ml-auto flex flex-wrap items-center gap-2 max-w-full">{actions}</div>
         )}
       </div>
       {children && <div className="mt-5">{children}</div>}

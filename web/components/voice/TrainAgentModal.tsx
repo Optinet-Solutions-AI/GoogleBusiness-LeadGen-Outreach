@@ -144,7 +144,7 @@ export function TrainAgentModal({ campaignId, label, onClose }: { campaignId?: s
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [turns, busy]);
+  }, [turns, busy, mounted]);
 
   const post = (body: Record<string, unknown>) =>
     fetchJson<Record<string, unknown>>("/api/voice-training", {
