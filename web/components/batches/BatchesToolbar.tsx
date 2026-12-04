@@ -139,7 +139,7 @@ export function BatchesToolbar({
   const clearFilters = buildFilterUrl("/batches", current, { status: undefined, scraper: undefined, mode: undefined });
 
   return (
-    <div className="flex items-center justify-end gap-1.5">
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
       {searching ? (
         <div className="ap-pop flex items-center gap-1">
           <SearchInput value={q} basePath="/batches" current={current} placeholder="Search niche or city…" autoFocus onBlurEmpty={() => setSearching(false)} />
