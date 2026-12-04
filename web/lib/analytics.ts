@@ -7,7 +7,7 @@
  *          app/(dashboard)/campaigns/[id]/page.tsx, app/api/batches/[id]/metrics/route.ts,
  *          app/api/campaigns/[id]/metrics/route.ts
  *
- * Aggregation is done in JS over a bounded fetch (free-tier volumes are small), mirroring the
+ * Aggregation is done in JS over paged reads (Supabase returns at most 1,000 rows a read), mirroring the
  * "fetch-then-partition" pattern in app/(dashboard)/page.tsx — cheaper than many COUNT queries.
  * A lead counts once per step; each step is widened with every later one (won ⊆ interested ⊆ replied ⊆ contacted).
  */
@@ -16,6 +16,7 @@ import "@/lib/server-guard";
 import { safeDb } from "./safe-db";
 import { OFFERS, OFFER_LABEL, type Offer } from "./offers";
 import { realOnly, testLabelReady } from "./test-data";
+import { chunks, paged } from "./analytics/cost-per-reply-load";
 
 // ── Row shapes (only the columns we read) ────────────────────────────────
 interface LeadRow {
@@ -192,9 +193,28 @@ export function computeAnalytics(
   };
 }
 
+/** The only events the funnel reads: every channel's "reached out" plus every kind of answer. */
+const FUNNEL_KINDS = [...Object.values(CONTACT_KINDS).flat(), ...REPLY_KINDS];
+
+type Db = Parameters<Parameters<typeof safeDb>[0]>[0];
+
+/** Events of the funnel kinds for these leads, a chunk of lead ids at a time, page by page (Supabase caps a read at 1,000 rows). */
+async function readEvents(db: Db, leadIds: string[]): Promise<EventRow[]> {
+  const events: EventRow[] = [];
+  for (const ids of chunks(leadIds, 200)) {
+    events.push(
+      ...(await paged<EventRow>((from, to) =>
+        db.from("outreach_events").select("lead_id,kind").in("lead_id", ids).in("kind", FUNNEL_KINDS).order("id").range(from, to),
+      )),
+    );
+  }
+  return events;
+}
+
 /**
  * Load + compute analytics for one batch (campaign) or, when `batchId` is omitted, all-time.
  * `realOnly` leaves test leads and test batches out (once migration 085 is there), like Today does.
+ * Reads are paged (Supabase returns at most 1,000 rows a read) and events are scoped in SQL to the leads read.
  * Resilient: a DB hiccup or a not-yet-applied table yields an empty (zeroed) result rather than
  * throwing, so the dashboard always renders.
  */
@@ -204,35 +224,18 @@ export async function loadAnalytics(opts: { batchId?: string; realOnly?: boolean
 
   return safeDb<CampaignAnalytics>(async (db) => {
     const hideTest = opts.realOnly === true && (await testLabelReady());
-    // All reads are independent (events are scoped in JS, not via a query join),
-    // so fire them in one Promise.all — a single round-trip instead of serial ones
-    // (matters a lot on a high-latency free-tier DB).
-    const leadQ = realOnly(
-      db.from("leads").select(LEAD_COLUMNS).neq("qualified", false).limit(20000),
-      hideTest,
-    );
-    const scopedLeadQ = batchId ? leadQ.eq("batch_id", batchId) : leadQ;
-    const batchQ = realOnly(
-      batchId
-        ? db.from("batches").select("estimated_cost_usd").eq("id", batchId)
-        : db.from("batches").select("estimated_cost_usd"),
-      hideTest,
-    );
-
-    const [leadRes, eventsRes, batchRes] = await Promise.all([
-      scopedLeadQ,
-      db.from("outreach_events").select("lead_id,kind").limit(50000),
-      batchQ,
+    const [leads, batches] = await Promise.all([
+      paged<LeadRow>((from, to) => {
+        const q = realOnly(db.from("leads").select(LEAD_COLUMNS).neq("qualified", false), hideTest);
+        return (batchId ? q.eq("batch_id", batchId) : q).order("id").range(from, to);
+      }),
+      paged<{ estimated_cost_usd: number | null }>((from, to) => {
+        const q = realOnly(db.from("batches").select("estimated_cost_usd"), hideTest);
+        return (batchId ? q.eq("id", batchId) : q).order("id").range(from, to);
+      }),
     ]);
-
-    const leads = (leadRes.data ?? []) as LeadRow[];
-    const scope = new Set(leads.map((l) => l.id));
-    const events = ((eventsRes.data ?? []) as EventRow[]).filter((e) => e.lead_id && scope.has(e.lead_id));
-    const estimated = ((batchRes.data ?? []) as { estimated_cost_usd: number | null }[]).reduce(
-      (sum, b) => sum + (b.estimated_cost_usd ?? 0),
-      0,
-    );
-
+    const events = await readEvents(db, leads.map((l) => l.id));
+    const estimated = batches.reduce((sum, b) => sum + (b.estimated_cost_usd ?? 0), 0);
     return computeAnalytics(leads, events, estimated);
   }, empty);
 }
@@ -244,16 +247,19 @@ export async function loadAnalytics(opts: { batchId?: string; realOnly?: boolean
 export async function loadCampaignAnalytics(campaignId: string): Promise<CampaignAnalytics> {
   const empty = computeAnalytics([], [], 0);
   return safeDb<CampaignAnalytics>(async (db) => {
-    // One parallel round-trip; membership ids scope the others in JS.
-    const [membersRes, leadRes, eventsRes] = await Promise.all([
-      db.from("campaign_leads").select("lead_id").eq("campaign_id", campaignId).limit(20000),
-      db.from("leads").select(LEAD_COLUMNS).neq("qualified", false).limit(20000),
-      db.from("outreach_events").select("lead_id,kind").limit(50000),
-    ]);
-    const ids = new Set(((membersRes.data ?? []) as { lead_id: string }[]).map((m) => m.lead_id));
-    if (ids.size === 0) return empty;
-    const leads = ((leadRes.data ?? []) as LeadRow[]).filter((l) => ids.has(l.id));
-    const events = ((eventsRes.data ?? []) as EventRow[]).filter((e) => e.lead_id && ids.has(e.lead_id));
+    const members = await paged<{ lead_id: string }>((from, to) =>
+      db.from("campaign_leads").select("lead_id").eq("campaign_id", campaignId).order("lead_id").range(from, to),
+    );
+    if (members.length === 0) return empty;
+    const leads: LeadRow[] = [];
+    for (const ids of chunks(members.map((m) => m.lead_id), 200)) {
+      leads.push(
+        ...(await paged<LeadRow>((from, to) =>
+          db.from("leads").select(LEAD_COLUMNS).in("id", ids).neq("qualified", false).order("id").range(from, to),
+        )),
+      );
+    }
+    const events = await readEvents(db, leads.map((l) => l.id));
     return computeAnalytics(leads, events, 0);
   }, empty);
 }

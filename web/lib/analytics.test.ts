@@ -8,6 +8,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/server-guard", () => ({}));
+vi.mock("./analytics/cost-per-reply-load", () => ({ paged: async () => [], chunks: () => [] }));
+vi.mock("./test-data", () => ({ realOnly: (q: unknown) => q, testLabelReady: async () => false }));
 vi.mock("./safe-db", () => ({ safeDb: async (_fn: unknown, empty: unknown) => empty }));
 
 import { computeAnalytics } from "./analytics";
@@ -81,5 +83,28 @@ describe("computeAnalytics funnel", () => {
     const a = computeAnalytics(leads, events, 10);
     // contacted L1-L4 (4), replied L2 (won) + L3 (2), interested L2 (1), won L2 (1)
     expect(a.rates).toEqual({ reply: 50, interested: 50, win: 10 });
+  });
+
+  it("a sample site claim counts as Replied and Interested", () => {
+    const a = computeAnalytics([lead("L1")], [ev("L1", "sample_claimed")], 0);
+    expect(count(a, "contacted")).toBe(1);
+    expect(count(a, "replied")).toBe(1);
+    expect(count(a, "interested")).toBe(1);
+  });
+
+  it("stage replied with no events counts as Contacted and Replied", () => {
+    const a = computeAnalytics([lead("L1", { stage: "replied" })], [], 0);
+    expect(a.funnel.map((s) => s.count)).toEqual([1, 1, 1, 0, 0]);
+  });
+
+  it("splits replied and won by primary offer", () => {
+    const a = computeAnalytics(
+      [lead("L1", { primary_offer: "build_website", stage: "closed_won" }), lead("L2", { primary_offer: "build_website" }), lead("L3", { primary_offer: "improve_website", stage: "replied" })],
+      [ev("L2", "email_sent")],
+      0,
+    );
+    const row = (o: string) => a.by_offer.find((r) => r.offer === o);
+    expect(row("build_website")).toMatchObject({ replied: 1, won: 1 });
+    expect(row("improve_website")).toMatchObject({ replied: 1, won: 0 });
   });
 });
