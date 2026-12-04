@@ -32,6 +32,8 @@ export function SelectMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  // Opens upward when the list would run past the bottom of the screen and there is more room above.
+  const [up, setUp] = useState(false);
 
   const activeLabel = options.find((o) => o.value === value)?.label ?? options[0]?.label ?? "";
 
@@ -58,7 +60,14 @@ export function SelectMenu({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open && ref.current) {
+            const rect = ref.current.getBoundingClientRect();
+            const below = window.innerHeight - rect.bottom;
+            setUp(below < 330 && rect.top > below);
+          }
+          setOpen((o) => !o);
+        }}
         className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-surface pl-2.5 pr-2 py-1.5 text-[12px] hover:border-rule-strong transition-colors"
       >
         <span className="text-ink-subtle">{label}</span>
@@ -74,7 +83,8 @@ export function SelectMenu({
           role="listbox"
           aria-label={label}
           className={cx(
-            "absolute top-full z-50 mt-1 min-w-[200px] max-h-[320px] overflow-auto rounded-lg border border-rule bg-surface p-1 shadow-elev",
+            "absolute z-50 min-w-[200px] max-h-[320px] overflow-auto rounded-lg border border-rule bg-surface p-1 shadow-elev",
+            up ? "bottom-full mb-1" : "top-full mt-1",
             align === "right" ? "right-0" : "left-0",
           )}
         >
