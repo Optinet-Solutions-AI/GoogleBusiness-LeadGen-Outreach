@@ -2,7 +2,7 @@
  * add-user.ts — add a team account that can sign in to the dashboard (3 Dec 2026). The password is never written to a
  * file: give it in the NEW_USER_PASSWORD environment variable, or pass --generate to make a strong one (printed once).
  *
- * Inputs:  --email=… --name=… [--generate]; env NEW_USER_PASSWORD; repo-root .env (Supabase)
+ * Inputs:  --email=… --name=… [--generate] [--role=super_admin]; env NEW_USER_PASSWORD; repo-root .env (Supabase)
  * Outputs: the new account (and the generated password when --generate)
  * Used by: the operator / Claude. Workflow: workflows/manage_accounts.md
  *
@@ -31,8 +31,9 @@ async function main() {
   if (!password) throw new Error("Set NEW_USER_PASSWORD, or pass --generate");
   const why = passwordProblem(password);
   if (why) throw new Error(`Password not accepted: ${why}`);
-  const a = await createAccount({ email, password, name });
-  console.log(`Account added: ${a.name} <${a.email}>`);
+  const role = arg("role");
+  const a = await createAccount({ email, password, name, role });
+  console.log(`Account added: ${a.name} <${a.email}>${role ? ` (role: ${role})` : ""}`);
   if (generated) console.log(`Password (shown once, hand it over privately): ${password}`);
 }
 

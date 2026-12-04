@@ -35,6 +35,12 @@ NEW_USER_PASSWORD='…' npx tsx scripts/add-user.ts --email=name@example.com --n
 npx tsx scripts/add-user.ts --email=name@example.com --name=Name --generate   # prints a strong password once
 ```
 
+`--role=super_admin` records a role on the account (Chris, 4 Dec 2026). Nothing checks roles yet: every account can
+do everything.
+
+Accounts so far (4 Dec 2026): Ramona (test@leadgen.com), Meny (meny@test.com), John (john@test.com), Abegail / QA
+(abegail@test.com), Chris (chris@leadgen.com, super_admin). Everyone has one now, so the lock can be turned on.
+
 Forgotten password: reset it in Supabase → Authentication → Users, or add a new account.
 
 ## Code

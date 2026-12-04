@@ -90,13 +90,16 @@ export async function updateOwnAccount(
   return { ok: true, account: toAccount(data.user) };
 }
 
-/** Add a team account (confirmed, can sign in at once). Used by scripts/add-user.ts. */
-export async function createAccount(a: { email: string; password: string; name: string }): Promise<Account> {
+/**
+ * Add a team account (confirmed, can sign in at once). Used by scripts/add-user.ts. `role` is recorded on the account
+ * ("super_admin" for the operator, 4 Dec 2026); no screen checks roles yet: every account can do everything.
+ */
+export async function createAccount(a: { email: string; password: string; name: string; role?: string }): Promise<Account> {
   const { data, error } = await client().auth.admin.createUser({
     email: a.email.trim().toLowerCase(),
     password: a.password,
     email_confirm: true,
-    user_metadata: { name: a.name.trim() },
+    user_metadata: { name: a.name.trim(), ...(a.role ? { role: a.role } : {}) },
   });
   if (error || !data.user) throw new Error(error?.message ?? "account not created");
   return toAccount(data.user);
