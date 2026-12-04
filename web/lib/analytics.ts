@@ -15,6 +15,7 @@
 import "@/lib/server-guard";
 import { safeDb } from "./safe-db";
 import { OFFERS, OFFER_LABEL, type Offer } from "./offers";
+import { realOnly, testLabelReady } from "./test-data";
 
 // ── Row shapes (only the columns we read) ────────────────────────────────
 interface LeadRow {
@@ -195,25 +196,30 @@ export function computeAnalytics(
 
 /**
  * Load + compute analytics for one batch (campaign) or, when `batchId` is omitted, all-time.
+ * `realOnly` leaves test leads and test batches out (once migration 085 is there), like Today does.
  * Resilient: a DB hiccup or a not-yet-applied table yields an empty (zeroed) result rather than
  * throwing, so the dashboard always renders.
  */
-export async function loadAnalytics(batchId?: string): Promise<CampaignAnalytics> {
+export async function loadAnalytics(opts: { batchId?: string; realOnly?: boolean } = {}): Promise<CampaignAnalytics> {
+  const { batchId } = opts;
   const empty = computeAnalytics([], [], 0);
 
   return safeDb<CampaignAnalytics>(async (db) => {
+    const hideTest = opts.realOnly === true && (await testLabelReady());
     // All reads are independent (events are scoped in JS, not via a query join),
     // so fire them in one Promise.all — a single round-trip instead of serial ones
     // (matters a lot on a high-latency free-tier DB).
-    const leadQ = db
-      .from("leads")
-      .select(LEAD_COLUMNS)
-      .neq("qualified", false)
-      .limit(20000);
+    const leadQ = realOnly(
+      db.from("leads").select(LEAD_COLUMNS).neq("qualified", false).limit(20000),
+      hideTest,
+    );
     const scopedLeadQ = batchId ? leadQ.eq("batch_id", batchId) : leadQ;
-    const batchQ = batchId
-      ? db.from("batches").select("estimated_cost_usd").eq("id", batchId)
-      : db.from("batches").select("estimated_cost_usd");
+    const batchQ = realOnly(
+      batchId
+        ? db.from("batches").select("estimated_cost_usd").eq("id", batchId)
+        : db.from("batches").select("estimated_cost_usd"),
+      hideTest,
+    );
 
     const [leadRes, eventsRes, batchRes] = await Promise.all([
       scopedLeadQ,

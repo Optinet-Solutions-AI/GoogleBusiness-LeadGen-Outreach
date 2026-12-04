@@ -143,15 +143,16 @@ export default async function BatchDetailPage({
   const allRejected = scraped > 0 && qualified === 0;
   const leads = qualifiedLeads;
 
-  // SMS + email conversion funnel for this batch.
-  const voice = await loadAnalytics(params.id);
+  // Outreach funnel for this batch (every channel).
+  const voice = await loadAnalytics({ batchId: params.id });
   const voiceByKey = new Map(voice.funnel.map((s) => [s.key, s] as const));
   const voiceStages: FunnelStage[] = (
     [
-      ["leads",    "/leads"],
-      ["texted",   "/inbox"],
-      ["clicked",  "/inbox"],
-      ["finished", "/inbox"],
+      ["found",      "/leads"],
+      ["contacted",  "/leads"],
+      ["replied",    "/inbox"],
+      ["interested", "/inbox"],
+      ["won",        "/leads?stage=closed_won"],
     ] as const
   ).map(([key, href]) => {
     const step = voiceByKey.get(key) ?? { key, label: key, count: 0 };
@@ -321,11 +322,11 @@ export default async function BatchDetailPage({
               </div>
               <FunnelChart
                 stages={voiceStages}
-                title="Text → click → form"
+                title="Found → contacted → won"
                 caption={
                   voice.is_empty
-                    ? "no messages sent yet — ready to track"
-                    : `${voice.rates.overall ?? 0}% lead→finished`
+                    ? "nothing sent yet — ready to track"
+                    : `${voice.rates.win ?? 0}% found → won`
                 }
               />
             </section>

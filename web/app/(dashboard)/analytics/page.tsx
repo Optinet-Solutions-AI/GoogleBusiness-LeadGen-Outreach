@@ -1,16 +1,14 @@
 /**
  * (dashboard)/analytics/page.tsx — Campaign analytics + monitoring.
  *
- * Inputs:  lib/analytics.loadAnalytics() (all-time, qualified leads), lib/analytics/cost-per-reply-load.ts
+ * Inputs:  lib/analytics.loadAnalytics({ realOnly }) (all-time, qualified, non-test leads), lib/analytics/cost-per-reply-load.ts
  *          (the Cost per reply section: ?cpr=niche|city|offer&cprdays=30|90|all)
  * Outputs: a hierarchy that answers "what do I look at first?" — a headline hero
  *          (the few numbers that matter + the go/stop number), then the funnel,
  *          then conversion rates, health, and details.
  * Used by: route "/analytics"
  *
- * Works today on SMS/email data. Form/link steps populate as the connected
- * journey + live provider land; those are labelled "activates with SMS"
- * so empty values read as not-yet-on rather than as failures.
+ * Counts every channel (email, contact form, AI call, DM, text); each lead counts once per step.
  */
 
 import Link from "next/link";
@@ -22,16 +20,18 @@ import { KpiBand } from "@/components/KpiBand";
 import { loadKpis } from "@/lib/kpis-load";
 import { loadCostPerReply } from "@/lib/analytics/cost-per-reply-load";
 import type { GroupBy } from "@/lib/analytics/cost-per-reply";
+import { ChannelLine } from "@/components/analytics/ChannelLine";
 import { CostPerReply } from "@/components/analytics/CostPerReply";
 
 export const dynamic = "force-dynamic";
 
-// Funnel steps drawn in the chart (leads → texted → clicked → finished).
+// Funnel steps drawn in the chart (found → contacted → replied → interested → won).
 const CHART_KEYS: { key: string; href: string }[] = [
-  { key: "leads",    href: "/leads" },
-  { key: "texted",   href: "/inbox" },
-  { key: "clicked",  href: "/inbox" },
-  { key: "finished", href: "/inbox" },
+  { key: "found",      href: "/leads" },
+  { key: "contacted",  href: "/leads" },
+  { key: "replied",    href: "/inbox" },
+  { key: "interested", href: "/inbox" },
+  { key: "won",        href: "/leads?stage=closed_won" },
 ];
 
 function pct(v: number | null): string {
@@ -58,7 +58,7 @@ export default async function AnalyticsPage({
   const cprGroup: GroupBy = searchParams.cpr === "city" || searchParams.cpr === "offer" ? searchParams.cpr : "niche";
   const cprDays = searchParams.cprdays === "30" || searchParams.cprdays === "all" ? searchParams.cprdays : "90";
   const [a, kpis, cprRows] = await Promise.all([
-    loadAnalytics(),
+    loadAnalytics({ realOnly: true }),
     loadKpis({ range: searchParams.range, from: searchParams.from, to: searchParams.to }),
     loadCostPerReply(cprGroup, cprDays === "all" ? null : (Number(cprDays) as 30 | 90)),
   ]);
@@ -70,8 +70,8 @@ export default async function AnalyticsPage({
     return { key, label: step.label, count: step.count, href };
   });
 
-  const costPerFinished =
-    a.cost.cost_per_finished_usd === null ? "—" : `$${a.cost.cost_per_finished_usd.toFixed(2)}`;
+  const costPerReply =
+    a.cost.cost_per_reply_usd === null ? "—" : `$${a.cost.cost_per_reply_usd.toFixed(2)}`;
 
   return (
     <div className="space-y-6">
@@ -99,11 +99,11 @@ export default async function AnalyticsPage({
       <section className="bg-surface border border-rule rounded-lg p-6">
         <p className="eyebrow mb-4">Start here · how is outreach doing?</p>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-5">
-          <Hero label="Texted" value={n("texted")} />
-          <Hero label="Finished leads" value={n("finished")} sub="form submitted" tone="positive" emphasis />
+          <Hero label="Contacted" value={n("contacted")} />
+          <Hero label="Replied" value={n("replied")} sub="email, call or sample site" tone="positive" emphasis />
           <Hero
-            label="Cost / finished"
-            value={costPerFinished}
+            label="Cost / reply"
+            value={costPerReply}
             sub="← the go / stop number"
             tone="action"
             emphasis
@@ -112,19 +112,15 @@ export default async function AnalyticsPage({
         <p className="text-[12px] text-ink-muted mt-4 leading-relaxed">
           {a.is_empty ? (
             <>
-              No messages sent yet — every text, link click and form submission is tracked the moment
-              you start sending from a{" "}
+              No outreach yet: emails, contact forms, AI calls and messages are counted the moment the
+              first one goes out. Start from a{" "}
               <Link href="/campaigns" className="text-action hover:underline">campaign</Link>.
-              The first number to watch is{" "}
-              <span className="font-semibold text-ink">Finished</span> (and its rate); the one that
-              decides go/stop is <span className="font-semibold text-ink">Cost / finished</span>{" "}
-              (activates with live SMS).
             </>
           ) : (
             <>
-              Read these three first: how many you <span className="font-semibold text-ink">texted</span>,
-              how many <span className="font-semibold text-ink">finished</span> the form, and what each
-              finished lead <span className="font-semibold text-ink">cost</span>. The two highlighted
+              Read these three first: how many you <span className="font-semibold text-ink">contacted</span>,
+              how many <span className="font-semibold text-ink">replied</span>, and what each
+              reply <span className="font-semibold text-ink">cost</span>. The two highlighted
               decide if it&apos;s working.
             </>
           )}
@@ -137,8 +133,9 @@ export default async function AnalyticsPage({
         <FunnelChart
           stages={chartStages}
           title="Conversion funnel · all time"
-          caption={`${n("leads").toLocaleString()} qualified leads`}
+          caption={`${n("found").toLocaleString()} leads found`}
         />
+        <ChannelLine channels={a.by_channel} />
       </section>
 
       {/* ── 3. IS IT CONVERTING? — the rates ───────────────────────── */}
@@ -146,9 +143,9 @@ export default async function AnalyticsPage({
         <p className="eyebrow mb-1">Is it converting?</p>
         <p className="text-[12px] text-ink-muted mb-3">The % that survives each step. Higher is better.</p>
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-          <StatCard label="Link click rate" value={pct(a.rates.link_click)} hint="texted → clicked" emphasis hintTone="positive" />
-          <StatCard label="Form rate" value={pct(a.rates.form)} hint="clicked → finished" />
-          <StatCard label="Overall rate" value={pct(a.rates.overall)} hint="leads → finished" />
+          <StatCard label="Reply rate" value={pct(a.rates.reply)} hint="contacted → replied" emphasis hintTone="positive" />
+          <StatCard label="Interested rate" value={pct(a.rates.interested)} hint="replied → interested" />
+          <StatCard label="Win rate" value={pct(a.rates.win)} hint="found → won" />
         </div>
       </section>
 
@@ -172,14 +169,16 @@ export default async function AnalyticsPage({
               <thead className="bg-surface-alt border-b border-rule sticky top-0 z-20">
                 <tr>
                   <Th>Offer</Th>
-                  <Th className="text-right">Finished</Th>
+                  <Th className="text-right">Replied</Th>
+                  <Th className="text-right">Won</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-rule">
                 {a.by_offer.map((o) => (
                   <tr key={o.offer} className="hover:bg-surface-alt transition-colors">
                     <td className="px-4 py-2.5 text-[13px] font-medium text-ink">{o.label}</td>
-                    <td className="px-4 py-2.5 mono-num text-[13px] text-positive text-right font-semibold">{o.finished}</td>
+                    <td className="px-4 py-2.5 mono-num text-[13px] text-ink text-right">{o.replied}</td>
+                    <td className="px-4 py-2.5 mono-num text-[13px] text-positive text-right font-semibold">{o.won}</td>
                   </tr>
                 ))}
               </tbody>
@@ -191,7 +190,7 @@ export default async function AnalyticsPage({
           <StatCard
             label="Actual spend"
             value={a.cost.actual_usd === null ? "—" : `$${a.cost.actual_usd.toFixed(2)}`}
-            hint={a.cost.actual_usd === null ? "activates with live SMS" : "SMS + email"}
+            hint={a.cost.actual_usd === null ? "not tracked yet" : "all channels"}
           />
         </div>
       </section>

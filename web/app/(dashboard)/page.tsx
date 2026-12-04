@@ -1,12 +1,13 @@
 /**
  * (dashboard)/page.tsx — Home / mission control.
  *
- * Inputs:  Supabase (server-side queries, parallelized) + lib/analytics.loadAnalytics()
+ * Inputs:  Supabase (server-side queries, parallelized) + lib/analytics.loadAnalytics({ realOnly }) (test leads left out)
  * Outputs: Editorial mission-control layout:
  *          - Hero "Needs You" card (top-left, dark, ember accent)
- *          - 6 metric cards (deployed / finished forms / active batches /
+ *          - 6 metric cards (deployed / won / active batches /
  *            closed this month / spend / pipeline value)
- *          - Outreach funnel (4 stages all-time: leads → texted → clicked → finished)
+ *          - Outreach funnel (5 stages all-time: found → contacted → replied → interested → won,
+ *            every channel) + a "Contacted by" line
  *          - Activity feed (recent outreach events + stage changes)
  * Used by: route "/"
  *
@@ -25,6 +26,7 @@ import { NeedsYouCard } from "@/components/NeedsYouCard";
 import { loadRunning } from "@/lib/running/running-load";
 import { MetricCard } from "@/components/MetricCard";
 import { FunnelChart, type FunnelStage } from "@/components/FunnelChart";
+import { ChannelLine } from "@/components/analytics/ChannelLine";
 import { ActivityFeed, type ActivityEvent } from "@/components/ActivityFeed";
 
 export const dynamic = "force-dynamic";
@@ -121,7 +123,7 @@ export default async function HomePage() {
   }
 
   const [{ allLeads, allBatches, recentEvents, weekStart, monthStart }, analytics] =
-    await Promise.all([fetchHomeData(), loadAnalytics()]);
+    await Promise.all([fetchHomeData(), loadAnalytics({ realOnly: true })]);
 
   // ── Needs You counts ────────────────────────────────────────────────
   const replies = partition(allLeads, "replied");
@@ -133,7 +135,7 @@ export default async function HomePage() {
 
   // ── Metric values ──────────────────────────────────────────────────
   const sitesDeployedWeek = partition(allLeads, "deployed", weekStart);
-  const finishedCount = analytics.funnel.find((s) => s.key === "finished")?.count ?? 0;
+  const wonCount = analytics.funnel.find((s) => s.key === "won")?.count ?? 0;
 
   const closedThisMonth = allLeads.filter(
     (l) => l.stage === "closed_won" && l.updated_at >= monthStart,
@@ -150,10 +152,11 @@ export default async function HomePage() {
 
   // ── Outreach funnel (all-time) ────────────────────────────────────
   const VOICE_FUNNEL_KEYS: { key: string; href: string }[] = [
-    { key: "leads",    href: "/leads" },
-    { key: "texted",   href: "/inbox" },
-    { key: "clicked",  href: "/inbox" },
-    { key: "finished", href: "/inbox" },
+    { key: "found",      href: "/leads" },
+    { key: "contacted",  href: "/leads" },
+    { key: "replied",    href: "/inbox" },
+    { key: "interested", href: "/inbox" },
+    { key: "won",        href: "/leads?stage=closed_won" },
   ];
   const byKey = new Map(analytics.funnel.map((s) => [s.key, s]));
   const funnel: FunnelStage[] = VOICE_FUNNEL_KEYS.map(({ key, href }) => {
@@ -206,10 +209,10 @@ export default async function HomePage() {
           href="/leads?stage=deployed"
         />
         <MetricCard
-          eyebrow="Finished"
-          value={finishedCount}
+          eyebrow="Won"
+          value={wonCount}
           caption="from outreach"
-          href="/inbox"
+          href="/leads?stage=closed_won"
         />
         <MetricCard
           eyebrow="Active searches"
@@ -248,8 +251,9 @@ export default async function HomePage() {
       <FunnelChart
         stages={funnel}
         title="Conversion funnel · all time"
-        caption={`${(byKey.get("leads")?.count ?? allLeads.length).toLocaleString()} qualified leads`}
+        caption={`${(byKey.get("found")?.count ?? allLeads.length).toLocaleString()} leads found`}
       />
+      <ChannelLine channels={analytics.by_channel} />
 
       {/* Activity feed */}
       <ActivityFeed events={events} />

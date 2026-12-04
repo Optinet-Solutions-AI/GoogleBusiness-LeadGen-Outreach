@@ -220,7 +220,7 @@
       "get": {
         "tags": ["Batches"],
         "summary": "Batch analytics",
-        "description": "Aggregated funnel + conversion + cost for the batch. No paid calls.",
+        "description": "Aggregated funnel (Found → Contacted → Replied → Interested → Won) + per-channel counts + rates + cost for the batch. No paid calls.",
         "responses": { "200": { "$ref": "#/components/responses/GenericData" } }
       }
     },
