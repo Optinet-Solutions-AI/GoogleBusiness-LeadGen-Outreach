@@ -16,6 +16,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Mic, MicOff, Send, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
@@ -86,6 +87,9 @@ function ProposalCard({ p }: { p: TrainProposal }) {
 }
 
 export function TrainAgentModal({ campaignId, label, onClose }: { campaignId?: string | null; label?: string | null; onClose: () => void }) {
+  // Drawn at the top of the page (portal), like ConfirmModal.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [agents, setAgents] = useState<TrainableAgent[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [picked, setPicked] = useState<string>(campaignId ?? "");
@@ -227,7 +231,8 @@ export function TrainAgentModal({ campaignId, label, onClose }: { campaignId?: s
   const micTitle = !speech.supported ? "Voice typing works in Chrome or Edge" : speech.listening ? "Stop listening" : `Speak (${LANGS.find((l) => l.code === lang)?.label})`;
   const live = changes.filter((c) => !c.undoneAt);
 
-  return (
+  if (!mounted) return null;
+  return createPortal(
     <div className="fixed inset-0 bg-ink/40 backdrop-blur-[2px] z-[70] flex items-end sm:items-center justify-center sm:p-4"
       onClick={(e) => {
         e.stopPropagation();
@@ -426,6 +431,7 @@ export function TrainAgentModal({ campaignId, label, onClose }: { campaignId?: s
           </div>
         </footer>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
