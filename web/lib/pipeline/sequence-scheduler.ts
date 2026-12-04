@@ -28,6 +28,7 @@ import type { VerifyStatus } from "../services/email-validator/types";
 import { renderSequenceEmail, variantFor, maxStepForVariant, usesNoDemoCopy, asSeqStyle, type SeqStep, type SeqStyle } from "../email/sequence-templates";
 import { resolveSegment } from "../segment";
 import { spamCheck } from "../email/spam-check";
+import { sentBodyText } from "../email/plain-text";
 import { resolveLanguageCode, languageName, translateOutreachEmail } from "../services/gemini";
 import { pickSender } from "../campaigns/sender-rotation";
 import { buildCampaignConfig } from "../campaigns/lead-campaign-config";
@@ -858,7 +859,7 @@ export async function runSequenceTick(opts?: { limit?: number }): Promise<TickSu
     }
 
     // Record the outbound attempt either way so the Inbox + history show it.
-    const bodyText = rendered.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const bodyText = sentBodyText(rendered.html);
     await db.from("email_messages").insert({
       lead_id: lead.id,
       direction: "outbound",

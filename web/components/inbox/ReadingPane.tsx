@@ -22,17 +22,10 @@ import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
 import { relativeTime } from "@/lib/format";
 import type { ThreadMutation } from "@/components/inbox/InboxClient";
+import type { ThreadItem } from "@/lib/inbox/thread";
 
-interface Msg {
-  id: string;
-  direction: "outbound" | "inbound";
-  subject: string | null;
-  body_text: string | null;
-  to_addr: string | null;
-  from_addr: string | null;
-  status: string;
-  created_at: string;
-}
+/** An email, or a message sent through their contact form (label + page link, 3 Dec 2026). */
+type Msg = ThreadItem;
 interface ThreadLead {
   id: string;
   business_name: string;
@@ -236,8 +229,16 @@ export function ReadingPane({
                         {m.body_text || "(no content)"}
                       </p>
                       <p className={`mt-1.5 text-[10px] ${out ? "text-canvas/50" : "text-ink-subtle"}`}>
-                        {out ? "Sent" : "Received"} · {relativeTime(m.created_at)}
+                        {m.label ?? (out ? "Sent" : "Received")} · {relativeTime(m.created_at)}
                         {out && m.status === "failed" ? " · failed" : ""}
+                        {m.contact_url && (
+                          <>
+                            {" · "}
+                            <a href={m.contact_url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-canvas">
+                              Open the page
+                            </a>
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>

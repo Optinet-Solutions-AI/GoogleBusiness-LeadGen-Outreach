@@ -189,16 +189,34 @@ export function ContactFormModal({
   const ready = run?.effective === "ready";
   // CAPTCHA hand-off (24 Nov 2026): a protected form is never solved by AI; the operator sends it themselves.
   const blocked = run?.effective === "blocked";
-  async function copyMessage() {
+  // Which value was just copied ("message" | "name" | "email" | "subject"): its button reads "Copied ✓" for a few seconds,
+  // and a copied message turns "Open their contact page" into the highlighted next step.
+  const [copied, setCopied] = useState<string | null>(null);
+  const [messageCopied, setMessageCopied] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (copyTimer.current && clearTimeout(copyTimer.current)), []);
+  async function copyValue(key: string, text: string, okText: string) {
     try {
-      await navigator.clipboard.writeText(c.subject.trim() ? `${c.subject.trim()}
-
-${c.body}` : c.body);
-      toast.success("Message copied. Paste it into their form.");
+      await navigator.clipboard.writeText(text);
+      toast.success(okText);
+      setCopied(key);
+      if (key === "message") setMessageCopied(true);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(null), 3000);
     } catch {
-      toast.error("Couldn't copy: select the message and copy it by hand.");
+      toast.error("Couldn't copy: select the text and copy it by hand.");
     }
   }
+  const copyMessage = () =>
+    copyValue("message", c.subject.trim() ? `${c.subject.trim()}
+
+${c.body}` : c.body, "Message copied. Paste it into their form.");
+  // Only values we truly know: the chosen mailbox's name and address (what AI would put in the form) and what is written below.
+  const fieldCopies: { key: string; label: string; value: string }[] = [
+    { key: "name", label: "name", value: (c.senderName ?? "").trim() },
+    { key: "email", label: "email", value: (c.from ?? "").trim() },
+    { key: "subject", label: "subject", value: c.subject.trim() },
+  ].filter((f) => f.value);
   async function sentByHand() {
     if (!run || !blocked || !c.body.trim()) return;
     setPosting(true);
@@ -305,14 +323,32 @@ ${c.body}` : c.body);
             <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-ink space-y-2">
               <p>
                 AI won&rsquo;t send this form (it&rsquo;s protected by a CAPTCHA, or couldn&rsquo;t be filled honestly). You can send it yourself: write the message
-                below, copy it, open their page, paste it, tick the box and send. Then press <span className="font-semibold">I sent it myself</span>.
+                below, copy each field you need (name, email, subject, message), open their page, paste them, tick the box and send. Then press <span className="font-semibold">I sent it myself</span>.
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" variant="secondary" onClick={copyMessage} disabled={!c.body.trim()}>
-                  <Copy className="h-3.5 w-3.5" /> Copy message
+                  {copied === "message" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied === "message" ? "Copied ✓" : "Copy message"}
                 </Button>
+                {fieldCopies.map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    title={f.value}
+                    onClick={() => void copyValue(f.key, f.value, `Copied the ${f.label}.`)}
+                    className="inline-flex items-center gap-1 rounded-md border border-rule bg-white px-2 py-1 text-[11px] font-medium text-ink-muted hover:text-ink"
+                  >
+                    {copied === f.key ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    {copied === f.key ? "Copied ✓" : `Copy ${f.label}`}
+                  </button>
+                ))}
                 {pageUrl && (
-                  <a href={pageUrl} target="_blank" rel="noreferrer" className="btn btn-soft btn-sm">
+                  <a
+                    href={pageUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={cx("btn btn-sm", messageCopied ? "btn-primary ring-2 ring-action/40 ring-offset-1" : "btn-soft")}
+                  >
                     Open their contact page <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 )}

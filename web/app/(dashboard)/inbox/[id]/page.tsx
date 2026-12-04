@@ -1,7 +1,8 @@
 /**
  * (dashboard)/inbox/[id]/page.tsx — Email conversation thread for one lead.
  *
- * Inputs:  lead + email_messages (ordered oldest→newest)
+ * Inputs:  lead + email_messages + what we sent through their contact form (lib/inbox/thread-load.ts, 3 Dec 2026),
+ *          ordered oldest→newest (lib/inbox/thread.ts)
  * Outputs: the sent ↔ received thread as chat bubbles, with lead context + a
  *          link to the full lead. Replies are pulled by the Inbox "Sync replies"
  *          action (POST /api/email/sync) which reads IMAP.
@@ -22,6 +23,8 @@ import { prefillDraft } from "@/lib/email/reply-ai";
 import { loadReplyAi } from "@/lib/email/reply-ai-load";
 import { AssistedDmPanel } from "@/components/AssistedDmPanel";
 import { isSocialKind, socialLabel } from "@/lib/social";
+import { buildThread, type ThreadEmail, type ThreadItem } from "@/lib/inbox/thread";
+import { loadFormSends } from "@/lib/inbox/thread-load";
 
 export const dynamic = "force-dynamic";
 
@@ -36,16 +39,6 @@ interface Lead {
   primary_offer: "build_website" | "improve_website" | "voice_agent" | null;
 }
 
-interface Msg {
-  id: string;
-  direction: "outbound" | "inbound";
-  subject: string | null;
-  body_text: string | null;
-  to_addr: string | null;
-  status: string;
-  created_at: string;
-}
-
 interface Mailbox {
   email: string;
   from_name: string | null;
@@ -56,7 +49,8 @@ interface FormSubmission {
   created_at: string;
 }
 
-async function getThread(id: string): Promise<{ lead: Lead; messages: Msg[] } | null> {
+/** emails = the lead's email_messages; messages = those + its contact-form sends, oldest first. */
+async function getThread(id: string): Promise<{ lead: Lead; emails: ThreadEmail[]; messages: ThreadItem[] } | null> {
   if (!isDbConfigured()) return null;
   return safeDb(async (db) => {
     const { data: lead } = await db
@@ -65,13 +59,17 @@ async function getThread(id: string): Promise<{ lead: Lead; messages: Msg[] } | 
       .eq("id", id)
       .maybeSingle();
     if (!lead) return null;
-    const { data: msgs } = await db
-      .from("email_messages")
-      .select("id,direction,subject,body_text,to_addr,status,created_at")
-      .eq("lead_id", id)
-      .order("created_at", { ascending: true })
-      .limit(500);
-    return { lead: lead as Lead, messages: (msgs ?? []) as Msg[] };
+    const [{ data: msgs }, formRuns] = await Promise.all([
+      db
+        .from("email_messages")
+        .select("id,direction,subject,body_text,to_addr,from_addr,status,created_at")
+        .eq("lead_id", id)
+        .order("created_at", { ascending: true })
+        .limit(500),
+      loadFormSends(db, id),
+    ]);
+    const emails = (msgs ?? []) as ThreadEmail[];
+    return { lead: lead as Lead, emails, messages: buildThread(emails, formRuns) };
   }, null);
 }
 
@@ -112,12 +110,12 @@ export default async function ThreadPage({ params }: { params: { id: string } })
     loadReplyAi(params.id),
   ]);
   if (!data) notFound();
-  const { lead, messages } = data;
-  const lastOutboundAt = [...messages].reverse().find((m) => m.direction === "outbound")?.created_at ?? null;
+  const { lead, emails, messages } = data;
+  const lastOutboundAt = [...emails].reverse().find((m) => m.direction === "outbound")?.created_at ?? null;
 
   // Reply from the mailbox that received their latest reply (keeps the thread on
   // one inbox); fall back to the first active mailbox.
-  const lastInboundTo = [...messages].reverse().find((m) => m.direction === "inbound")?.to_addr;
+  const lastInboundTo = [...emails].reverse().find((m) => m.direction === "inbound")?.to_addr;
   const defaultSender = lastInboundTo ?? mailboxes[0]?.email ?? null;
 
   const isSocial = isSocialKind(lead.website_kind);
@@ -243,8 +241,16 @@ export default async function ThreadPage({ params }: { params: { id: string } })
                     {m.body_text || "(no content)"}
                   </p>
                   <p className={`text-[10px] mt-1.5 ${out ? "text-canvas/50" : "text-ink-subtle"}`}>
-                    {out ? "Sent" : "Received"} · {relativeTime(m.created_at)}
+                    {m.label ?? (out ? "Sent" : "Received")} · {relativeTime(m.created_at)}
                     {out && m.status === "failed" ? " · failed" : ""}
+                    {m.contact_url && (
+                      <>
+                        {" · "}
+                        <a href={m.contact_url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-canvas">
+                          Open the page
+                        </a>
+                      </>
+                    )}
                   </p>
                 </div>
               </div>

@@ -15,6 +15,7 @@ import { getLogger } from "../logger";
 import { isSuppressed } from "../suppression";
 import { sendOutreachEmail } from "../services/email-sender";
 import { resolveSpintax } from "../services/spintax";
+import { sentBodyText } from "../email/plain-text";
 import { offerForLead } from "../offers";
 import { sendDecision } from "../verify/gate";
 import { verificationActive } from "../services/email-validator";
@@ -116,7 +117,7 @@ export async function run(
 
   // Record the sent email as a thread message so the Inbox shows our side of
   // the conversation (the reply-reader stores inbound rows the same way).
-  const bodyText = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const bodyText = sentBodyText(html);
   await db.from("email_messages").insert({
     lead_id: lead.id,
     direction: "outbound",

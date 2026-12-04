@@ -72,10 +72,16 @@ export function ComposeModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-20" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-lg border border-rule bg-canvas shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="New message"
+        className="w-full max-w-lg rounded-lg border border-rule bg-canvas shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between border-b border-rule px-4 py-3">
           <p className="eyebrow text-ink-muted">New message</p>
-          <button onClick={onClose} className="rounded p-1 text-ink-muted hover:bg-surface-alt hover:text-ink">
+          <button onClick={onClose} aria-label="Close" className="rounded p-1 text-ink-muted hover:bg-surface-alt hover:text-ink">
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
         </div>
