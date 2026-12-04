@@ -81,6 +81,5 @@ describe("computeAnalytics funnel", () => {
     const a = computeAnalytics(leads, events, 10);
     // contacted L1-L4 (4), replied L2 (won) + L3 (2), interested L2 (1), won L2 (1)
     expect(a.rates).toEqual({ reply: 50, interested: 50, win: 10 });
-    expect(a.cost.cost_per_reply_usd).toBe(5);
   });
 });

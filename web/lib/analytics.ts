@@ -94,7 +94,6 @@ export interface CampaignAnalytics {
   cost: {
     estimated_usd: number;
     actual_usd: number | null;
-    cost_per_reply_usd: number | null;
   };
   by_offer: OfferRow[];
   /** True when nothing has gone out yet — the dashboard shows a "ready, not blind" empty state. */
@@ -187,7 +186,6 @@ export function computeAnalytics(
     cost: {
       estimated_usd: estimated,
       actual_usd: null,
-      cost_per_reply_usd: repliedSet.size > 0 ? +(estimated / repliedSet.size).toFixed(2) : null,
     },
     by_offer: byOffer,
     is_empty: contactedSet.size === 0,

@@ -70,9 +70,6 @@ export default async function AnalyticsPage({
     return { key, label: step.label, count: step.count, href };
   });
 
-  const costPerReply =
-    a.cost.cost_per_reply_usd === null ? "—" : `$${a.cost.cost_per_reply_usd.toFixed(2)}`;
-
   return (
     <div className="space-y-6">
       <header>
@@ -102,9 +99,9 @@ export default async function AnalyticsPage({
           <Hero label="Contacted" value={n("contacted")} />
           <Hero label="Replied" value={n("replied")} sub="email, call or sample site" tone="positive" emphasis />
           <Hero
-            label="Cost / reply"
-            value={costPerReply}
-            sub="← the go / stop number"
+            label="Interested"
+            value={n("interested")}
+            sub="said yes by email, on a call or on a sample site"
             tone="action"
             emphasis
           />
@@ -119,9 +116,9 @@ export default async function AnalyticsPage({
           ) : (
             <>
               Read these three first: how many you <span className="font-semibold text-ink">contacted</span>,
-              how many <span className="font-semibold text-ink">replied</span>, and what each
-              reply <span className="font-semibold text-ink">cost</span>. The two highlighted
-              decide if it&apos;s working.
+              how many <span className="font-semibold text-ink">replied</span>, and how many said{" "}
+              <span className="font-semibold text-ink">yes</span>. The two highlighted
+              decide if it&apos;s working. What each reply cost is in the Cost per reply section above.
             </>
           )}
         </p>

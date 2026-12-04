@@ -211,7 +211,7 @@ export default async function HomePage() {
         <MetricCard
           eyebrow="Won"
           value={wonCount}
-          caption="from outreach"
+          caption="closed won, all time"
           href="/leads?stage=closed_won"
         />
         <MetricCard
