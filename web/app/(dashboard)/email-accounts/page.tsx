@@ -80,9 +80,9 @@ export default async function EmailAccountsPage() {
       ) : (
         <ul className="bg-surface border border-rule rounded-lg divide-y divide-rule overflow-hidden">
           {list.map((acc) => (
-            <li key={acc.id} className="flex items-center gap-4 p-4 hover:bg-surface-alt transition-colors">
+            <li key={acc.id} className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 p-4 hover:bg-surface-alt transition-colors">
               <StatusIcon status={acc.status} />
-              <div className="flex-1 min-w-0">
+              <div className="flex-1 min-w-0 basis-[calc(100%-3.25rem)] sm:basis-0">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-[14px] font-semibold text-ink truncate">{acc.email}</span>
                   <span className="mono-num text-[11px] text-ink-subtle flex-none">
@@ -145,7 +145,7 @@ function AuthBadges({ auth }: { auth?: DomainAuth }) {
   };
   const dmarcWarn = auth.dmarc && auth.dmarcPolicy === "none";
   return (
-    <div className="flex items-center gap-1 mt-1.5">
+    <div className="flex flex-wrap items-center gap-1 mt-1.5">
       {chip(auth.spf, "SPF", auth.spf ? "SPF record published" : "No SPF record — mail may be rejected/spam-foldered")}
       {chip(auth.dkim, "DKIM", auth.dkim ? "DKIM key published" : "No DKIM key found — signing not verifiable")}
       {chip(
