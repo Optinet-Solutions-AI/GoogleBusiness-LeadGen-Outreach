@@ -60,8 +60,11 @@ export interface Kpis {
   outreach_empty: boolean;
 }
 
-const isSent = (kind: string) => kind.endsWith("_sent") || kind === "call_placed"; // email_sent, sms_sent, AI calls
-const isReply = (kind: string) => kind.includes("repl"); // replied / email_replied
+/** Same lists as CONTACT_KINDS / REPLY_KINDS in analytics.ts (a test keeps them equal; this file runs in the browser, so it can't import that one). */
+export const OUTREACH_KINDS = ["email_sent", "contact_form_sent", "call_placed", "dm_sent", "sms_sent"];
+export const RESPONSE_KINDS = ["email_reply", "call_qualified", "call_declined", "sample_claimed", "form_submitted"];
+const isSent = (kind: string) => OUTREACH_KINDS.includes(kind);
+const isReply = (kind: string) => RESPONSE_KINDS.includes(kind);
 const isYmd = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 /**

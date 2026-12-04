@@ -81,7 +81,7 @@ export function KpiBand({ kpis }: { kpis: Kpis }) {
         <MetricCard
           eyebrow="Outreach volume"
           value={kpis.outreach_volume.toLocaleString()}
-          caption={kpis.outreach_empty ? "ready to track" : "emails + SMS + calls"}
+          caption={kpis.outreach_empty ? "ready to track" : "emails, forms, calls, DMs, texts"}
         />
         <MetricCard
           eyebrow="Response rate"
