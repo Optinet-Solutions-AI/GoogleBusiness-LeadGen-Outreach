@@ -54,10 +54,11 @@ interface Campaign {
 // ── Funnel keys for the chart ─────────────────────────────────────────────────
 
 const CHART_KEYS: { key: string; href: string }[] = [
-  { key: "leads",    href: "/leads" },
-  { key: "texted",   href: "/inbox" },
-  { key: "clicked",  href: "/inbox" },
-  { key: "finished", href: "/inbox" },
+  { key: "found",      href: "/leads" },
+  { key: "contacted",  href: "/leads" },
+  { key: "replied",    href: "/inbox" },
+  { key: "interested", href: "/inbox" },
+  { key: "won",        href: "/leads?stage=closed_won" },
 ];
 
 // ── Membership status sort order ──────────────────────────────────────────────
@@ -248,29 +249,29 @@ export default async function CampaignDetailPage({ params }: { params: { id: str
         <p className="eyebrow mb-3">Campaign metrics</p>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            label="Leads"
-            value={byKey.get("leads")?.count ?? leads.length}
+            label="Found"
+            value={byKey.get("found")?.count ?? leads.length}
             hint="in campaign"
           />
           <StatCard
-            label="Texted"
-            value={byKey.get("texted")?.count ?? 0}
+            label="Contacted"
+            value={byKey.get("contacted")?.count ?? 0}
             emphasis
             hint={(() => {
-              const total = byKey.get("leads")?.count ?? leads.length;
-              const texted = byKey.get("texted")?.count ?? 0;
-              return total > 0 ? `${Math.round((texted / total) * 100)}% of leads` : undefined;
+              const total = byKey.get("found")?.count ?? leads.length;
+              const contacted = byKey.get("contacted")?.count ?? 0;
+              return total > 0 ? `${Math.round((contacted / total) * 100)}% of leads` : undefined;
             })()}
           />
           <StatCard
-            label="Clicked"
-            value={byKey.get("clicked")?.count ?? 0}
+            label="Replied"
+            value={byKey.get("replied")?.count ?? 0}
           />
           <StatCard
-            label="Finished"
-            value={byKey.get("finished")?.count ?? 0}
+            label="Won"
+            value={byKey.get("won")?.count ?? 0}
             hintTone="positive"
-            hint={byKey.get("finished")?.count ? "form submitted" : undefined}
+            hint={byKey.get("won")?.count ? "closed won" : undefined}
           />
         </div>
       </section>
@@ -280,12 +281,12 @@ export default async function CampaignDetailPage({ params }: { params: { id: str
         <FunnelChart
           stages={chartStages}
           title="Conversion funnel"
-          caption={`${a.rates.overall ?? 0}% lead→finished`}
+          caption={`${a.rates.reply ?? 0}% replied`}
         />
       )}
       {a.is_empty && leads.length > 0 && (
         <div className="rounded bg-action-soft border border-action/30 px-4 py-3 text-[13px] text-action">
-          <span className="font-bold">No messages sent yet.</span>{" "}
+          <span className="font-bold">Nothing sent yet.</span>{" "}
           Launch the campaign or start an outreach sequence to begin tracking.
         </div>
       )}

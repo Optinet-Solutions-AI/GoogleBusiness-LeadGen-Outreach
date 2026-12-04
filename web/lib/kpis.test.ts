@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { computeKpis, resolveRange, type KpiLead, type KpiEvent } from "./kpis";
+import { computeKpis, resolveRange, OUTREACH_KINDS, RESPONSE_KINDS, type KpiLead, type KpiEvent } from "./kpis";
+import { CONTACT_KINDS, REPLY_KINDS } from "./analytics";
 
 // Wed 2026-06-17 → ISO week starts Mon 2026-06-15; month starts 2026-06-01.
 const NOW = new Date("2026-06-17T12:00:00Z");
@@ -28,7 +29,7 @@ const EVENTS: KpiEvent[] = [
   { kind: "email_sent", created_at: "2026-06-16T00:00:00Z" },
   { kind: "email_sent", created_at: "2026-06-16T00:00:00Z" },
   { kind: "sms_sent", created_at: "2026-06-16T00:00:00Z" },
-  { kind: "replied", created_at: "2026-06-16T00:00:00Z" },
+  { kind: "email_reply", created_at: "2026-06-16T00:00:00Z" },
   { kind: "email_opened", created_at: "2026-06-16T00:00:00Z" }, // neither sent nor reply
 ];
 
@@ -101,5 +102,23 @@ describe("computeKpis", () => {
     const k = computeKpis(LEADS, [], resolveRange({}, NOW));
     expect(k.response_rate).toBeNull();
     expect(k.outreach_empty).toBe(true);
+  });
+});
+
+describe("kpis outreach and response kinds", () => {
+  it("our own Inbox answers and auto-replies are not outreach or responses", () => {
+    const at = "2026-06-16T00:00:00Z";
+    const evts: KpiEvent[] = ["email_sent", "contact_form_sent", "email_reply_sent", "email_auto_reply", "email_reply"].map(
+      (kind) => ({ kind, created_at: at }),
+    );
+    const k = computeKpis(LEADS, evts, resolveRange({}, NOW));
+    expect(k.outreach_volume).toBe(2);
+    expect(k.replies).toBe(1);
+    expect(k.response_rate).toBe(50.0);
+  });
+
+  it("the lists match the funnel's kinds", () => {
+    expect([...OUTREACH_KINDS].sort()).toEqual(Object.values(CONTACT_KINDS).flat().sort());
+    expect([...RESPONSE_KINDS].sort()).toEqual([...REPLY_KINDS].sort());
   });
 });

@@ -21,7 +21,7 @@ import { costPerReply, formSpend, type CprBatch, type CprEvent, type CprLead, ty
 const log = getLogger("cost-per-reply");
 const KINDS = ["email_sent", "contact_form_sent", "call_placed", "email_reply", "call_qualified"];
 
-async function paged<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<T[]> {
+export async function paged<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; from < 50_000; from += 1000) {
     const { data, error } = await page(from, from + 999);
@@ -32,7 +32,7 @@ async function paged<T>(page: (from: number, to: number) => PromiseLike<{ data: 
   return out;
 }
 
-const chunks = <T,>(xs: T[], n: number): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+export const chunks = <T,>(xs: T[], n: number): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
 const offerLabel = (l: SegmentLead) => {
   const key = defaultService(resolveSegment(l));

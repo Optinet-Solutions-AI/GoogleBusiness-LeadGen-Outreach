@@ -2,8 +2,8 @@
  * api/batches/[id]/metrics/route.ts — Campaign analytics for one batch.
  *
  * GET /api/batches/:id/metrics
- *   - Returns the voice+SMS funnel, conversion rates, call-outcome breakdown,
- *     monitoring counts, cost, and per-offer conversion for this batch.
+ *   - Returns the Found → Contacted → Replied → Interested → Won funnel (every channel),
+ *     per-channel counts, rates, monitoring counts, cost, and per-offer replies and wins for this batch.
  *
  * Read-only aggregation (no paid calls). Thin: validates config, calls
  * lib/analytics.loadAnalytics, returns the { success, data } envelope.
@@ -18,6 +18,6 @@ export const dynamic = "force-dynamic";
 
 export const GET = withApi(async (_req, { params }) => {
   if (!isDbConfigured()) return fail("Supabase not configured", 503);
-  const data = await loadAnalytics(params.id);
+  const data = await loadAnalytics({ batchId: params.id });
   return ok({ batch_id: params.id, ...data });
 });
