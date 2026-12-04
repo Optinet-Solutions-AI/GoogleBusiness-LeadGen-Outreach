@@ -323,7 +323,7 @@ export default async function BatchDetailPage({
               </div>
               <FunnelChart
                 stages={voiceStages}
-                title="Found → contacted → won"
+                title="Found → contacted → replied → interested → won"
                 caption={
                   voice.is_empty
                     ? "nothing sent yet, ready to track"

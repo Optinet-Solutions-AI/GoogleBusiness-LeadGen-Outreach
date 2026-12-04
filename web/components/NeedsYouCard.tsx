@@ -196,7 +196,7 @@ function EmptyState() {
     <div className="flex-1 px-6 py-12 flex flex-col justify-center text-center">
       <p className="editorial-head text-ink text-xl">Nothing pending</p>
       <p className="text-ink-muted text-[12.5px] mt-2 max-w-[28ch] mx-auto leading-snug">
-        Run a new batch to get started, or check Status for the longer view.
+        Start a new search to get started, or check Status for the longer view.
       </p>
     </div>
   );
