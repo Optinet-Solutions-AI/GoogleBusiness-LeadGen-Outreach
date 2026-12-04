@@ -97,7 +97,7 @@ export function sameAddress(a: string | null | undefined, b: string | null | und
 /** An address that names an area, not a place: "Serving ...", "Greater ...", "Metro ...", or no number at all. */
 export function isServiceArea(text: string | null | undefined): boolean {
   const t = (text ?? "").trim().toLowerCase();
-  return /^(serving|servicing|service area|greater|metro)/.test(t) || !/\d/.test(t);
+  return /^(serving|servicing|service area|greater|metro)\b/.test(t) || !/\d/.test(t);
 }
 
 export function reviewRows(p: ResearchView, lead: CurrentContact): ReviewRow[] {
@@ -149,7 +149,7 @@ export function reviewRows(p: ResearchView, lead: CurrentContact): ReviewRow[] {
   if (p.reviews && p.reviews.trim()) {
     const text = p.reviews.trim();
     const count = lead.review_count ?? 0;
-    const nums = (text.replace(/,/g, "").match(/\d+/g) ?? []).map(Number);
+    const nums = [...text.replace(/,/g, "").matchAll(/(\d+)\s+(?:google\s+)?reviews?\b/gi)].map((m) => Number(m[1]));
     push({ key: "reviews", kind: "detail", label: "Reviews", value: text, text }, false, count > 0 && nums.includes(count));
   }
   return rows;

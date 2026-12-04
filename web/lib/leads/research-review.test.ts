@@ -6,7 +6,7 @@
  * Used by: npm test
  */
 import { describe, expect, it } from "vitest";
-import { reviewRows, swapIn, samePhone, sameEmailValue, verifyAllKeys, type ResearchView } from "./research-review";
+import { reviewRows, swapIn, samePhone, sameEmailValue, verifyAllKeys, sameSite, sameAddress, type ResearchView } from "./research-review";
 
 const R: ResearchView = {
   summary: "Plumbers.",
@@ -124,5 +124,37 @@ describe("verifyAllKeys", () => {
   it("fills an empty owner", () => {
     const keys = verifyAllKeys(reviewRows({ ...P, what_they_do: null, contact_url: null }, LEAD), LEAD);
     expect(keys).toContain("owner");
+  });
+});
+
+describe("matching negatives and fixes", () => {
+  const row = (rows: ReturnType<typeof reviewRows>, key: string) => rows.find((r) => r.key === key);
+  it("a rating decimal is not a review count", () => {
+    const rows = reviewRows({ ...R, reviews: "4.8 stars from 120 reviews" }, { ...LEAD, review_count: 4 });
+    expect(row(rows, "reviews")?.state).toBe("new");
+  });
+  it("matches the number before 'Google reviews'", () => {
+    const rows = reviewRows({ ...R, reviews: "4.8 stars from 1,204 Google reviews" }, { ...LEAD, review_count: 1204 });
+    expect(row(rows, "reviews")?.state).toBe("matches");
+  });
+  it("a name that only starts with a keyword is still an address", () => {
+    const rows = reviewRows({ ...R, address: "Metrotown Mall, 4700 Kingsway" }, LEAD);
+    expect(row(rows, "address")?.label).toBe("Address");
+  });
+  it("sameSite is false for a different host", () => {
+    expect(sameSite("https://joes.example", "https://other.example")).toBe(false);
+  });
+  it("sameAddress is false for another city", () => {
+    expect(sameAddress("100 Main St, Austin", "100 Main St, Dallas")).toBe(false);
+  });
+  it("a deep contact URL on another host stays new", () => {
+    const rows = reviewRows({ ...R, contact_url: "https://other.example/contact" }, { ...LEAD, contact_page_url: "https://joes.example/contact", website_url: "https://joes.example" });
+    expect(row(rows, "contact_url")?.state).toBe("new");
+  });
+  it("verifyAllKeys leaves a matches row out", () => {
+    const lead = { ...LEAD, address: "12 Smith St, Brisbane QLD 4000" };
+    const rows = reviewRows({ ...R, what_they_do: null, address: "12 Smith Street, Brisbane QLD 4000", contact_url: null, owner_name: null, website: null }, lead);
+    expect(row(rows, "address")?.state).toBe("matches");
+    expect(verifyAllKeys(rows, lead)).not.toContain("address");
   });
 });
