@@ -1,8 +1,8 @@
 /**
- * api/leads/[id]/ai-profile/decide/route.ts — Verify / Remove one "AI Lookup" detail, or switch the main
+ * api/leads/[id]/ai-profile/decide/route.ts — Verify / Remove one "AI Lookup" detail, Verify all, or switch the main
  * email / phone to an extra one.
  *
- * Inputs:  POST { key, action: "verify" | "remove" } | { use: { kind: "email" | "phone", value } }
+ * Inputs:  POST { key, action: "verify" | "remove" } | { all: true } (Verify all) | { use: { kind: "email" | "phone", value } }
  * Outputs: { message } — plain words for the toast; 409 + plain reason when it can't be applied
  * Used by: components/leads/ResearchPanel.tsx, components/leads/ContactCard.tsx ("Use this")
  *
@@ -18,6 +18,7 @@ export const dynamic = "force-dynamic";
 
 const Body = z.union([
   z.object({ key: z.string().min(1).max(300), action: z.enum(["verify", "remove"]) }),
+  z.object({ all: z.literal(true) }),
   z.object({ use: z.object({ kind: z.enum(["email", "phone"]), value: z.string().trim().min(3).max(200) }) }),
 ]);
 

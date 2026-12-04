@@ -325,6 +325,9 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
                 phone: lead.phone,
                 contact_owner_name: lead.contact_owner_name,
                 contact_page_url: lead.contact_page_url,
+                website_url: lead.website_url,
+                address: lead.address,
+                review_count: lead.review_count,
               }}
               google={{ website_url: lead.website_url, website_kind: lead.website_kind, phone: lead.phone, address: lead.address }}
             />
