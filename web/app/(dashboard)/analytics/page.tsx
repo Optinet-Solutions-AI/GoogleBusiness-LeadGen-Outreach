@@ -99,10 +99,10 @@ export default async function AnalyticsPage({
           <Hero label="Contacted" value={n("contacted")} />
           <Hero label="Replied" value={n("replied")} sub="email, call or sample site" tone="positive" emphasis />
           <Hero
-            label="Interested"
-            value={n("interested")}
-            sub="said yes by email, on a call or on a sample site"
-            tone="action"
+            label="Won"
+            value={n("won")}
+            sub="closed won"
+            tone="positive"
             emphasis
           />
         </div>
@@ -116,8 +116,8 @@ export default async function AnalyticsPage({
           ) : (
             <>
               Read these three first: how many you <span className="font-semibold text-ink">contacted</span>,
-              how many <span className="font-semibold text-ink">replied</span>, and how many said{" "}
-              <span className="font-semibold text-ink">yes</span>. The two highlighted
+              how many <span className="font-semibold text-ink">replied</span>, and how many you{" "}
+              <span className="font-semibold text-ink">won</span>. The two highlighted
               decide if it&apos;s working. What each reply cost is in the Cost per reply section above.
             </>
           )}
@@ -140,7 +140,7 @@ export default async function AnalyticsPage({
         <p className="eyebrow mb-1">Is it converting?</p>
         <p className="text-[12px] text-ink-muted mb-3">The % that survives each step. Higher is better.</p>
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-          <StatCard label="Reply rate" value={pct(a.rates.reply)} hint="contacted → replied" emphasis hintTone="positive" />
+          <StatCard label="Reply rate (all channels)" value={pct(a.rates.reply)} hint="contacted → answered by email, call or sample site" emphasis hintTone="positive" />
           <StatCard label="Interested rate" value={pct(a.rates.interested)} hint="replied → interested" />
           <StatCard label="Win rate" value={pct(a.rates.win)} hint="found → won" />
         </div>

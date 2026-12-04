@@ -23,7 +23,7 @@ Everything is organized so you're never guessing what to do next.
 | Page | What it's for |
 |------|---------------|
 | **Today** | Your at-a-glance home: what needs attention + the key numbers. |
-| **Analytics** | The "are we winning?" view — funnel, conversion, and **cost per finished lead**. |
+| **Analytics** | The "are we winning?" view — funnel (Found, Contacted, Replied, Interested, Won), conversion, and a **Cost per reply** section. |
 | **Status** | Plain-English activity summary by week / month / year. |
 | **Batches** | The raw scrapes — where leads come from. |
 | **Leads** | Every lead, searchable/filterable. |

@@ -37,7 +37,7 @@ A normal day:
    email, meetings booked, batches still running.
 2. Clear the **Inbox** — read replies, decide yes/no, book meetings.
 3. Work any **new batch** results — build demos, send outreach.
-4. Glance at **Analytics** to see whether the numbers are healthy (cost per finished lead).
+4. Glance at **Analytics** to see whether the numbers are healthy (the Cost per reply section).
 
 ---
 
@@ -62,8 +62,8 @@ The left sidebar is grouped into **Overview**, **Pipeline**, and **Outreach**.
 
 | Page | What it's for |
 |------|---------------|
-| **Today** | Your home base. "Needs you" card (replies, missing emails, meetings, active batches) + key metric cards (sites this week, finished, closed/MRR, spend vs. cap, pipeline value) + a recent-activity feed. Every card is clickable and filters you to the matching leads. |
-| **Analytics** | The "are we winning?" view. The number that matters is **cost per finished lead** — the go/stop signal. Also shows the funnel (leads → contacted → clicked → finished) and conversion rates. |
+| **Today** | Your home base. "Needs you" card (replies, missing emails, meetings, active batches) + key metric cards (sites this week, won, closed/MRR, spend vs. cap, pipeline value) + a recent-activity feed. Every card is clickable and filters you to the matching leads. |
+| **Analytics** | The "are we winning?" view. It shows the funnel (Found → Contacted → Replied → Interested → Won, counting email, contact form, AI call and DM) and the rates. The go/stop number is the **Cost per reply** section. |
 | **Status** | A plain-English activity summary for a week / month / year ("3 batches run, 42 leads scraped, 28 sites deployed, 12 replies"). |
 
 ### Pipeline

@@ -53,7 +53,7 @@ const PAGES: { group: string; rows: { name: string; what: string }[] }[] = [
     group: "Overview",
     rows: [
       { name: "Today", what: "Your home base. A “needs you” card (replies, missing emails, meetings, active searches) plus key metric cards. Every card is clickable and filters to the matching leads." },
-      { name: "Analytics", what: "The “are we winning?” view. The number that matters is cost per finished lead — the go/stop signal — alongside the funnel and conversion rates." },
+      { name: "Analytics", what: "The “are we winning?” view. It shows the funnel (Found, Contacted, Replied, Interested, Won) and the rates. The go/stop number is the Cost per reply section." },
       { name: "Status", what: "A plain-English activity summary for a week, month, or year." },
     ],
   },
@@ -244,7 +244,7 @@ export default function ManualPage() {
                   "Open Today — it shows what needs you: replies waiting, leads blocked on a missing email, meetings booked, searches still running.",
                   "Clear the Inbox — read replies, decide yes/no, book meetings.",
                   "Work any new search results — build demos, send outreach.",
-                  "Glance at Analytics to confirm the numbers are healthy (cost per finished lead).",
+                  "Glance at Analytics to confirm the numbers are healthy (the Cost per reply section).",
                 ].map((line, i) => (
                   <li key={i} className="flex gap-3">
                     <span className="mono-num text-ink-subtle text-[13px] mt-0.5">{i + 1}</span>

@@ -242,18 +242,20 @@ export default async function HomePage() {
           eyebrow="Pipeline value"
           value={pipelineValue.toLocaleString()}
           prefix="$"
-          caption={`${replies} replies × $${ASSUMED_MRR_PER_DEAL} avg`}
+          caption={`${replies} waiting for an answer × $${ASSUMED_MRR_PER_DEAL}`}
           href="/inbox"
         />
       </div>
 
       {/* Outreach funnel */}
-      <FunnelChart
-        stages={funnel}
-        title="Conversion funnel · all time"
-        caption={`${(byKey.get("found")?.count ?? allLeads.length).toLocaleString()} leads found`}
-      />
-      <ChannelLine channels={analytics.by_channel} />
+      <div>
+        <FunnelChart
+          stages={funnel}
+          title="Conversion funnel · all time"
+          caption={`${(byKey.get("found")?.count ?? allLeads.length).toLocaleString()} leads found`}
+        />
+        <ChannelLine channels={analytics.by_channel} />
+      </div>
 
       {/* Activity feed */}
       <ActivityFeed events={events} />

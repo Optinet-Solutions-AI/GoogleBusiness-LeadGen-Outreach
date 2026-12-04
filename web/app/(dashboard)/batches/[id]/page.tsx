@@ -139,13 +139,14 @@ export default async function BatchDetailPage({
   const deployed = (counts.deployed ?? 0) + (counts.outreached ?? 0) + (counts.replied ?? 0) +
                    (counts.meeting_booked ?? 0) + (counts.meeting_done ?? 0) +
                    (counts.improved ?? 0) + (counts.handed_over ?? 0) + (counts.closed_won ?? 0);
-  const replies = counts.replied ?? 0;
   const allRejected = scraped > 0 && qualified === 0;
   const leads = qualifiedLeads;
 
   // Outreach funnel for this batch (every channel).
   const voice = await loadAnalytics({ batchId: params.id });
   const voiceByKey = new Map(voice.funnel.map((s) => [s.key, s] as const));
+  const replies = voiceByKey.get("replied")?.count ?? 0;
+  const contacted = voiceByKey.get("contacted")?.count ?? 0;
   const voiceStages: FunnelStage[] = (
     [
       ["found",      "/leads"],
@@ -297,7 +298,7 @@ export default async function BatchDetailPage({
             <StatCard
               label="Replies"
               value={replies}
-              hint={deployed > 0 ? `${((replies / deployed) * 100).toFixed(1)}% rate` : undefined}
+              hint={contacted > 0 ? `${((replies / contacted) * 100).toFixed(1)}% of contacted` : undefined}
               hintTone="positive"
             />
           </div>
@@ -325,7 +326,7 @@ export default async function BatchDetailPage({
                 title="Found → contacted → won"
                 caption={
                   voice.is_empty
-                    ? "nothing sent yet — ready to track"
+                    ? "nothing sent yet, ready to track"
                     : `${voice.rates.win ?? 0}% found → won`
                 }
               />

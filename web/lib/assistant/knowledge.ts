@@ -57,7 +57,7 @@ Overview
   (replied Interested / Question, ended an AI call interested, or pressed "Yes, I want it" on their sample site),
   owners looking at their sample site right now, interested calls to ring back, Autopilot leads held, contact forms
   to send by hand (CAPTCHA), follow-up dates due, paused mailboxes. Each line opens where you act.
-- [Analytics](/analytics) — funnel, conversion rates, cost per finished lead.
+- [Analytics](/analytics) — the funnel (Found, Contacted, Replied, Interested, Won), conversion rates and the Cost per reply section.
 - [Revenue](/revenue) — setup fees and monthly hosting from won clients.
 - [Status](/status) — plain-English activity summary for a week, month or year.
 - Autopilot is part of [Batches](/batches) since 1 Dec 2026 (it was its own page, and before that "Brain"): when you
