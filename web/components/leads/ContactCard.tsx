@@ -8,7 +8,7 @@
  *          (other_emails / other_phones, "Use this" → /ai-profile/decide), a Contact page button; and the actions:
  *          Send email (SimpleEmailModal), Contact page (ContactFormModal: their form, AI fills + sends it, or open the
  *          page; merged with the old separate "Contact page" link on 24 Nov 2026),
- *          Test voice agent (VoiceTestModal, browser call), Research
+ *          Test voice agent (VoiceTestModal, browser call; back beside Call with AI since 4 Dec 2026), Research
  *          business (POST /ai-profile: OpenAI + their site; the findings show in ResearchPanel below this card)
  * Used by: app/(dashboard)/leads/[id]/page.tsx
  *
@@ -20,7 +20,7 @@
 import { LINK_TEXT, linkKind, type LinkChecks } from "@/lib/leads/link-check";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardList, ExternalLink, Globe, Mail, Pencil, Phone, PhoneCall, RefreshCw, Search, User } from "lucide-react";
+import { ClipboardList, ExternalLink, Globe, Headphones, Mail, Pencil, Phone, PhoneCall, RefreshCw, Search, User } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/toast-store";
 import { fetchJson } from "@/lib/fetch-json";
@@ -28,6 +28,7 @@ import { contactReadiness, type ContactFields } from "@/lib/leads/contact-readin
 import { cx } from "@/lib/cx";
 import { SimpleEmailModal } from "@/components/outreach/SimpleEmailModal";
 import { CallPreviewModal } from "@/components/outreach/CallPreviewModal";
+import { VoiceTestModal } from "@/components/outreach/VoiceTestModal";
 import { ContactFormModal } from "@/components/outreach/ContactFormModal";
 import { ContactFormStatus } from "@/components/leads/ContactFormStatus";
 import { leadHost } from "@/lib/contact-form/rules";
@@ -78,7 +79,7 @@ export function ContactCard({ lead }: { lead: ContactCardLead }) {
   const [editing, setEditing] = useState<EditField | null>(null);
   const [draft, setDraft] = useState("");
   const [showSources, setShowSources] = useState(false);
-  const [preview, setPreview] = useState<null | "email" | "call" | "form">(null);
+  const [preview, setPreview] = useState<null | "email" | "call" | "form" | "voice">(null);
   const [showMore, setShowMore] = useState<null | "email" | "phone">(null);
 
   // Open-to-edit when another card asks for it (the Next step banner's "Add an email").
@@ -354,6 +355,16 @@ export function ContactCard({ lead }: { lead: ContactCardLead }) {
           >
             <PhoneCall strokeWidth={2} /> Call with AI
           </Button>
+          {/* Back beside Call with AI (4 Dec 2026, Meny): talk to the voice agent in the browser as if you were this
+              business. Nothing is dialled and the business is never contacted, so country rules don't apply. */}
+          <Button
+            variant="soft"
+            onClick={() => setPreview("voice")}
+            disabled={!!busy}
+            title="Talk to the AI voice agent in your browser, playing this business. Nothing is dialled; the business is never contacted."
+          >
+            <Headphones strokeWidth={2} /> Test voice agent
+          </Button>
           <Button variant="soft" onClick={research} loading={busy === "find"} disabled={!!busy} title="OpenAI web search + their own website: owner, emails, phones, contact page, services and more. About 2–5 cents, up to a minute.">
             <Search strokeWidth={2} /> AI Lookup
           </Button>
@@ -388,6 +399,7 @@ export function ContactCard({ lead }: { lead: ContactCardLead }) {
         <SimpleEmailModal leadId={lead.id} onClose={() => setPreview(null)} onDone={() => router.refresh()} />
       )}
       {preview === "call" && <CallPreviewModal leadIds={[lead.id]} onClose={() => setPreview(null)} onDone={() => router.refresh()} />}
+      {preview === "voice" && <VoiceTestModal leadId={lead.id} onClose={() => setPreview(null)} />}
       {preview === "form" && (
         <ContactFormModal leadId={lead.id} contactPageUrl={lead.contact_page_url} onClose={() => setPreview(null)} onDone={() => router.refresh()} />
       )}

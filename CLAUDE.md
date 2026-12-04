@@ -238,7 +238,8 @@ Scrape Google Maps for local businesses **without (or with a weak) website**, au
    outside / Esc asks "Close Find leads?" once anything was picked, typed or read (wouldLoseWork); X / Cancel close.
    LEAD PAGE CALL (1 Dec 2026, operator): the Contact card's "Test voice agent" (browser test) is replaced by a real
    "Call with AI" (CallPreviewModal: number + agent first, nothing dialled before Queue; greyed with the reason when
-   callBlock says no, e.g. EU / GDPR). The browser test stays on Call logs' code paths only.
+   callBlock says no, e.g. EU / GDPR). Since 4 Dec 2026 (Meny) "Test voice agent" (VoiceTestModal, browser call,
+   nothing dialled, no country rule) is back beside it.
    EMAILS CHECKED BY THEMSELVES (1 Dec 2026, operator: "check the emails, no need to do it manually"): at the end of
    every search (and of a resumed one) lib/verify/free-check.ts checks each new email with the FREE steps only
    (syntax, junk / typo / no-reply filters, domain takes mail) → "likely" (sendable) or "invalid"; never Hunter /
