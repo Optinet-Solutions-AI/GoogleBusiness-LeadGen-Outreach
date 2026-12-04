@@ -17,6 +17,9 @@ import { crumbsFor } from "@/lib/nav";
 import { InboxUnreadBadge } from "@/components/inbox/InboxUnreadBadge";
 import { NewBatchButton } from "@/components/NewBatchButton";
 
+/** Pages whose own header already has the Find leads button. */
+const OWN_FIND_LEADS = new Set(["/", "/batches", "/leads"]);
+
 const SHORTCUTS = [
   { href: "/batches", label: "Lead Finder", icon: Layers },
   { href: "/leads", label: "Leads", icon: UserSearch },
@@ -27,8 +30,8 @@ export function NavStrip() {
   const pathname = usePathname() ?? "";
   const crumbs = crumbsFor(pathname);
   const here = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  // Lead Finder already has Find leads in its own toolbar.
-  const showFind = !(pathname === "/batches");
+  // Pages with their own Find leads button (Today, Lead Finder, Leads) don't get a second one here (4 Dec 2026).
+  const showFind = !OWN_FIND_LEADS.has(pathname.replace(/\/+$/, "") || "/");
 
   return (
     <div className="hidden md:flex items-center justify-between gap-4 border-b border-rule bg-surface px-6 lg:px-10 h-11">
