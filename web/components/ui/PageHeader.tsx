@@ -30,8 +30,8 @@ export function PageHeader({
 }) {
   return (
     <header className={cx("mb-7", className)}>
-      <div className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 max-w-full">
           {eyebrow && <p className="eyebrow mb-2 text-ink-subtle">{eyebrow}</p>}
           <h1 className="editorial-head text-ink text-[30px] md:text-[34px] leading-none">
             {title}
@@ -41,7 +41,7 @@ export function PageHeader({
           )}
         </div>
         {actions && (
-          <div className="flex items-center gap-2 flex-shrink-0">{actions}</div>
+          <div className="ml-auto flex flex-wrap items-center gap-2 max-w-full">{actions}</div>
         )}
       </div>
       {children && <div className="mt-5">{children}</div>}

@@ -10,7 +10,8 @@
  *
  * Dumb.
  */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 export function SidePanel({
@@ -36,8 +37,12 @@ export function SidePanel({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
-  return (
+  // Drawn at the top of the page: a scaled / transformed ancestor would make `fixed` relative to itself.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  if (!open || !mounted) return null;
+  return createPortal(
     <div className="fixed inset-0 z-50">
       <div className="ap-fade absolute inset-0 bg-ink/25" onClick={onClose} aria-hidden />
       <aside
@@ -55,6 +60,7 @@ export function SidePanel({
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

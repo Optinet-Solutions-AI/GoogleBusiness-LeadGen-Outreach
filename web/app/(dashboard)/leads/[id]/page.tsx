@@ -411,13 +411,13 @@ function IdentityCard({ lead, countryCode, isSignal, buildable, nicheCount }: { 
                 target="_blank"
                 rel="noreferrer"
                 title="Open Google listing"
-                className="editorial-head text-ink text-[28px] leading-none truncate inline-flex items-center gap-1.5 hover:text-action"
+                className="editorial-head text-ink text-[28px] leading-tight min-w-0 break-words inline-flex items-center gap-1.5 hover:text-action"
               >
-                <span className="truncate">{displayName(lead.business_name)}</span>
+                <span className="min-w-0 break-words">{displayName(lead.business_name)}</span>
                 <ExternalLink className="h-4 w-4 flex-none text-ink-subtle" strokeWidth={1.75} />
               </a>
             ) : (
-              <h1 className="editorial-head text-ink text-[28px] leading-none truncate">
+              <h1 className="editorial-head text-ink text-[28px] leading-tight min-w-0 break-words">
                 {displayName(lead.business_name)}
               </h1>
             )}

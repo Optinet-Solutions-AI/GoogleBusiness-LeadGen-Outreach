@@ -179,7 +179,10 @@ export function CallLogsClient() {
             {data && data.rows.length === 0 && (
               <tr>
                 <td colSpan={8} className="px-3 py-6 text-center text-[13px] text-ink-muted">
-                  No AI calls match. Calls placed with Call with AI show up here after they end.
+                  {/* Sticky + width-limited: the table scrolls sideways on a phone, so this keeps the sentence in view. */}
+                  <div className="sticky left-3 w-[min(24rem,calc(100vw-5rem))] text-left md:static md:mx-auto md:w-auto md:text-center">
+                    No AI calls match. Calls placed with Call with AI show up here after they end.
+                  </div>
                 </td>
               </tr>
             )}

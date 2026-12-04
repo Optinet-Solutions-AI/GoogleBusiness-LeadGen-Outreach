@@ -94,14 +94,14 @@ export function VoiceAgentsClient() {
 
   return (
     <div className="mt-6 space-y-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => setEditing({ id: null, draft: { ...EMPTY } })}>
           <Plus className="h-4 w-4" /> Add voice agent
         </Button>
         <Button variant="secondary" onClick={() => setTraining(true)} title="Tell an agent what to say differently (type or speak). Nothing changes until you save.">
           <GraduationCap className="h-4 w-4" /> Train an agent
         </Button>
-        <label className="text-[12px] text-ink-muted flex items-center gap-1.5">
+        <label className="text-[12px] text-ink-muted flex items-center gap-1.5 whitespace-nowrap">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived
         </label>
       </div>

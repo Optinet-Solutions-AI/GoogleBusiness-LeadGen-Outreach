@@ -10,6 +10,7 @@
  * Dumb by design: pricing / URL rules live in lib/services/apify-ads.ts and lib/ads/*.
  */
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Clapperboard, Download, ExternalLink, Image as ImageIcon, Loader2, Search, Star, Trash2, Video, WandSparkles, X, AlertTriangle } from "lucide-react";
@@ -56,6 +57,10 @@ function daysRunning(ad: AdRow): number | null {
 
 function PullModal({ usdPerAd, maxPerPull, clients, onClose }: { usdPerAd: number; maxPerPull: number; clients: ClientOpt[]; onClose: () => void }) {
   const router = useRouter();
+  // Drawn at the top of the page (portal), like ConfirmModal: inside the page it was offset from the screen edge.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   const [mode, setMode] = useState<"url" | "keyword">("keyword");
   const [url, setUrl] = useState("");
   const [query, setQuery] = useState("");
@@ -92,8 +97,9 @@ function PullModal({ usdPerAd, maxPerPull, clients, onClose }: { usdPerAd: numbe
     router.refresh();
   }
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Pull ads">
+  if (!mounted) return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Pull ads">
       <form onSubmit={submit} className="bg-surface border border-rule rounded-lg w-full max-w-md p-5 space-y-3">
         <h3 className="text-[13px] font-semibold text-ink">Pull competitor ads</h3>
         <div className="flex gap-1 text-[12px]">
@@ -134,7 +140,8 @@ function PullModal({ usdPerAd, maxPerPull, clients, onClose }: { usdPerAd: numbe
           <Button type="submit" size="sm" loading={busy} disabled={!ok}>Pull ads (≈ ${estimate})</Button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -184,12 +184,12 @@ export default async function BatchDetailPage({
             </p>
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <StatusChip status={batch.status} />
           <a
             href={`/api/batches/${batch.id}/export`}
             title="Download every lead in this search as a CSV file (rejected leads are marked)"
-            className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-surface px-3 py-1.5 text-[13px] font-medium text-ink-muted hover:text-ink hover:bg-surface-alt transition-colors"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-rule bg-surface px-3 py-1.5 text-[13px] font-medium text-ink-muted hover:text-ink hover:bg-surface-alt transition-colors"
           >
             <Download className="h-4 w-4" />
             Export CSV

@@ -137,7 +137,7 @@ export function NotificationsBell() {
         )}
       </button>
       {open && (
-        <div role="dialog" aria-label="Notifications" className="ap-pop absolute right-0 top-10 z-50 w-[min(380px,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-rule bg-surface shadow-xl">
+        <div role="dialog" aria-label="Notifications" className="ap-pop fixed left-2 right-2 top-14 z-50 sm:absolute sm:left-auto sm:right-0 sm:top-10 sm:w-[min(380px,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-rule bg-surface shadow-xl">
           <p className="border-b border-rule px-4 py-3 text-[14px] font-semibold text-ink">Notifications</p>
           {notices.length === 0 ? (
             <p className="px-4 py-8 text-center text-[13px] text-ink-muted">Nothing yet. A business that says yes shows up here first.</p>

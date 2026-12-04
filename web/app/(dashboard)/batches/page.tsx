@@ -214,7 +214,7 @@ export default async function BatchesPage({ searchParams }: PageProps) {
           </>
         }
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {/* Minimal (1 Dec 2026, operator): search / filter / sort, Daily batches and stopped missions sit behind icons;
                 "Describe it" is the ✨ beside Find leads. */}
             <BatchesToolbar

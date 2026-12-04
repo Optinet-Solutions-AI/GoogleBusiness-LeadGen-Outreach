@@ -51,7 +51,7 @@ export function KpiBand({ kpis }: { kpis: Kpis }) {
           </div>
 
           {/* Custom range — pure GET form, no client JS. */}
-          <form method="get" action="/analytics" className="flex items-center gap-1.5">
+          <form method="get" action="/analytics" className="flex flex-wrap items-center gap-1.5">
             <input type="date" name="from" defaultValue={kpis.from ?? ""} aria-label="From date" className={dateCls} />
             <span className="text-ink-subtle text-[12px]">→</span>
             <input type="date" name="to" defaultValue={kpis.to ?? ""} aria-label="To date" className={dateCls} />
