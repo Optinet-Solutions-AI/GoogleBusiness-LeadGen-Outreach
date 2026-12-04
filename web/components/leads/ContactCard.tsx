@@ -267,7 +267,7 @@ export function ContactCard({ lead }: { lead: ContactCardLead }) {
       {/* Website + contact page: typed by hand when the scraper or AI Lookup got them wrong (QA 23 Nov 2026). */}
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {(["website_url", "contact_page_url"] as const).map((field) => (
-          <div key={field} className="rounded-lg border border-rule px-3 py-2">
+          <div key={field} className="min-w-0 rounded-lg border border-rule px-3 py-2">
             <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted font-mono mb-1">
               {field === "website_url" ? "Website" : "Contact page"}
             </div>
